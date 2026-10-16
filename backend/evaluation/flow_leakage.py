@@ -39,5 +39,30 @@ UNMATCHED: dict[str, str] = {
 }
 
 
+# Flows describing the same incident or actor. When one of them is tested, none
+# of them may be used to train the sequence model.
+RELATED_FLOWS: tuple[frozenset[str], ...] = (
+    frozenset({"cisa-aa22-138b-vmware-workspace-alt", "cisa-aa22-138b-vmware-workspace-ta1",
+               "cisa-aa22-138b-vmware-workspace-ta2"}),
+    frozenset({"conti-cisa-alert", "conti-pwc", "conti-ransomware"}),
+    frozenset({"fin13-case-1", "fin13-case-2"}),
+    frozenset({"turla-carbon-emulation-plan", "turla-snake-emulation-plan"}),
+    frozenset({"cobalt-kitty-campaign", "oceanlotus"}),  # both APT32
+)
+
+
 def leaked_patterns(flow_id: str) -> tuple[str, ...]:
     return LEAKS.get(flow_id, ((), ""))[0]
+
+
+def related_flows(flow_id: str) -> frozenset[str]:
+    """The flow itself and every flow describing the same incident or actor."""
+    for group in RELATED_FLOWS:
+        if flow_id in group:
+            return group
+    return frozenset({flow_id})
+
+
+def flows_of_pattern(pattern_id: str) -> frozenset[str]:
+    """Flows whose incident is described by the given ATT&CK pattern."""
+    return frozenset(flow for flow, (patterns, _) in LEAKS.items() if pattern_id in patterns)

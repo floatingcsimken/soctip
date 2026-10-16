@@ -25,8 +25,15 @@ from pathlib import Path
 from app.analysis.flows import Flow, load_flows
 from app.analysis.patterns import Pattern, PatternStore, load_pattern_store
 from app.analysis.ranking import Ranker, RankingConfig
+from app.analysis.sequence import SequenceModel
 from app.db import get_driver
-from evaluation.flow_leakage import LEAKS, leaked_patterns
+from evaluation.flow_leakage import (
+    LEAKS,
+    RELATED_FLOWS,
+    flows_of_pattern,
+    leaked_patterns,
+    related_flows,
+)
 
 KS = (5, 10, 20)
 # The most common techniques are "trivial" predictions: guessing them needs no
@@ -38,22 +45,38 @@ TRIVIAL_COUNT = 20
 METHODS: dict[str, RankingConfig] = {
     # No neighbours -> pure prior. Both variants are needed: the software-enriched
     # prior is itself stronger, which must not be credited to the similarity model.
-    "popularity_no_software": RankingConfig(model="knn", k=0, software_weight=0.0),
-    "popularity": RankingConfig(model="knn", k=0),
-    "jaccard_knn": RankingConfig(model="knn", method="jaccard", software_weight=0.0),
-    "idf_cosine_knn_no_software": RankingConfig(model="knn", software_weight=0.0),
-    "idf_cosine_knn": RankingConfig(model="knn"),
-    "cooccurrence": RankingConfig(model="cooccurrence"),
-    "hybrid": RankingConfig(model="hybrid"),
+    "popularity_no_software": RankingConfig(
+        model="knn", k=0, software_weight=0.0, sequence_weight=0.0
+    ),
+    "popularity": RankingConfig(model="knn", k=0, sequence_weight=0.0),
+    "jaccard_knn": RankingConfig(
+        model="knn", method="jaccard", software_weight=0.0, sequence_weight=0.0
+    ),
+    "idf_cosine_knn_no_software": RankingConfig(
+        model="knn", software_weight=0.0, sequence_weight=0.0
+    ),
+    "idf_cosine_knn": RankingConfig(model="knn", sequence_weight=0.0),
+    "cooccurrence": RankingConfig(model="cooccurrence", sequence_weight=0.0),
+    "hybrid": RankingConfig(model="hybrid", sequence_weight=0.0),
 }
 # Kill-chain proximity variants (experiment 6)
 METHODS.update(
     {
-        f"{model}_proximity_{decay}": RankingConfig(model=model, proximity_decay=decay)
+        f"{model}_proximity_{decay}": RankingConfig(
+            model=model, proximity_decay=decay, sequence_weight=0.0
+        )
         for model in ("knn", "cooccurrence", "hybrid")
         for decay in (0.1, 0.25, 0.5)
     }
 )
+# Sequence model learned from Attack Flow (experiment 8)
+METHODS.update(
+    {
+        f"hybrid_sequence_{gamma}": RankingConfig(model="hybrid", sequence_weight=gamma)
+        for gamma in (0.25, 0.5, 0.75, 0.9, 1.0)
+    }
+)
+BOOTSTRAP_SAMPLES = 10_000
 
 RESULTS_DIR = Path(__file__).parent / "results"
 
@@ -114,6 +137,7 @@ def evaluate(
     mode: str,
     seed: int,
     min_techniques: int,
+    flows: Sequence[Flow] = (),
 ) -> dict[str, float]:
     rng = random.Random(seed)
     background = subsample(store, fraction, rng)
@@ -122,9 +146,19 @@ def evaluate(
     metrics = _new_metrics()
     for pattern in test_patterns:
         observed, hidden = split_observation(pattern, store, ratio, mode, rng)
-        if hidden:
-            _score_case(metrics, Ranker(background.without(pattern.id), config), observed, hidden)
+        if not hidden:
+            continue
+        # Flows of the tested group's own incidents must not teach the sequence model
+        excluded = flows_of_pattern(pattern.id)
+        sequence = _sequence_model(config, [f for f in flows if f.id not in excluded], store)
+        _score_case(metrics, Ranker(background.without(pattern.id), config, sequence), observed, hidden)
     return _average(metrics)
+
+
+def _sequence_model(
+    config: RankingConfig, training: Sequence[Flow], store: PatternStore
+) -> SequenceModel | None:
+    return SequenceModel(training, store.techniques) if config.sequence_weight > 0 else None
 
 
 def split_flow(flow: Flow, store: PatternStore, ratio: float) -> tuple[set[str], set[str]]:
@@ -145,10 +179,24 @@ def evaluate_flows(
     seed: int,
     remove_leaks: bool = True,
 ) -> dict[str, float]:
+    return _average(flow_cases(store, flows, config, fraction, ratio, seed, remove_leaks))
+
+
+def flow_cases(
+    store: PatternStore,
+    flows: Sequence[Flow],
+    config: RankingConfig,
+    fraction: float,
+    ratio: float,
+    seed: int,
+    remove_leaks: bool = True,
+) -> dict[str, list[float]]:
     """Leave-one-flow-out on real incidents, in their true execution order.
 
     Patterns describing the same incident (evaluation/flow_leakage.py) are
-    removed from the background store while their flow is tested.
+    removed from the background store, and related flows from the sequence
+    model's training data, while a flow is tested. Returns per-flow metric values
+    (aligned by flow for precision@k and mrr) for paired comparisons.
     """
     background = subsample(store, fraction, random.Random(seed))
     metrics = _new_metrics()
@@ -157,8 +205,45 @@ def evaluate_flows(
         if not hidden:
             continue
         leaks = leaked_patterns(flow.id) if remove_leaks else ()
-        _score_case(metrics, Ranker(background.without(*leaks), config), observed, hidden)
-    return _average(metrics)
+        related = related_flows(flow.id)
+        sequence = _sequence_model(config, [f for f in flows if f.id not in related], store)
+        _score_case(metrics, Ranker(background.without(*leaks), config, sequence), observed, hidden)
+    return metrics
+
+
+def nested_selection(
+    candidates: Mapping[str, Sequence[float]],
+) -> tuple[list[float], dict[str, int]]:
+    """Leave-one-out choice of a hyperparameter without peeking at the tested case.
+
+    For every case i, the candidate with the best mean on all *other* cases is
+    chosen and its value on case i is kept. Returns the per-case values and how
+    often each candidate was chosen.
+    """
+    names = sorted(candidates)
+    count = len(candidates[names[0]])
+    totals = {name: sum(candidates[name]) for name in names}
+    values, chosen = [], dict.fromkeys(names, 0)
+    for i in range(count):
+        best = max(names, key=lambda n: (totals[n] - candidates[n][i], n))
+        values.append(candidates[best][i])
+        chosen[best] += 1
+    return values, chosen
+
+
+def paired_bootstrap(
+    values: Sequence[float], baseline: Sequence[float], rng: random.Random, samples: int = BOOTSTRAP_SAMPLES
+) -> tuple[float, float, float]:
+    """Mean difference to the baseline with a 95% bootstrap confidence interval.
+
+    Cases are resampled with replacement; pairing (same flow in both) removes the
+    variance coming from how hard each individual incident is.
+    """
+    differences = [v - b for v, b in zip(values, baseline, strict=True)]
+    means = sorted(
+        statistics.fmean(rng.choices(differences, k=len(differences))) for _ in range(samples)
+    )
+    return statistics.fmean(differences), means[int(0.025 * samples)], means[int(0.975 * samples)]
 
 
 def _new_metrics() -> dict[str, list[float]]:
@@ -211,16 +296,17 @@ def main() -> None:
 
     with get_driver() as driver:
         store = load_pattern_store(driver)
-        flows = load_flows(driver) if args.mode == "flow" else []
-    if flows:
-        _check_leak_table(store, flows)
+        flows = load_flows(driver)  # flow mode tests on them; sequence methods learn from them
+    _check_leak_table(store, flows)
 
     def run(config: RankingConfig, fraction: float, seed: int) -> dict[str, float]:
         if args.mode == "flow":
             return evaluate_flows(
                 store, flows, config, fraction, args.ratio, seed, remove_leaks=not args.keep_leaks
             )
-        return evaluate(store, config, fraction, args.ratio, args.mode, seed, args.min_techniques)
+        return evaluate(
+            store, config, fraction, args.ratio, args.mode, seed, args.min_techniques, flows
+        )
 
     rows = []
     for fraction in args.fractions:
@@ -259,6 +345,56 @@ def main() -> None:
         )
     print(f"Results written to {output}")
 
+    if args.mode == "flow" and "popularity" in args.methods:
+        _report_confidence_intervals(store, flows, args, output.with_name(f"{output.stem}_ci.csv"))
+
+
+def _report_confidence_intervals(
+    store: PatternStore, flows: Sequence[Flow], args: argparse.Namespace, output: Path
+) -> None:
+    """Paired bootstrap CIs against popularity on the full store (flow mode only)."""
+    def cases(method: str) -> dict[str, list[float]]:
+        return flow_cases(
+            store, flows, METHODS[method], 1.0, args.ratio, args.first_seed, not args.keep_leaks
+        )
+
+    baseline = cases("popularity")
+    per_method = {method: cases(method) for method in args.methods if method != "popularity"}
+
+    # gamma chosen per flow on the other flows only (gamma = 0 is the plain hybrid)
+    sequence_methods = [m for m in per_method if m.startswith("hybrid_sequence_") or m == "hybrid"]
+    if len(sequence_methods) > 1:
+        nested: dict[str, list[float]] = {}
+        for metric in ("precision@10", "mrr"):
+            nested[metric], chosen = nested_selection(
+                {m: per_method[m][metric] for m in sequence_methods}
+            )
+            print(f"Nested choice of gamma by {metric}: {chosen}")
+        per_method["hybrid_sequence_nested"] = nested
+
+    rng = random.Random(0)
+    rows = []
+    print("\nDifference to popularity, mean [95% bootstrap CI] over flows:")
+    for method, values in per_method.items():
+        row = {"method": method}
+        for metric in ("precision@10", "mrr"):
+            mean, low, high = paired_bootstrap(values[metric], baseline[metric], rng)
+            row.update({metric: mean, f"{metric}_low": low, f"{metric}_high": high})
+        rows.append(row)
+        print(
+            f"  {method:27} dP@10={row['precision@10']:+.3f} [{row['precision@10_low']:+.3f}, "
+            f"{row['precision@10_high']:+.3f}]  dMRR={row['mrr']:+.3f} [{row['mrr_low']:+.3f}, "
+            f"{row['mrr_high']:+.3f}]"
+        )
+    with output.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(
+            {key: round(value, 4) if isinstance(value, float) else value for key, value in row.items()}
+            for row in rows
+        )
+    print(f"Confidence intervals written to {output}")
+
 
 def _check_leak_table(store: PatternStore, flows: Sequence[Flow]) -> None:
     """Fail loudly if the hand-made leak table refers to unknown flows or patterns."""
@@ -270,6 +406,9 @@ def _check_leak_table(store: PatternStore, flows: Sequence[Flow]) -> None:
         missing = set(patterns) - pattern_ids
         if missing:
             raise ValueError(f"leak table: unknown patterns {missing} for {flow_id}")
+    unknown_related = set().union(*RELATED_FLOWS) - flow_ids
+    if unknown_related:
+        raise ValueError(f"related flows: unknown flows {unknown_related}")
     print(f"{len(flows)} flows, leak table covers {len(LEAKS)} of them")
 
 

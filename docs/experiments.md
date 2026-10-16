@@ -222,3 +222,61 @@ téves (Black Basta → Deep Panda „Black Vine” álneve) vagy hiányos (Mudd
 - MRR-ben a dúsított popularitás a legjobb.
 - **Korlát:** 38 incidens kevés; a ±0 szórás csak azt jelenti, hogy nincs véletlen
   felosztás. A különbségek megbízhatóságához bootstrap konfidencia-intervallum kell (8. kísérlet).
+
+## 8. kísérlet – Sorrend-modell valós incidensekből
+
+**Modell** ([sequence.py](../backend/app/analysis/sequence.py)):
+`P_after(b | a)` = azon incidensek aránya, ahol *a* után valamikor *b* következett (előfordulási
+valószínűség, ezért a hibrid P(t)-vel azonos skálán keverhető; a közvetlen átmenetek túl
+ritkák: 848 átmenetből 627 különböző pár). Háromszintű visszalépés: technika → technika-család
+→ taktika, szintenként `n / (n + κ)` súllyal (κ = 1). Keverés: `P = (1 − γ)·P_hibrid + γ·P_after`.
+
+**Szivárgás:** a sorrend-modell tanításából a tesztelt incidens *és a vele rokon* incidensek
+kimaradnak (3 Conti-, 3 CISA AA22-138B-, 2 FIN13-, 2 Turla-folyamat, valamint Cobalt Kitty +
+OceanLotus = APT32). A szimulált módokban a tesztelt csoporthoz attribuált incidensek maradnak ki.
+
+**Bizonytalanság:** páros bootstrap (10 000 újramintavétel az incidenseken), 95% CI a
+popularitáshoz képesti különbségre. **γ kiválasztása:** beágyazott leave-one-out (minden
+incidensnél csak a többi 37 alapján) – mind a 38 esetben ugyanaz a γ adódott, a választás stabil.
+
+`flow` mód, 100%-os mintatár, különbség a dúsított popularitáshoz képest:
+
+| Módszer | P@10 | ΔP@10 [95% CI] | MRR | ΔMRR [95% CI] |
+|---|---|---|---|---|
+| kNN | 0,124 | +0,016 [−0,016; +0,050] | 0,340 | −0,068 [−0,164; +0,023] |
+| Együttes előfordulás | 0,121 | +0,013 [−0,008; +0,034] | 0,406 | −0,003 [−0,057; +0,042] |
+| Hibrid (γ = 0) | 0,129 | +0,021 [−0,003; +0,047] | 0,374 | −0,035 [−0,101; +0,024] |
+| Hibrid + sorrend, γ = 0,25 | 0,132 | +0,024 [+0,003; +0,045] | 0,438 | +0,029 [−0,015; +0,072] |
+| **Hibrid + sorrend, γ = 0,5** | 0,161 | **+0,053 [+0,029; +0,076]** | 0,472 | **+0,063 [+0,037; +0,093]** |
+| Hibrid + sorrend, γ = 0,75 | 0,179 | +0,071 [+0,042; +0,100] | 0,500 | +0,092 [+0,034; +0,161] |
+| Hibrid + sorrend, γ = 0,9 | 0,184 | +0,076 [+0,037; +0,116] | 0,469 | +0,060 [−0,024; +0,151] |
+| Csak sorrend, γ = 1 | 0,168 | +0,061 [+0,018; +0,100] | 0,428 | +0,019 [−0,084; +0,125] |
+
+Szimulált módok (held-out seedek, 3 futás):
+
+| γ | P@10 / MRR `early` | P@10 / MRR `random` |
+|---|---|---|
+| Popularitás | 0,359 / 0,717 | 0,376 / 0,702 |
+| 0 (hibrid) | 0,386 / 0,731 | 0,425 / 0,735 |
+| 0,5 | 0,396 / 0,746 | 0,396 / 0,707 |
+| 0,75 | 0,367 / 0,741 | 0,329 / 0,665 |
+
+**Megfigyelések:**
+
+- **Valós incidenseken a sorrend nélküli modellek egyike sem bizonyíthatóan jobb a
+  popularitásnál** (minden CI tartalmazza a 0-t). A sorrend-modellel a javulás már 95%-os
+  biztonsággal kimutatható: γ = 0,5-nél P@10 relatíve +49%, MRR +15%.
+- **Fő eredmény:** egy kicsi (38 incidens), de sorrendet tartalmazó adathalmaz mérhetően
+  többet ad a „mi jön ezután?” kérdéshez, mint a nagy, de sorrend nélküli ATT&CK.
+- A tisztán sorrend-alapú modell (γ = 1) rosszabb a kevertnél: a két információforrás kiegészíti
+  egymást.
+- `early` módban γ = 0,5 a legjobb; `random` módban a sorrend-modell ront – ez várható, mert ott a
+  rejtett technikák a támadás korábbi részéből is jöhetnek, a modell pedig a *későbbi* lépéseket
+  becsüli.
+
+**Döntés:** γ = 0,5 az alapérték (valós incidenseken kimutatható javulás, `early` módban a
+legjobb; a γ = 0,75 a valós incidenseken kissé jobb, de 38 incidensre nem optimalizálunk, és
+`early` módban már ront).
+
+**Továbbfejlesztési lehetőség:** a „valószínűleg megtörtént, de nem látott” listához fordított
+irányú modell (`P_before`), így mindkét lista a neki megfelelő irányt használná.

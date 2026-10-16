@@ -3,6 +3,8 @@ import random
 import pytest
 
 from evaluation.evaluate import (
+    nested_selection,
+    paired_bootstrap,
     precision_at_k,
     recall_at_k,
     reciprocal_rank,
@@ -11,7 +13,7 @@ from evaluation.evaluate import (
     subsample,
     trivial_techniques,
 )
-from evaluation.flow_leakage import LEAKS, UNMATCHED
+from evaluation.flow_leakage import LEAKS, UNMATCHED, flows_of_pattern, related_flows
 from app.analysis.flows import Flow
 from app.analysis.patterns import Pattern
 
@@ -78,6 +80,30 @@ def test_leak_table_is_well_formed():
         assert patterns and reason
         assert all(p[0] in "GC" for p in patterns)  # only groups and campaigns are patterns
     assert not set(LEAKS) & set(UNMATCHED)
+
+
+def test_paired_bootstrap():
+    rng = random.Random(0)
+    assert paired_bootstrap([0.5, 0.2], [0.5, 0.2], rng, samples=200) == (0.0, 0.0, 0.0)
+    assert paired_bootstrap([1.0, 1.0, 1.0], [0.0, 0.0, 0.0], rng, samples=200) == (1.0, 1.0, 1.0)
+    mean, low, high = paired_bootstrap([0.3, 0.1, 0.4, 0.0], [0.1, 0.2, 0.1, 0.0], rng, samples=500)
+    assert low <= mean <= high
+
+
+def test_nested_selection_never_uses_the_tested_case():
+    # "b" is better overall only because of case 0, so case 0 itself must be scored with "a"
+    candidates = {"a": [0.0, 0.5, 0.5], "b": [3.0, 0.4, 0.4]}
+    values, chosen = nested_selection(candidates)
+    assert values[0] == 0.0  # chosen on cases 1-2, where "a" is better
+    assert values[1:] == [0.4, 0.4]  # with case 0 among the others, "b" wins
+    assert chosen == {"a": 1, "b": 2}
+
+
+def test_related_flows_and_patterns():
+    assert related_flows("conti-pwc") == {"conti-cisa-alert", "conti-pwc", "conti-ransomware"}
+    assert related_flows("notpetya") == {"notpetya"}
+    assert flows_of_pattern("G0102") == {"conti-cisa-alert", "conti-pwc", "conti-ransomware"}
+    assert flows_of_pattern("G9999") == set()
 
 
 def test_subsample_keeps_requested_share(store):

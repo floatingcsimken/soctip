@@ -19,6 +19,9 @@ Co-occurrence ("who did a, also did t?"), every observed technique a votes:
 so rare, distinctive observations get a larger say. The hybrid model averages
 the two: P(t) = alpha * P_knn(t) + (1 - alpha) * P_cooccurrence(t).
 
+Optionally, a sequence model learned from real incidents (app.analysis.sequence)
+is blended in: P(t) = (1 - gamma) * P(t) + gamma * P_after(t).
+
 Candidates are ordered by a score that prefers techniques close to the attacker's
 current kill-chain position, without changing the displayed probability:
 
@@ -41,6 +44,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.analysis.patterns import PatternStore, TechniqueInfo
+from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match, Method, SimilarityIndex
 
 Phase = Literal["next", "missed"]
@@ -64,6 +68,9 @@ class RankingConfig:
     cooccurrence_beta: float = 0.0  # tuned on seeds 0-2 (results/ranking_*_tuning.csv)
     hybrid_alpha: float = 0.5
     proximity_decay: float = 0.0  # 0 = ignore kill-chain distance
+    # gamma; only used when a SequenceModel is passed to the Ranker
+    # (docs/experiments.md, experiment 8)
+    sequence_weight: float = 0.5
 
 
 @dataclass(frozen=True)
@@ -95,9 +102,15 @@ class RankingResult:
 
 
 class Ranker:
-    def __init__(self, store: PatternStore, config: RankingConfig = RankingConfig()) -> None:
+    def __init__(
+        self,
+        store: PatternStore,
+        config: RankingConfig = RankingConfig(),
+        sequence: SequenceModel | None = None,
+    ) -> None:
         self.store = store
         self.config = config
+        self.sequence = sequence
         self.index = SimilarityIndex(
             store, config.method, config.parent_weight, config.software_weight
         )
@@ -128,6 +141,13 @@ class Ranker:
                 self._cooccurrence_scores(observed),
                 self.config.hybrid_alpha,
             )
+        gamma = self.config.sequence_weight
+        if self.sequence is not None and gamma > 0 and scores:
+            after = self.sequence.predict(observed, self.prior)
+            scores = {
+                t: ((1 - gamma) * p + gamma * after.get(t, 0.0), support)
+                for t, (p, support) in scores.items()
+            }
 
         excluded = set(observed) | {
             self.store.techniques[t].parent for t in observed if t in self.store.techniques
