@@ -5,5 +5,8 @@ from app.config import settings
 
 def get_driver() -> Driver:
     return GraphDatabase.driver(
-        settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password)
+        settings.neo4j_uri,
+        auth=(settings.neo4j_user, settings.neo4j_password),
+        # Hide informational notices such as "constraint already exists"
+        notifications_min_severity="WARNING",
     )

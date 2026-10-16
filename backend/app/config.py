@@ -15,6 +15,11 @@ class Settings(BaseSettings):
         "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/"
         "master/enterprise-attack/enterprise-attack.json"
     )
+    # MITRE CTID Attack Flow corpus, pinned to a commit for reproducible results
+    attack_flow_contents_api: str = (
+        "https://api.github.com/repos/center-for-threat-informed-defense/attack-flow/contents/corpus"
+    )
+    attack_flow_ref: str = "5c8bf4ca9ff64ef9b55c38a2505db318750cbcda"
     data_dir: Path = Path("data/raw")
 
 
