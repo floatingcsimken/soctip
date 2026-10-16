@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -124,8 +124,14 @@ class Ranker:
         self.prior = {t: weights.get(t, 0.0) / pattern_count for t in store.techniques}
         self._containing = dict(containing)  # technique -> patterns whose profile has it
 
-    def rank(self, observed: Mapping[str, float]) -> RankingResult:
-        """Rank techniques given observed technique IDs mapped to confidence in (0, 1]."""
+    def rank(
+        self, observed: Mapping[str, float], platforms: Iterable[str] | None = None
+    ) -> RankingResult:
+        """Rank techniques given observed technique IDs mapped to confidence in (0, 1].
+
+        If platforms are given, candidates that run on none of them are dropped
+        (techniques without platform data are kept).
+        """
         for technique, confidence in observed.items():
             if not 0 < confidence <= 1:
                 raise ValueError(f"confidence of {technique} must be in (0, 1], got {confidence}")
@@ -153,12 +159,15 @@ class Ranker:
             self.store.techniques[t].parent for t in observed if t in self.store.techniques
         }
         current_tactic = self._latest_tactic(observed)
+        allowed_platforms = set(platforms) if platforms else None
 
         candidates = []
         for technique, (probability, support) in scores.items():
             if technique in excluded or probability <= 0:
                 continue
             info = self.store.techniques[technique]
+            if allowed_platforms and info.platforms and allowed_platforms.isdisjoint(info.platforms):
+                continue
             prior = self.prior[technique]
             distance = _tactic_distance(info, current_tactic)
             candidates.append(

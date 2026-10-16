@@ -280,3 +280,20 @@ legjobb; a γ = 0,75 a valós incidenseken kissé jobb, de 38 incidensre nem opt
 
 **Továbbfejlesztési lehetőség:** a „valószínűleg megtörtént, de nem látott” listához fordított
 irányú modell (`P_before`), így mindkét lista a neki megfelelő irányt használná.
+
+## 9. kísérlet – Platformszűrés
+
+A jelöltek közül kiesnek azok, amelyek egyik megadott platformon sem fordulnak elő (platform
+nélküli technikák maradnak). Gyors ellenőrzés `flow` módban, az incidens platformja = azon
+platformok, amelyeken a megfigyelt technikák legalább fele fut.
+
+| | P@10 | MRR |
+|---|---|---|
+| Szűrés nélkül | 0,161 | 0,472 |
+| Szűréssel | 0,161 | 0,472 |
+
+**Megfigyelés:** nincs hatás – a technikák többsége több platformon fut, így a kikövetkeztetett
+platformhalmaz 38-ból 19 esetben „Linux + Windows + macOS”, a többiben még tágabb.
+
+**Döntés:** a szűrő **felhasználói beállításként** marad meg (pl. „csak Linux-szervereink
+vannak”), automatikus kikövetkeztetés nélkül.

@@ -143,6 +143,15 @@ def test_candidates_are_ordered_by_score(store):
     assert scores == sorted(scores, reverse=True)
 
 
+def test_platform_filter_drops_techniques_of_other_platforms(store):
+    ranker = Ranker(store)
+    unfiltered = set(_by_id(ranker.rank({"T1": 1.0})))
+    windows = set(_by_id(ranker.rank({"T1": 1.0}, platforms=["Windows"])))
+    assert "T4" in unfiltered and "T4" not in windows  # Linux only
+    assert {"T2", "T3"} <= windows  # Windows, Windows + Linux
+    assert "T6" in windows  # no platform data: kept
+
+
 @pytest.mark.parametrize("confidence", [0.0, -0.5, 1.5])
 def test_invalid_confidence_is_rejected(store, confidence):
     with pytest.raises(ValueError):

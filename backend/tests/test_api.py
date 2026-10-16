@@ -1,0 +1,70 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.analysis.flows import Flow
+from app.analysis.mitigation import Mitigation
+from app.api.main import create_app
+from app.service import AnalysisService, Tactic
+
+
+@pytest.fixture
+def client(store):
+    service = AnalysisService(
+        store=store,
+        flows=[Flow("f1", "F1", ("T1", "T2", "T3")), Flow("f2", "F2", ("T1", "T3"))],
+        mitigations=[Mitigation("M1", "Mitigate three", "desc", frozenset({"T3"}))],
+        tactics=[Tactic("TA0001", "Initial Access", 0), Tactic("TA0002", "Execution", 2)],
+    )
+    with TestClient(create_app(lambda: service)) as test_client:
+        yield test_client
+
+
+def test_health(client):
+    assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_platforms_and_tactics(client):
+    assert client.get("/api/platforms").json() == ["Linux", "Windows"]
+    assert [t["id"] for t in client.get("/api/tactics").json()] == ["TA0001", "TA0002"]
+
+
+def test_technique_search_by_id_and_name(client):
+    assert [t["id"] for t in client.get("/api/techniques", params={"q": "t5"}).json()] == [
+        "T5",
+        "T5.001",
+    ]
+    assert [t["id"] for t in client.get("/api/techniques", params={"q": "sub"}).json()] == ["T5.001"]
+    assert client.get("/api/techniques", params={"q": ""}).status_code == 422
+
+
+def test_analyze_returns_ranked_steps_and_mitigations(client):
+    response = client.post(
+        "/api/analyze", json={"observed": [{"technique_id": "t1", "confidence": 0.9}]}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["next_steps"][0]["technique_id"] == "T3"
+    assert body["next_steps"][0]["supporting_patterns"][0]["name"]  # resolved to a name
+    probabilities = [c["probability"] for c in body["next_steps"]]
+    assert probabilities == sorted(probabilities, reverse=True)
+    assert body["mitigations"][0]["id"] == "M1"
+    # Both groups using T1; cosine ranks the smaller profile (G2) first
+    assert [p["id"] for p in body["similar_patterns"][:2]] == ["G2", "G1"]
+    assert body["similar_patterns"][0]["shared_techniques"] == ["T1"]
+
+
+def test_analyze_applies_platform_filter(client):
+    body = client.post(
+        "/api/analyze", json={"observed": [{"technique_id": "T1"}], "platforms": ["Windows"]}
+    ).json()
+    ids = {c["technique_id"] for c in body["next_steps"] + body["missed_steps"]}
+    assert "T4" not in ids  # Linux only
+
+
+def test_analyze_rejects_unknown_techniques_and_bad_confidence(client):
+    unknown = client.post("/api/analyze", json={"observed": [{"technique_id": "T9999"}]})
+    assert unknown.status_code == 422
+    assert unknown.json()["detail"] == {"unknown_techniques": ["T9999"]}
+    bad = client.post("/api/analyze", json={"observed": [{"technique_id": "T1", "confidence": 2}]})
+    assert bad.status_code == 422
+    assert client.post("/api/analyze", json={"observed": []}).status_code == 422

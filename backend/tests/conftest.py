@@ -8,13 +8,14 @@ def store() -> PatternStore:
     """Small synthetic pattern store.
 
     Tactic orders: T1=0, T6=1, T2=2, T3=3, T4=3, T5=5 (T5.001 is a sub-technique of T5).
+    Platforms: T2 Windows, T3 Windows + Linux, T4 Linux, the rest unknown.
     G3 additionally knows T6 through its software.
     """
     techniques = {
         "T1": TechniqueInfo("T1", "One", tactic_orders=(0,)),
-        "T2": TechniqueInfo("T2", "Two", tactic_orders=(2,)),
-        "T3": TechniqueInfo("T3", "Three", tactic_orders=(3,)),
-        "T4": TechniqueInfo("T4", "Four", tactic_orders=(3,)),
+        "T2": TechniqueInfo("T2", "Two", tactic_orders=(2,), platforms=("Windows",)),
+        "T3": TechniqueInfo("T3", "Three", tactic_orders=(3,), platforms=("Windows", "Linux")),
+        "T4": TechniqueInfo("T4", "Four", tactic_orders=(3,), platforms=("Linux",)),
         "T5": TechniqueInfo("T5", "Five", tactic_orders=(5,)),
         "T5.001": TechniqueInfo("T5.001", "Five sub", parent="T5", tactic_orders=(5,)),
         "T6": TechniqueInfo("T6", "Six", tactic_orders=(1,)),
