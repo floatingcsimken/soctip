@@ -182,3 +182,43 @@ ugyanezt a mintát mutatja):
 
 **Döntés:** λ = 0 az alapérték; a közelség opcióként megmarad (később UI-kapcsoló:
 „kevesebb, de specifikusabb tipp”).
+
+## 7. kísérlet – Kiértékelés valós incidensek sorrendjén (Attack Flow)
+
+**Adat:** MITRE CTID Attack Flow korpusz (rögzített commit: `5c8bf4c`), 38 Enterprise
+ATT&CK-os folyamat, 787 lépés valódi végrehajtási sorrendben, 848 átmenet. Kimaradt: 2 MITRE
+ATLAS-os (MI-rendszerek elleni) és 1 bemutató folyamat.
+
+**`flow` mód:** minden incidens első 30%-a megfigyelt, az utána *valóban* következő
+technikák rejtettek. **Szivárgás-kezelés:** az ugyanazt az incidenst vagy annak
+attribuált szereplőjét leíró ATT&CK mintákat ([flow_leakage.py](../backend/evaluation/flow_leakage.py),
+21 incidenshez kézzel, nyilvános attribúció alapján) a teszt idejére kivesszük. Az
+automatikus egyeztetés megbízhatatlan volt: a technika-átfedés nagy, független profilokat
+jelöl (az APT41 a SWIFT Heist technikáinak 100%-át tartalmazza), a névegyezés pedig
+téves (Black Basta → Deep Panda „Black Vine” álneve) vagy hiányos (MuddyWater).
+
+100%-os mintatár:
+
+| Módszer | P@10 | MRR | nP@10 |
+|---|---|---|---|
+| Popularitás, dúsítás nélkül | 0,095 | 0,343 | 0 |
+| Popularitás, dúsítva | 0,108 | 0,409 | 0 |
+| kNN | 0,124 | 0,340 | 0,008 |
+| Együttes előfordulás | 0,121 | 0,406 | 0,016 |
+| Hibrid | 0,129 | 0,374 | 0,011 |
+
+**Megfigyelések:**
+
+- A P@10 jóval alacsonyabb, mint a szimulált módokban, mert a feladat nehezebb: egy valós
+  incidensben medián 9 rejtett technika van (~700-ból; vak tippelés P@10 ≈ 0,013), míg a
+  csoportprofilok több év aggregált viselkedését tartalmazzák. A hibrid a vak tippelés
+  ~10-szerese, a dúsított popularitásnál relatíve +19%.
+- A lefedettség nem korlát: a rejtett technikák 1,8%-a hiányzik a mintatárból.
+- A valós incidensek kevésbé triviálisak: a rejtett technikák 17%-a tartozik a 20
+  leggyakoribb közé.
+- Technika-család szinten (pl. PowerShell helyett cmd is találat) a hibrid P@10-e 0,179.
+- A szivárgás hatása kicsi (hibrid P@10 szűrés nélkül 0,134): a modellek nem az adott
+  incidens kampányának „bemagolásán” múlnak.
+- MRR-ben a dúsított popularitás a legjobb.
+- **Korlát:** 38 incidens kevés; a ±0 szórás csak azt jelenti, hogy nincs véletlen
+  felosztás. A különbségek megbízhatóságához bootstrap konfidencia-intervallum kell (8. kísérlet).

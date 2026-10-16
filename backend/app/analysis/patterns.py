@@ -67,9 +67,9 @@ class PatternStore:
     patterns: tuple[Pattern, ...]
     techniques: Mapping[str, TechniqueInfo]
 
-    def without(self, pattern_id: str) -> PatternStore:
-        """Return a copy without the given pattern (used for leave-one-out evaluation)."""
-        return replace(self, patterns=tuple(p for p in self.patterns if p.id != pattern_id))
+    def without(self, *pattern_ids: str) -> PatternStore:
+        """Return a copy without the given patterns (used for leave-one-out evaluation)."""
+        return replace(self, patterns=tuple(p for p in self.patterns if p.id not in pattern_ids))
 
 
 def load_pattern_store(
