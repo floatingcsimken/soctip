@@ -9,7 +9,7 @@ node_modules/
 dist/
 
 # Data / env
-data/raw/
+**/data/raw/
 .env
 neo4j-data/
 

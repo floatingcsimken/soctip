@@ -1,0 +1,121 @@
+from app.ingest.attack_import import Relationship, parse_bundle
+
+
+def _ext(attack_id: str) -> list[dict[str, str]]:
+    return [{"source_name": "mitre-attack", "external_id": attack_id}]
+
+
+def _rel(rel_type: str, source: str, target: str, **extra) -> dict:
+    return {
+        "type": "relationship",
+        "id": f"relationship--{source}-{target}",
+        "relationship_type": rel_type,
+        "source_ref": source,
+        "target_ref": target,
+        **extra,
+    }
+
+
+BUNDLE = {
+    "type": "bundle",
+    "objects": [
+        {
+            "type": "x-mitre-matrix",
+            "id": "x-mitre-matrix--1",
+            "tactic_refs": ["x-mitre-tactic--disc", "x-mitre-tactic--cred"],
+        },
+        {
+            "type": "x-mitre-tactic", "id": "x-mitre-tactic--cred", "name": "Credential Access",
+            "x_mitre_shortname": "credential-access", "external_references": _ext("TA0006"),
+        },
+        {
+            "type": "x-mitre-tactic", "id": "x-mitre-tactic--disc", "name": "Discovery",
+            "x_mitre_shortname": "discovery", "external_references": _ext("TA0007"),
+        },
+        {
+            "type": "attack-pattern", "id": "attack-pattern--steal", "name": "Steal or Forge Kerberos Tickets",
+            "external_references": _ext("T1558"), "x_mitre_platforms": ["Windows"],
+            "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "credential-access"}],
+        },
+        {
+            "type": "attack-pattern", "id": "attack-pattern--kerb", "name": "Kerberoasting",
+            "external_references": _ext("T1558.003"), "x_mitre_is_subtechnique": True,
+            "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "credential-access"}],
+        },
+        {
+            "type": "attack-pattern", "id": "attack-pattern--old", "name": "Old technique",
+            "external_references": _ext("T9999"), "revoked": True,
+        },
+        {
+            "type": "attack-pattern", "id": "attack-pattern--depr", "name": "Deprecated technique",
+            "external_references": _ext("T9998"), "x_mitre_deprecated": True,
+        },
+        {
+            "type": "intrusion-set", "id": "intrusion-set--apt", "name": "APT Test",
+            "aliases": ["APT Test", "Testers"], "external_references": _ext("G0001"),
+        },
+        {"type": "campaign", "id": "campaign--c", "name": "Op Test", "external_references": _ext("C0001")},
+        {"type": "tool", "id": "tool--rubeus", "name": "Rubeus", "external_references": _ext("S0001")},
+        {"type": "course-of-action", "id": "course-of-action--pw", "name": "Password Policies",
+         "external_references": _ext("M1027")},
+        _rel("subtechnique-of", "attack-pattern--kerb", "attack-pattern--steal"),
+        _rel("uses", "intrusion-set--apt", "attack-pattern--kerb"),
+        _rel("uses", "intrusion-set--apt", "tool--rubeus"),
+        _rel("uses", "campaign--c", "attack-pattern--kerb"),
+        _rel("attributed-to", "campaign--c", "intrusion-set--apt"),
+        _rel("mitigates", "course-of-action--pw", "attack-pattern--kerb"),
+        _rel("uses", "intrusion-set--apt", "attack-pattern--old"),  # target revoked
+        _rel("uses", "campaign--c", "tool--rubeus", revoked=True),  # relationship revoked
+        _rel("revoked-by", "attack-pattern--old", "attack-pattern--kerb"),  # unmapped type
+    ],
+}
+
+
+def _ids(parsed, label: str) -> set[str]:
+    return {node["id"] for node in parsed.nodes[label]}
+
+
+def test_nodes_are_mapped_to_labels():
+    parsed = parse_bundle(BUNDLE)
+    assert _ids(parsed, "Tactic") == {"TA0006", "TA0007"}
+    assert _ids(parsed, "Technique") == {"T1558", "T1558.003"}
+    assert _ids(parsed, "Group") == {"G0001"}
+    assert _ids(parsed, "Campaign") == {"C0001"}
+    assert _ids(parsed, "Software") == {"S0001"}
+    assert _ids(parsed, "Mitigation") == {"M1027"}
+
+
+def test_revoked_and_deprecated_objects_are_skipped():
+    parsed = parse_bundle(BUNDLE)
+    assert "T9999" not in _ids(parsed, "Technique")
+    assert "T9998" not in _ids(parsed, "Technique")
+
+
+def test_node_properties():
+    parsed = parse_bundle(BUNDLE)
+    techniques = {t["id"]: t for t in parsed.nodes["Technique"]}
+    assert techniques["T1558.003"]["is_subtechnique"] is True
+    assert techniques["T1558"]["is_subtechnique"] is False
+    assert techniques["T1558"]["platforms"] == ["Windows"]
+    assert parsed.nodes["Group"][0]["aliases"] == ["APT Test", "Testers"]
+    assert parsed.nodes["Software"][0]["type"] == "tool"
+
+
+def test_tactic_order_follows_matrix():
+    parsed = parse_bundle(BUNDLE)
+    order = {t["id"]: t["order"] for t in parsed.nodes["Tactic"]}
+    assert order == {"TA0007": 0, "TA0006": 1}
+
+
+def test_relationships():
+    parsed = parse_bundle(BUNDLE)
+    assert set(parsed.relationships) == {
+        Relationship("IN_TACTIC", "Technique", "T1558", "Tactic", "TA0006"),
+        Relationship("IN_TACTIC", "Technique", "T1558.003", "Tactic", "TA0006"),
+        Relationship("SUBTECHNIQUE_OF", "Technique", "T1558.003", "Technique", "T1558"),
+        Relationship("USES", "Group", "G0001", "Technique", "T1558.003"),
+        Relationship("USES", "Group", "G0001", "Software", "S0001"),
+        Relationship("USES", "Campaign", "C0001", "Technique", "T1558.003"),
+        Relationship("ATTRIBUTED_TO", "Campaign", "C0001", "Group", "G0001"),
+        Relationship("MITIGATES", "Mitigation", "M1027", "Technique", "T1558.003"),
+    }
