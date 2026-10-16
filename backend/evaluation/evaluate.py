@@ -29,10 +29,15 @@ KS = (5, 10, 20)
 TRIVIAL_COUNT = 20
 
 METHODS: dict[str, RankingConfig] = {
-    "popularity": RankingConfig(k=0),  # no neighbours -> pure prior
+    # No neighbours -> pure prior. Both variants are needed: the software-enriched
+    # prior is itself stronger, which must not be credited to the similarity model.
+    "popularity_no_software": RankingConfig(k=0, software_weight=0.0),
+    "popularity": RankingConfig(k=0),
     "jaccard_knn": RankingConfig(method="jaccard", software_weight=0.0),
     "idf_cosine_knn_no_software": RankingConfig(software_weight=0.0),
     "idf_cosine_knn": RankingConfig(),
+    "cooccurrence": RankingConfig(model="cooccurrence"),
+    "hybrid": RankingConfig(model="hybrid"),
 }
 
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -134,6 +139,8 @@ def main() -> None:
     parser.add_argument(
         "--first-seed", type=int, default=100, help="held-out seeds; 0-2 were used for tuning"
     )
+    parser.add_argument("--tag", default="", help="suffix of the results file, e.g. 'tuning'")
+    parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     parser.add_argument("--min-techniques", type=int, default=10)
     args = parser.parse_args()
 
@@ -142,22 +149,32 @@ def main() -> None:
 
     rows = []
     for fraction in args.fractions:
-        for method, config in METHODS.items():
+        for method in args.methods:
+            config = METHODS[method]
             runs = [
                 evaluate(store, config, fraction, args.ratio, args.mode, seed, args.min_techniques)
                 for seed in range(args.first_seed, args.first_seed + args.seeds)
             ]
             averaged = {name: statistics.fmean(run[name] for run in runs) for name in runs[0]}
-            rows.append({"mode": args.mode, "fraction": fraction, "method": method, **averaged})
+            # Spread across seeds, i.e. how much the result depends on the random split
+            spread = {
+                f"{name}_std": statistics.stdev(run[name] for run in runs) if len(runs) > 1 else 0.0
+                for name in runs[0]
+            }
+            rows.append(
+                {"mode": args.mode, "fraction": fraction, "method": method, **averaged, **spread}
+            )
             print(
-                f"{args.mode:6} store={fraction:>4.0%}  {method:15}"
+                f"{args.mode:6} store={fraction:>4.0%}  {method:27}"
                 f"  R@10={averaged['recall@10']:.3f} (max {averaged['max_recall@10']:.3f})"
-                f"  P@10={averaged['precision@10']:.3f}  MRR={averaged['mrr']:.3f}"
-                f"  nR@10={averaged['novel_recall@10']:.3f}  nP@10={averaged['novel_precision@10']:.3f}"
+                f"  P@10={averaged['precision@10']:.3f}±{spread['precision@10_std']:.3f}"
+                f"  MRR={averaged['mrr']:.3f}±{spread['mrr_std']:.3f}"
+                f"  nP@10={averaged['novel_precision@10']:.3f}±{spread['novel_precision@10_std']:.3f}"
             )
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    output = RESULTS_DIR / f"ranking_{args.mode}.csv"
+    suffix = f"_{args.tag}" if args.tag else ""
+    output = RESULTS_DIR / f"ranking_{args.mode}{suffix}.csv"
     with output.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0].keys())
         writer.writeheader()

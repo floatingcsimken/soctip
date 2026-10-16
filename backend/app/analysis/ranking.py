@@ -1,11 +1,23 @@
 """Probabilistic ranking of unobserved techniques (ADR 0002).
 
+Two models estimate P(t), the probability that the incident also involves t.
+
+kNN ("which known attackers look like this one?"):
+
     P(t) = (sum_{P in kNN} sim(O, P) * w_P(t) + beta * prior(t)) / (sum_{P in kNN} sim(O, P) + beta)
 
 i.e. the similarity-weighted share of the k most similar patterns that contain t,
 smoothed towards the global frequency prior(t) when the evidence is weak.
 w_P(t) is 1 for the pattern's own techniques and software_weight for techniques
 known only through its software (0 otherwise).
+
+Co-occurrence ("who did a, also did t?"), every observed technique a votes:
+
+    P(t | a) = (sum_P w_P(a) * w_P(t) + beta_c * prior(t)) / (sum_P w_P(a) + beta_c)
+    P(t)     = sum_a v_a * P(t | a) / sum_a v_a,     v_a = confidence(a) * idf(a)
+
+so rare, distinctive observations get a larger say. The hybrid model averages
+the two: P(t) = alpha * P_knn(t) + (1 - alpha) * P_cooccurrence(t).
 
     lift(t) = P(t) / prior(t)
 
@@ -15,7 +27,7 @@ separates distinctive predictions from techniques that almost everyone uses.
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
@@ -24,15 +36,24 @@ from app.analysis.patterns import PatternStore, TechniqueInfo
 from app.analysis.similarity import Match, Method, SimilarityIndex
 
 Phase = Literal["next", "missed"]
+Model = Literal["knn", "cooccurrence", "hybrid"]
+
+MAX_SUPPORTING_PATTERNS = 10
+
+# technique -> (probability, supporting pattern IDs, strongest first)
+Scores = dict[str, tuple[float, list[str]]]
 
 
 @dataclass(frozen=True)
 class RankingConfig:
+    model: Model = "knn"
     k: int = 40  # best in the parameter sweep (evaluation/results/sweep_*.csv)
     beta: float = 1.0
     parent_weight: float = 0.5
     software_weight: float = 0.25  # docs/experiments.md, experiment 4
     method: Method = "idf_cosine"
+    cooccurrence_beta: float = 0.0  # tuned on seeds 0-2 (results/ranking_*_tuning.csv)
+    hybrid_alpha: float = 0.5
 
 
 @dataclass(frozen=True)
@@ -69,10 +90,14 @@ class Ranker:
             store, config.method, config.parent_weight, config.software_weight
         )
         weights: Counter[str] = Counter()
-        for profile in self.index.profiles.values():
+        containing: defaultdict[str, list[str]] = defaultdict(list)
+        for pattern_id, profile in self.index.profiles.items():
             weights.update(profile)
+            for technique in profile:
+                containing[technique].append(pattern_id)
         pattern_count = len(store.patterns) or 1
         self.prior = {t: weights.get(t, 0.0) / pattern_count for t in store.techniques}
+        self._containing = dict(containing)  # technique -> patterns whose profile has it
 
     def rank(self, observed: Mapping[str, float]) -> RankingResult:
         """Rank techniques given observed technique IDs mapped to confidence in (0, 1]."""
@@ -81,40 +106,90 @@ class Ranker:
                 raise ValueError(f"confidence of {technique} must be in (0, 1], got {confidence}")
 
         neighbours = self.index.similarities(observed)[: self.config.k]
-        evidence = sum(m.similarity for m in neighbours)
-        denominator = evidence + self.config.beta
-        if denominator <= 0:
-            return RankingResult(neighbours)
+        if self.config.model == "knn":
+            scores = self._knn_scores(neighbours)
+        elif self.config.model == "cooccurrence":
+            scores = self._cooccurrence_scores(observed)
+        else:
+            scores = _blend(
+                self._knn_scores(neighbours),
+                self._cooccurrence_scores(observed),
+                self.config.hybrid_alpha,
+            )
 
         excluded = set(observed) | {
             self.store.techniques[t].parent for t in observed if t in self.store.techniques
         }
         current_tactic = self._latest_tactic(observed)
 
-        profiles = self.index.profiles
         candidates = []
-        for technique, info in self.store.techniques.items():
-            if technique in excluded:
+        for technique, (probability, support) in scores.items():
+            if technique in excluded or probability <= 0:
                 continue
-            support =[m for m in neighbours if technique in profiles[m.pattern.id]]
-            score = sum(m.similarity * profiles[m.pattern.id][technique] for m in support)
+            info = self.store.techniques[technique]
             prior = self.prior[technique]
-            probability = (score + self.config.beta * prior) / denominator
-            if probability > 0:
-                candidates.append(
-                    Candidate(
-                        technique_id=technique,
-                        name=info.name,
-                        probability=probability,
-                        lift=probability / prior if prior > 0 else 0.0,
-                        phase=_phase(info, current_tactic),
-                        supporting_patterns=tuple(m.pattern.id for m in support),
-                    )
+            candidates.append(
+                Candidate(
+                    technique_id=technique,
+                    name=info.name,
+                    probability=probability,
+                    lift=probability / prior if prior > 0 else 0.0,
+                    phase=_phase(info, current_tactic),
+                    supporting_patterns=tuple(support[:MAX_SUPPORTING_PATTERNS]),
                 )
+            )
         # Ordering by lift was evaluated and rejected: it amplifies noise from
-        # rare techniques (docs/experiments.md, experiment 2)
+        # rare techniques (docs/experiments.md, experiment 3)
         candidates.sort(key=lambda c: (-c.probability, c.technique_id))
         return RankingResult(neighbours, candidates)
+
+    def _knn_scores(self, neighbours: list[Match]) -> Scores:
+        denominator = sum(m.similarity for m in neighbours) + self.config.beta
+        if denominator <= 0:
+            return {}
+        profiles = self.index.profiles
+        scores: Scores = {}
+        for technique in self.store.techniques:
+            support = [m for m in neighbours if technique in profiles[m.pattern.id]]
+            score = sum(m.similarity * profiles[m.pattern.id][technique] for m in support)
+            probability = (score + self.config.beta * self.prior[technique]) / denominator
+            scores[technique] = (probability, [m.pattern.id for m in support])
+        return scores
+
+    def _cooccurrence_scores(self, observed: Mapping[str, float]) -> Scores:
+        beta = self.config.cooccurrence_beta
+        profiles = self.index.profiles
+        numerators: defaultdict[str, float] = defaultdict(float)
+        contributions: defaultdict[str, Counter[str]] = defaultdict(Counter)
+        prior_mass = 0.0
+        total_vote = 0.0
+
+        # Sub-techniques also vote through their parent, as in the kNN similarity
+        for voter, weight in self.index.expand(observed).items():
+            containing = self._containing.get(voter, [])
+            denominator = sum(profiles[pid][voter] for pid in containing) + beta
+            if denominator <= 0:
+                continue
+            vote = weight * self.index.idf(voter)
+            total_vote += vote
+            scale = vote / denominator
+            prior_mass += scale * beta
+            for pid in containing:
+                voter_weight = profiles[pid][voter]
+                for technique, technique_weight in profiles[pid].items():
+                    contribution = scale * voter_weight * technique_weight
+                    numerators[technique] += contribution
+                    contributions[technique][pid] += contribution
+
+        if total_vote <= 0:
+            return {}
+        return {
+            t: (
+                (numerators.get(t, 0.0) + prior_mass * self.prior[t]) / total_vote,
+                [pid for pid, _ in contributions[t].most_common()] if t in contributions else [],
+            )
+            for t in self.store.techniques
+        }
 
     def _latest_tactic(self, observed: Mapping[str, float]) -> int | None:
         orders = [
@@ -123,6 +198,18 @@ class Ranker:
             if t in self.store.techniques and self.store.techniques[t].tactic_orders
         ]
         return max(orders, default=None)
+
+
+def _blend(knn: Scores, cooccurrence: Scores, alpha: float) -> Scores:
+    if not knn or not cooccurrence:
+        return knn or cooccurrence
+    return {
+        t: (
+            alpha * knn[t][0] + (1 - alpha) * cooccurrence[t][0],
+            list(dict.fromkeys(knn[t][1] + cooccurrence[t][1])),
+        )
+        for t in knn
+    }
 
 
 def _phase(info: TechniqueInfo, current_tactic: int | None) -> Phase:

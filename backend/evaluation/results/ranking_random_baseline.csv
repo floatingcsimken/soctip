@@ -1,0 +1,3 @@
+mode,fraction,method,mrr,novel_recall@10,novel_precision@10,recall@5,max_recall@5,precision@5,recall@10,max_recall@10,precision@10,recall@20,max_recall@20,precision@20,mrr_std,novel_recall@10_std,novel_precision@10_std,recall@5_std,max_recall@5_std,precision@5_std,recall@10_std,max_recall@10_std,precision@10_std,recall@20_std,max_recall@20_std,precision@20_std
+random,0.25,popularity_no_software,0.6758,0.0,0.0,0.1086,0.3232,0.4275,0.1887,0.5957,0.3756,0.3013,0.8374,0.3099,0.0197,0.0,0.0,0.0038,0.0005,0.004,0.0066,0.0006,0.0133,0.0098,0.0006,0.0063
+random,1.0,popularity_no_software,0.7022,0.0,0.0,0.1186,0.3241,0.4495,0.192,0.5964,0.3788,0.308,0.8372,0.3138,0.0049,0.0,0.0,0.001,0.0005,0.0038,0.0029,0.0009,0.0035,0.0045,0.0006,0.0045

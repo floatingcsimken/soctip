@@ -73,7 +73,7 @@ class SimilarityIndex:
         self._parents = {t: info.parent for t, info in store.techniques.items()}
         self.profiles = {p.id: p.profile(software_weight) for p in store.patterns}
 
-        expanded = {pid: self._expand(profile) for pid, profile in self.profiles.items()}
+        expanded = {pid: self.expand(profile) for pid, profile in self.profiles.items()}
         self._pattern_count = len(store.patterns)
         self._document_frequency = Counter(t for vector in expanded.values() for t in vector)
         self._vectors = {pid: self._weigh(vector) for pid, vector in expanded.items()}
@@ -82,14 +82,14 @@ class SimilarityIndex:
         df = self._document_frequency.get(technique, 0)
         return math.log((1 + self._pattern_count) / (1 + df)) + 1.0
 
-    def _expand(self, weights: Mapping[str, float]) -> Vector:
+    def expand(self, weights: Mapping[str, float]) -> Vector:
         return expand_hierarchy(weights, self._parents, self.parent_weight)
 
     def _weigh(self, vector: Mapping[str, float]) -> Vector:
         return {t: weight * self.idf(t) for t, weight in vector.items()}
 
     def vectorize(self, observed: Mapping[str, float]) -> Vector:
-        return self._weigh(self._expand(observed))
+        return self._weigh(self.expand(observed))
 
     def similarities(self, observed: Mapping[str, float]) -> list[Match]:
         """All patterns with non-zero similarity, most similar first."""

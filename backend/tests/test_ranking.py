@@ -73,6 +73,52 @@ def test_candidates_split_by_tactic_progression(store):
     assert {"T1", "T2", "T6"} <= missed_ids
 
 
+def _cooccurrence(**overrides) -> RankingConfig:
+    return RankingConfig(model="cooccurrence", cooccurrence_beta=0.0, software_weight=0.0, **overrides)
+
+
+def test_cooccurrence_single_voter_is_conditional_probability(store):
+    # T1 is in G1 {T1, T2, T3} and G2 {T1, T4} -> P(t | T1) = 1/2 for T2, T3, T4
+    candidates = _by_id(Ranker(store, _cooccurrence()).rank({"T1": 1.0}))
+    assert set(candidates) == {"T2", "T3", "T4"}
+    for technique in ("T2", "T3", "T4"):
+        assert candidates[technique].probability == pytest.approx(0.5)
+    assert candidates["T2"].supporting_patterns == ("G1",)
+
+
+def test_cooccurrence_rare_voter_weighs_more(store):
+    # T6 (only in C1) is rarer than T1, so its vote for T2/T3 dominates
+    ranker = Ranker(store, _cooccurrence())
+    candidates = _by_id(ranker.rank({"T1": 1.0, "T6": 1.0}))
+    assert 0.75 < candidates["T2"].probability <= 1.0
+    assert candidates["T4"].probability < 0.25
+
+
+def test_cooccurrence_uses_parent_for_subtechnique(store):
+    # T5.001 has no pattern, but votes through its parent T5 (in G3)
+    ranker = Ranker(store, _cooccurrence(parent_weight=0.5))
+    assert ranker.rank({"T5.001": 1.0}).candidates == []  # G3 has nothing else
+    ranker = Ranker(store, RankingConfig(model="cooccurrence", cooccurrence_beta=0.0))
+    candidates = _by_id(ranker.rank({"T5.001": 1.0}))
+    assert candidates["T6"].probability == pytest.approx(0.25)  # G3's software weight
+
+
+def test_hybrid_is_average_of_models(store):
+    observed = {"T1": 1.0, "T2": 1.0}
+    knn = _by_id(Ranker(store, RankingConfig(model="knn")).rank(observed))
+    cooccurrence = _by_id(Ranker(store, RankingConfig(model="cooccurrence")).rank(observed))
+    hybrid = _by_id(Ranker(store, RankingConfig(model="hybrid", hybrid_alpha=0.5)).rank(observed))
+    expected = (knn["T3"].probability + cooccurrence["T3"].probability) / 2
+    assert hybrid["T3"].probability == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("model", ["knn", "cooccurrence", "hybrid"])
+def test_probabilities_are_valid_for_every_model(store, model):
+    result = Ranker(store, RankingConfig(model=model)).rank({"T1": 1.0, "T6": 0.5})
+    assert result.candidates
+    assert all(0 < c.probability <= 1 for c in result.candidates)
+
+
 @pytest.mark.parametrize("confidence", [0.0, -0.5, 1.5])
 def test_invalid_confidence_is_rejected(store, confidence):
     with pytest.raises(ValueError):

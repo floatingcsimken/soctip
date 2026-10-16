@@ -102,3 +102,48 @@ csak a saját technikákból áll. A dúsítás jelentős: 230-ból 208 minta é
 
 **Döntés:** `software_weight = 0,25` (kompromisszum: `early` módban P@10 +12%, `random`
 módban semleges). A 3–4. lépés után újra megvizsgálandó.
+
+> **Helyesbítés (5. kísérlet után):** a fenti táblázatban a popularitás-alapvonal még
+> dúsítás *nélküli* gyakoriságokkal számolt. A dúsított gyakoriságokkal a popularitás is
+> javul (`early` P@10: 0,321 → 0,358), vagyis az `early` módbeli javulás nagyrészt
+> **adathatás**, amelyből minden módszer profitál – nem a hasonlóság-modell érdeme. A
+> kNN előnye a *saját* adatával számoló popularitáshoz képest dúsítás nélkül és dúsítással
+> is ~+0,024 P@10. A dúsítás ettől még hasznos (abszolút értékben jobb jóslatok), de a két
+> hatást külön kell jelenteni.
+
+## 5. kísérlet – Együttes előfordulás és hibrid modell
+
+**Együttes előfordulás:** minden megfigyelt *a* technika külön szavaz,
+`P(t | a)` = az *a*-t tartalmazó minták közül hányban van *t* is; a szavazatok
+`megbízhatóság · idf(a)` súllyal átlagolódnak. **Hibrid:** a kNN és az együttes előfordulás
+valószínűségeinek átlaga (α = 0,5). A simítás (β) hangolása a 0–2. seeden: β = 0 a legjobb
+(a pontosság azonos, a nem triviális találatok száma β növelésével csökken).
+
+Held-out seedek (100–104, **5 futás, ± szórás**), 100%-os mintatár, `software_weight = 0,25`
+(kivéve, ahol jelölve):
+
+| Módszer | P@10 random | MRR random | P@10 early | MRR early | nP@10 random | nP@10 early |
+|---|---|---|---|---|---|---|
+| Popularitás, dúsítás nélkül | 0,379 ± 0,004 | 0,702 | 0,321 ± 0,002 | 0,715 | 0 | 0 |
+| Popularitás, dúsítva | 0,374 ± 0,004 | 0,702 | 0,358 ± 0,002 | 0,717 | 0 | 0 |
+| kNN, dúsítás nélkül | **0,439** ± 0,009 | **0,760** | 0,344 ± 0,005 | 0,676 | 0,058 | **0,056** |
+| kNN, dúsítva | 0,433 ± 0,010 | 0,750 | 0,382 ± 0,003 | 0,707 | **0,065** | 0,036 |
+| Együttes előfordulás | 0,407 ± 0,006 | 0,711 | **0,390** ± 0,001 | 0,722 | 0,031 | 0,029 |
+| Hibrid | 0,423 ± 0,010 | 0,741 | 0,386 ± 0,001 | **0,727** | 0,046 | 0,029 |
+
+**Megfigyelések:**
+
+- **Nincs egyértelmű győztes.** `random` módban a kNN a legjobb; `early` módban az együttes
+  előfordulás és a hibrid kissé jobb (P@10 +0,004…0,008, ami 2–3 szórásnyi különbség).
+- `early` módban a hibrid az egyetlen modell, amely MRR-ben érdemben megelőzi a popularitást
+  (0,727 vs. 0,717).
+- Az együttes előfordulás kevesebb nem triviális technikát talál: a technikánkénti
+  szavazás a gyakori társ-technikák felé húz.
+- Kis mintatárnál (25%) a különbségek a szórás nagyságrendjébe esnek.
+- **Következtetés:** a szavazás módjának (csoport-szomszédok vs. technika-párok) finomítása
+  már csak kis javulást hoz. A szűk keresztmetszet az, hogy a minták **halmazok, sorrend
+  nélkül** – a „következő lépés” kérdéshez időbeli információ kellene.
+
+Megjegyzés: az nP@10 „triviális” halmaza (a 20 leggyakoribb technika) az adott módszer
+priorjából számolódik, így a dúsított és nem dúsított változatok nP@10 értéke csak
+közelítőleg vethető össze.
