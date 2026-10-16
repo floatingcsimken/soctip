@@ -94,6 +94,7 @@ def evaluate(
     metrics: dict[str, list[float]] = {"mrr": []}
     for k in KS:
         metrics[f"recall@{k}"] = []
+        metrics[f"max_recall@{k}"] = []  # ceiling: min(k, |hidden|) / |hidden|
         metrics[f"precision@{k}"] = []
 
     for pattern in test_patterns:
@@ -105,6 +106,7 @@ def evaluate(
         metrics["mrr"].append(reciprocal_rank(ranked, hidden))
         for k in KS:
             metrics[f"recall@{k}"].append(recall_at_k(ranked, hidden, k))
+            metrics[f"max_recall@{k}"].append(min(k, len(hidden)) / len(hidden))
             metrics[f"precision@{k}"].append(precision_at_k(ranked, hidden, k))
 
     return {name: statistics.fmean(values) for name, values in metrics.items()}
@@ -133,7 +135,8 @@ def main() -> None:
             rows.append({"mode": args.mode, "fraction": fraction, "method": method, **averaged})
             print(
                 f"{args.mode:6} store={fraction:>4.0%}  {method:15}"
-                f"  R@10={averaged['recall@10']:.3f}  P@10={averaged['precision@10']:.3f}"
+                f"  R@10={averaged['recall@10']:.3f} (max {averaged['max_recall@10']:.3f})"
+                f"  P@10={averaged['precision@10']:.3f}"
                 f"  MRR={averaged['mrr']:.3f}"
             )
 

@@ -30,6 +30,8 @@ def expand_hierarchy(
     parent or a sibling sub-technique still match.
     """
     expanded = dict(weights)
+    if parent_weight <= 0:
+        return expanded
     for technique, weight in weights.items():
         parent = parents.get(technique)
         if parent:

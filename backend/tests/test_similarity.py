@@ -13,6 +13,10 @@ def test_expand_hierarchy_keeps_higher_existing_parent_weight():
     assert expanded["T5"] == 1.0
 
 
+def test_zero_parent_weight_disables_expansion():
+    assert expand_hierarchy({"T5.001": 1.0}, {"T5.001": "T5"}, parent_weight=0.0) == {"T5.001": 1.0}
+
+
 def test_cosine():
     assert cosine({"a": 1.0, "b": 2.0}, {"a": 1.0, "b": 2.0}) == pytest.approx(1.0)
     assert cosine({"a": 1.0}, {"b": 1.0}) == 0.0
