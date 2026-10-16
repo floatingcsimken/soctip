@@ -15,7 +15,7 @@ import csv
 import math
 import random
 import statistics
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -24,6 +24,9 @@ from app.analysis.ranking import Ranker, RankingConfig
 from app.db import get_driver
 
 KS = (5, 10, 20)
+# The most common techniques are "trivial" predictions: guessing them needs no
+# knowledge about the incident. novel_* metrics only count the other hits.
+TRIVIAL_COUNT = 20
 
 METHODS: dict[str, RankingConfig] = {
     "popularity": RankingConfig(k=0),  # no neighbours -> pure prior
@@ -47,6 +50,10 @@ def reciprocal_rank(ranked: Sequence[str], relevant: set[str]) -> float:
         if technique in relevant:
             return 1.0 / position
     return 0.0
+
+
+def trivial_techniques(prior: Mapping[str, float], count: int = TRIVIAL_COUNT) -> set[str]:
+    return {t for t, _ in sorted(prior.items(), key=lambda item: (-item[1], item[0]))[:count]}
 
 
 def split_observation(
@@ -91,7 +98,7 @@ def evaluate(
     background = subsample(store, fraction, rng)
     test_patterns = [p for p in store.patterns if len(p.techniques) >= min_techniques]
 
-    metrics: dict[str, list[float]] = {"mrr": []}
+    metrics: dict[str, list[float]] = {"mrr": [], "novel_recall@10": [], "novel_precision@10": []}
     for k in KS:
         metrics[f"recall@{k}"] = []
         metrics[f"max_recall@{k}"] = []  # ceiling: min(k, |hidden|) / |hidden|
@@ -109,6 +116,11 @@ def evaluate(
             metrics[f"max_recall@{k}"].append(min(k, len(hidden)) / len(hidden))
             metrics[f"precision@{k}"].append(precision_at_k(ranked, hidden, k))
 
+        novel = hidden - trivial_techniques(ranker.prior)
+        metrics["novel_precision@10"].append(precision_at_k(ranked, novel, 10))
+        if novel:
+            metrics["novel_recall@10"].append(recall_at_k(ranked, novel, 10))
+
     return {name: statistics.fmean(values) for name, values in metrics.items()}
 
 
@@ -118,6 +130,9 @@ def main() -> None:
     parser.add_argument("--ratio", type=float, default=0.3, help="observed share of techniques")
     parser.add_argument("--fractions", type=float, nargs="+", default=[0.1, 0.25, 0.5, 1.0])
     parser.add_argument("--seeds", type=int, default=3)
+    parser.add_argument(
+        "--first-seed", type=int, default=100, help="held-out seeds; 0-2 were used for tuning"
+    )
     parser.add_argument("--min-techniques", type=int, default=10)
     args = parser.parse_args()
 
@@ -129,15 +144,15 @@ def main() -> None:
         for method, config in METHODS.items():
             runs = [
                 evaluate(store, config, fraction, args.ratio, args.mode, seed, args.min_techniques)
-                for seed in range(args.seeds)
+                for seed in range(args.first_seed, args.first_seed + args.seeds)
             ]
             averaged = {name: statistics.fmean(run[name] for run in runs) for name in runs[0]}
             rows.append({"mode": args.mode, "fraction": fraction, "method": method, **averaged})
             print(
                 f"{args.mode:6} store={fraction:>4.0%}  {method:15}"
                 f"  R@10={averaged['recall@10']:.3f} (max {averaged['max_recall@10']:.3f})"
-                f"  P@10={averaged['precision@10']:.3f}"
-                f"  MRR={averaged['mrr']:.3f}"
+                f"  P@10={averaged['precision@10']:.3f}  MRR={averaged['mrr']:.3f}"
+                f"  nR@10={averaged['novel_recall@10']:.3f}  nP@10={averaged['novel_precision@10']:.3f}"
             )
 
     RESULTS_DIR.mkdir(exist_ok=True)

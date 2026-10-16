@@ -40,7 +40,7 @@ def _mean_over_seeds(
 def _summary(metrics: dict[str, float]) -> str:
     return (
         f"R@10={metrics['recall@10']:.3f}  P@10={metrics['precision@10']:.3f}"
-        f"  MRR={metrics['mrr']:.3f}"
+        f"  MRR={metrics['mrr']:.3f}  nP@10={metrics['novel_precision@10']:.3f}"
     )
 
 

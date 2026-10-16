@@ -50,6 +50,7 @@ def rank_mitigations(
     candidates: Iterable[Candidate], mitigations: Iterable[Mitigation], top_n: int = 20
 ) -> list[MitigationScore]:
     """Score mitigations against the top_n most probable candidates."""
+    # Always by probability: coverage is an expected count, independent of display order
     considered = sorted(candidates, key=lambda c: -c.probability)[:top_n]
     scores = []
     for mitigation in mitigations:

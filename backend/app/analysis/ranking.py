@@ -4,6 +4,11 @@
 
 i.e. the similarity-weighted share of the k most similar patterns that contain t,
 smoothed towards the global frequency prior(t) when the evidence is weak.
+
+    lift(t) = P(t) / prior(t)
+
+tells how many times more likely t is in this incident than on average, which
+separates distinctive predictions from techniques that almost everyone uses.
 """
 
 from __future__ import annotations
@@ -21,7 +26,7 @@ Phase = Literal["next", "missed"]
 
 @dataclass(frozen=True)
 class RankingConfig:
-    k: int = 10
+    k: int = 40  # best in the parameter sweep (evaluation/results/sweep_*.csv)
     beta: float = 1.0
     parent_weight: float = 0.5
     method: Method = "idf_cosine"
@@ -32,6 +37,7 @@ class Candidate:
     technique_id: str
     name: str
     probability: float
+    lift: float
     # "next": same or later tactic than the latest observed one;
     # "missed": earlier tactic, likely happened but was not observed
     phase: Phase
@@ -84,17 +90,21 @@ class Ranker:
                 continue
             support = [m for m in neighbours if technique in m.pattern.techniques]
             score = sum(m.similarity for m in support)
-            probability = (score + self.config.beta * self.prior[technique]) / denominator
+            prior = self.prior[technique]
+            probability = (score + self.config.beta * prior) / denominator
             if probability > 0:
                 candidates.append(
                     Candidate(
                         technique_id=technique,
                         name=info.name,
                         probability=probability,
+                        lift=probability / prior if prior > 0 else 0.0,
                         phase=_phase(info, current_tactic),
                         supporting_patterns=tuple(m.pattern.id for m in support),
                     )
                 )
+        # Ordering by lift was evaluated and rejected: it amplifies noise from
+        # rare techniques (docs/experiments.md, experiment 2)
         candidates.sort(key=lambda c: (-c.probability, c.technique_id))
         return RankingResult(neighbours, candidates)
 

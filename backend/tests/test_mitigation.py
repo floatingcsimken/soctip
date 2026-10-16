@@ -5,7 +5,7 @@ from app.analysis.ranking import Candidate
 
 
 def _candidate(technique_id: str, probability: float) -> Candidate:
-    return Candidate(technique_id, technique_id, probability, "next", ())
+    return Candidate(technique_id, technique_id, probability, 1.0, "next", ())
 
 
 CANDIDATES = [_candidate("T1", 0.9), _candidate("T2", 0.5), _candidate("T3", 0.4), _candidate("T4", 0.1)]

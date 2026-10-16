@@ -8,6 +8,7 @@ from evaluation.evaluate import (
     reciprocal_rank,
     split_observation,
     subsample,
+    trivial_techniques,
 )
 from app.analysis.patterns import Pattern
 
@@ -44,6 +45,11 @@ def test_parent_of_observed_is_not_hidden(store):
         observed, hidden = split_observation(pattern, store, 0.5, "random", rng)
         if observed == {"T5.001"}:
             assert hidden == set()
+
+
+def test_trivial_techniques_are_the_most_common():
+    prior = {"a": 0.5, "b": 0.1, "c": 0.5, "d": 0.3}
+    assert trivial_techniques(prior, count=2) == {"a", "c"}
 
 
 def test_subsample_keeps_requested_share(store):

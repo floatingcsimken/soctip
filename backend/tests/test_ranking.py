@@ -31,6 +31,13 @@ def test_without_smoothing_probability_is_share_of_neighbours(store):
     assert [(c.technique_id, c.probability) for c in result.candidates] == [("T1", pytest.approx(1.0))]
 
 
+def test_lift_is_probability_over_prior(store):
+    ranker = Ranker(store, RankingConfig(beta=0.0))
+    (candidate,) = ranker.rank({"T4": 1.0}).candidates
+    assert candidate.technique_id == "T1"
+    assert candidate.lift == pytest.approx(1.0 / ranker.prior["T1"])  # 1.0 / 0.5
+
+
 def test_no_similar_pattern_falls_back_to_prior(store):
     ranker = Ranker(store)
     result = ranker.rank({"T999": 1.0})
