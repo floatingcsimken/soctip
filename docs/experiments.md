@@ -144,6 +144,41 @@ Held-out seedek (100–104, **5 futás, ± szórás**), 100%-os mintatár, `soft
   már csak kis javulást hoz. A szűk keresztmetszet az, hogy a minták **halmazok, sorrend
   nélkül** – a „következő lépés” kérdéshez időbeli információ kellene.
 
+**Döntés:** az alkalmazás alapértelmezett modellje a **hibrid**, mert a fő felhasználási
+eset a valósághű „mi jön ezután?” helyzet (`early` mód), ahol ez a legjobb MRR-ben és közel
+a legjobb P@10-ben. A kNN és az együttes előfordulás összehasonlításként megmarad.
+
 Megjegyzés: az nP@10 „triviális” halmaza (a 20 leggyakoribb technika) az adott módszer
 priorjából számolódik, így a dúsított és nem dúsított változatok nP@10 értéke csak
 közelítőleg vethető össze.
+
+## 6. kísérlet – Taktikai közelség
+
+A rangsor kulcsa `score(t) = P(t) · e^(−λ·d(t))`, ahol *d(t)* a jelölt legközelebbi
+taktikájának távolsága a legkésőbbi megfigyelt taktikától (a megjelenített P(t) nem változik).
+Hangolás a 0–2. seeden, 100%-os mintatár, hibrid modell (a kNN és az együttes előfordulás
+ugyanezt a mintát mutatja):
+
+| λ | P@10 random | P@10 early | MRR early | nP@10 early |
+|---|---|---|---|---|
+| 0 | 0,429 | 0,382 | 0,725 | 0,030 |
+| 0,1 | 0,327 | 0,374 | 0,630 | 0,054 |
+| 0,25 | 0,263 | 0,321 | 0,614 | 0,090 |
+| 0,5 | 0,207 | 0,298 | 0,601 | 0,100 |
+
+**Megfigyelések:**
+
+- A közelség már λ = 0,1-nél is rontja a pontosságot, mindkét módban.
+- **Az ATT&CK taktikák sorrendje nem idővonal:** a leggyakoribb technikák közül az
+  Ingress Tool Transfer és a Web Protocols a C2 taktikába tartozik (12. pozíció), holott a
+  C2-csatorna a gyakorlatban közvetlenül a bejutás után épül ki. A súlyozás épp a
+  legvalószínűbb lépéseket bünteti.
+- `early` módban a rejtett technikák átlagos taktikai távolsága 3,2, 54%-uk legalább
+  3 fázisnyira van – a „közeli következő lépés” feltevés az adatban nem teljesül.
+- A nem triviális találatok száma viszont erősen nő (nP@10: 0,030 → 0,100): a közelség
+  a messzi, generikus technikákat specifikus, közeli lépésekre cseréli.
+- **Következtetés:** sorrend nélküli adatból a taktikai sorrend nem pótolja az időbeliséget;
+  a „mi jön ezután?” kérdéshez valódi sorrend-adat kell (→ Attack Flow).
+
+**Döntés:** λ = 0 az alapérték; a közelség opcióként megmarad (később UI-kapcsoló:
+„kevesebb, de specifikusabb tipp”).

@@ -57,7 +57,7 @@ def main() -> None:
     rows = []
     grid = list(itertools.product(K_VALUES, BETA_VALUES, PARENT_WEIGHTS))
     for index, (k, beta, parent_weight) in enumerate(grid, start=1):
-        config = RankingConfig(k=k, beta=beta, parent_weight=parent_weight)
+        config = RankingConfig(model="knn", k=k, beta=beta, parent_weight=parent_weight)
         metrics = _mean_over_seeds(store, config, TUNING_SEEDS, args)
         rows.append({"k": k, "beta": beta, "parent_weight": parent_weight, **metrics})
         print(f"[{index:2}/{len(grid)}] k={k:<3} beta={beta:<5} parent={parent_weight:<4} {_summary(metrics)}")
@@ -75,7 +75,9 @@ def main() -> None:
         print(f"  k={row['k']:<3} beta={row['beta']:<5} parent={row['parent_weight']:<4} {_summary(row)}")
 
     best = rows[0]
-    best_config = RankingConfig(k=best["k"], beta=best["beta"], parent_weight=best["parent_weight"])
+    best_config = RankingConfig(
+        model="knn", k=best["k"], beta=best["beta"], parent_weight=best["parent_weight"]
+    )
     print(f"\nHeld-out seeds {HELDOUT_SEEDS}:")
     for label, config in (
         ("popularity", METHODS["popularity"]),

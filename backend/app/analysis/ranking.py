@@ -19,6 +19,13 @@ Co-occurrence ("who did a, also did t?"), every observed technique a votes:
 so rare, distinctive observations get a larger say. The hybrid model averages
 the two: P(t) = alpha * P_knn(t) + (1 - alpha) * P_cooccurrence(t).
 
+Candidates are ordered by a score that prefers techniques close to the attacker's
+current kill-chain position, without changing the displayed probability:
+
+    score(t) = P(t) * exp(-proximity_decay * d(t))
+
+where d(t) is the distance between t's tactics and the latest observed tactic.
+
     lift(t) = P(t) / prior(t)
 
 tells how many times more likely t is in this incident than on average, which
@@ -27,6 +34,7 @@ separates distinctive predictions from techniques that almost everyone uses.
 
 from __future__ import annotations
 
+import math
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -46,7 +54,8 @@ Scores = dict[str, tuple[float, list[str]]]
 
 @dataclass(frozen=True)
 class RankingConfig:
-    model: Model = "knn"
+    # Best on the realistic "what comes next" scenario (docs/experiments.md, experiment 5)
+    model: Model = "hybrid"
     k: int = 40  # best in the parameter sweep (evaluation/results/sweep_*.csv)
     beta: float = 1.0
     parent_weight: float = 0.5
@@ -54,6 +63,7 @@ class RankingConfig:
     method: Method = "idf_cosine"
     cooccurrence_beta: float = 0.0  # tuned on seeds 0-2 (results/ranking_*_tuning.csv)
     hybrid_alpha: float = 0.5
+    proximity_decay: float = 0.0  # 0 = ignore kill-chain distance
 
 
 @dataclass(frozen=True)
@@ -62,6 +72,8 @@ class Candidate:
     name: str
     probability: float
     lift: float
+    score: float  # ordering key: probability weighted by kill-chain proximity
+    tactic_distance: int
     # "next": same or later tactic than the latest observed one;
     # "missed": earlier tactic, likely happened but was not observed
     phase: Phase
@@ -128,19 +140,22 @@ class Ranker:
                 continue
             info = self.store.techniques[technique]
             prior = self.prior[technique]
+            distance = _tactic_distance(info, current_tactic)
             candidates.append(
                 Candidate(
                     technique_id=technique,
                     name=info.name,
                     probability=probability,
                     lift=probability / prior if prior > 0 else 0.0,
+                    score=probability * math.exp(-self.config.proximity_decay * distance),
+                    tactic_distance=distance,
                     phase=_phase(info, current_tactic),
                     supporting_patterns=tuple(support[:MAX_SUPPORTING_PATTERNS]),
                 )
             )
         # Ordering by lift was evaluated and rejected: it amplifies noise from
         # rare techniques (docs/experiments.md, experiment 3)
-        candidates.sort(key=lambda c: (-c.probability, c.technique_id))
+        candidates.sort(key=lambda c: (-c.score, c.technique_id))
         return RankingResult(neighbours, candidates)
 
     def _knn_scores(self, neighbours: list[Match]) -> Scores:
@@ -210,6 +225,13 @@ def _blend(knn: Scores, cooccurrence: Scores, alpha: float) -> Scores:
         )
         for t in knn
     }
+
+
+def _tactic_distance(info: TechniqueInfo, current_tactic: int | None) -> int:
+    """Kill-chain distance of the technique's closest tactic from the current one."""
+    if current_tactic is None or not info.tactic_orders:
+        return 0
+    return min(abs(order - current_tactic) for order in info.tactic_orders)
 
 
 def _phase(info: TechniqueInfo, current_tactic: int | None) -> Phase:

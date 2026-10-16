@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from app.analysis.ranking import Ranker, RankingConfig
@@ -117,6 +119,28 @@ def test_probabilities_are_valid_for_every_model(store, model):
     result = Ranker(store, RankingConfig(model=model)).rank({"T1": 1.0, "T6": 0.5})
     assert result.candidates
     assert all(0 < c.probability <= 1 for c in result.candidates)
+
+
+def test_without_proximity_score_equals_probability(store):
+    for candidate in Ranker(store, RankingConfig(proximity_decay=0.0)).rank({"T3": 1.0}).candidates:
+        assert candidate.score == candidate.probability
+
+
+def test_proximity_prefers_nearby_tactics_without_changing_probability(store):
+    observed = {"T3": 1.0}  # tactic order 3
+    plain = _by_id(Ranker(store, RankingConfig(proximity_decay=0.0)).rank(observed))
+    near = _by_id(Ranker(store, RankingConfig(proximity_decay=0.5)).rank(observed))
+    assert near["T4"].tactic_distance == 0  # same tactic
+    assert near["T1"].tactic_distance == 3
+    assert near["T4"].score == pytest.approx(near["T4"].probability)
+    assert near["T1"].score == pytest.approx(near["T1"].probability * math.exp(-1.5))
+    assert near["T1"].probability == pytest.approx(plain["T1"].probability)
+
+
+def test_candidates_are_ordered_by_score(store):
+    result = Ranker(store, RankingConfig(proximity_decay=0.5)).rank({"T3": 1.0})
+    scores = [c.score for c in result.candidates]
+    assert scores == sorted(scores, reverse=True)
 
 
 @pytest.mark.parametrize("confidence", [0.0, -0.5, 1.5])

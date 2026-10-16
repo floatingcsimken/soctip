@@ -28,17 +28,27 @@ KS = (5, 10, 20)
 # knowledge about the incident. novel_* metrics only count the other hits.
 TRIVIAL_COUNT = 20
 
+# Every entry names its model explicitly, so changing RankingConfig defaults
+# cannot silently change what a baseline measures.
 METHODS: dict[str, RankingConfig] = {
     # No neighbours -> pure prior. Both variants are needed: the software-enriched
     # prior is itself stronger, which must not be credited to the similarity model.
-    "popularity_no_software": RankingConfig(k=0, software_weight=0.0),
-    "popularity": RankingConfig(k=0),
-    "jaccard_knn": RankingConfig(method="jaccard", software_weight=0.0),
-    "idf_cosine_knn_no_software": RankingConfig(software_weight=0.0),
-    "idf_cosine_knn": RankingConfig(),
+    "popularity_no_software": RankingConfig(model="knn", k=0, software_weight=0.0),
+    "popularity": RankingConfig(model="knn", k=0),
+    "jaccard_knn": RankingConfig(model="knn", method="jaccard", software_weight=0.0),
+    "idf_cosine_knn_no_software": RankingConfig(model="knn", software_weight=0.0),
+    "idf_cosine_knn": RankingConfig(model="knn"),
     "cooccurrence": RankingConfig(model="cooccurrence"),
     "hybrid": RankingConfig(model="hybrid"),
 }
+# Kill-chain proximity variants (experiment 6)
+METHODS.update(
+    {
+        f"{model}_proximity_{decay}": RankingConfig(model=model, proximity_decay=decay)
+        for model in ("knn", "cooccurrence", "hybrid")
+        for decay in (0.1, 0.25, 0.5)
+    }
+)
 
 RESULTS_DIR = Path(__file__).parent / "results"
 
