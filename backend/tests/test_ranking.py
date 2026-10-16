@@ -38,6 +38,15 @@ def test_lift_is_probability_over_prior(store):
     assert candidate.lift == pytest.approx(1.0 / ranker.prior["T1"])  # 1.0 / 0.5
 
 
+def test_software_technique_contributes_with_its_weight(store):
+    # Only G3 matches T5; with beta=0, P(T6) is G3's software weight for T6
+    ranker = Ranker(store, RankingConfig(beta=0.0, software_weight=0.5))
+    candidates = _by_id(ranker.rank({"T5": 1.0}))
+    assert candidates["T6"].probability == pytest.approx(0.5)
+    assert candidates["T6"].supporting_patterns == ("G3",)
+    assert ranker.prior["T6"] == pytest.approx((1 + 0.5) / 4)  # C1 own + G3 via software
+
+
 def test_no_similar_pattern_falls_back_to_prior(store):
     ranker = Ranker(store)
     result = ranker.rank({"T999": 1.0})

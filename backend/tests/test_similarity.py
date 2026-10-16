@@ -60,6 +60,12 @@ def test_lower_confidence_lowers_similarity(store):
     assert g2(unsure) < g2(sure)
 
 
+def test_software_techniques_only_match_when_enabled(store):
+    assert "G3" not in {m.pattern.id for m in SimilarityIndex(store).similarities({"T6": 1.0})}
+    enriched = SimilarityIndex(store, software_weight=0.5).similarities({"T6": 1.0})
+    assert "G3" in {m.pattern.id for m in enriched}
+
+
 def test_store_without_removes_pattern(store):
     assert "G1" not in {p.id for p in store.without("G1").patterns}
     assert len(store.without("G1").patterns) == len(store.patterns) - 1

@@ -8,6 +8,7 @@ def store() -> PatternStore:
     """Small synthetic pattern store.
 
     Tactic orders: T1=0, T6=1, T2=2, T3=3, T4=3, T5=5 (T5.001 is a sub-technique of T5).
+    G3 additionally knows T6 through its software.
     """
     techniques = {
         "T1": TechniqueInfo("T1", "One", tactic_orders=(0,)),
@@ -21,7 +22,7 @@ def store() -> PatternStore:
     patterns = (
         Pattern("G1", "Group 1", "Group", frozenset({"T1", "T2", "T3"})),
         Pattern("G2", "Group 2", "Group", frozenset({"T1", "T4"})),
-        Pattern("G3", "Group 3", "Group", frozenset({"T5"})),
+        Pattern("G3", "Group 3", "Group", frozenset({"T5"}), frozenset({"T6"})),
         Pattern("C1", "Campaign 1", "Campaign", frozenset({"T2", "T3", "T6"})),
     )
     return PatternStore(patterns, techniques)

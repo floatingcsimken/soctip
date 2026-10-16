@@ -30,7 +30,8 @@ TRIVIAL_COUNT = 20
 
 METHODS: dict[str, RankingConfig] = {
     "popularity": RankingConfig(k=0),  # no neighbours -> pure prior
-    "jaccard_knn": RankingConfig(method="jaccard"),
+    "jaccard_knn": RankingConfig(method="jaccard", software_weight=0.0),
+    "idf_cosine_knn_no_software": RankingConfig(software_weight=0.0),
     "idf_cosine_knn": RankingConfig(),
 }
 

@@ -61,14 +61,19 @@ class SimilarityIndex:
     """
 
     def __init__(
-        self, store: PatternStore, method: Method = "idf_cosine", parent_weight: float = 0.5
+        self,
+        store: PatternStore,
+        method: Method = "idf_cosine",
+        parent_weight: float = 0.5,
+        software_weight: float = 0.0,
     ) -> None:
         self.store = store
         self.method = method
         self.parent_weight = parent_weight
         self._parents = {t: info.parent for t, info in store.techniques.items()}
+        self.profiles = {p.id: p.profile(software_weight) for p in store.patterns}
 
-        expanded = {p.id: self._expand({t: 1.0 for t in p.techniques}) for p in store.patterns}
+        expanded = {pid: self._expand(profile) for pid, profile in self.profiles.items()}
         self._pattern_count = len(store.patterns)
         self._document_frequency = Counter(t for vector in expanded.values() for t in vector)
         self._vectors = {pid: self._weigh(vector) for pid, vector in expanded.items()}
@@ -92,8 +97,9 @@ class SimilarityIndex:
         if self.method == "jaccard":
             observed_set = set(observed)
             for pattern in self.store.patterns:
-                score = jaccard(observed_set, pattern.techniques)
-                shared = observed_set & pattern.techniques
+                profile = self.profiles[pattern.id].keys()
+                score = jaccard(observed_set, set(profile))
+                shared = observed_set & profile
                 if score > 0:
                     matches.append(Match(pattern, score, tuple(sorted(shared))))
         else:

@@ -1,9 +1,11 @@
 """Probabilistic ranking of unobserved techniques (ADR 0002).
 
-    P(t) = (sum_{P in kNN} sim(O, P) * [t in P] + beta * prior(t)) / (sum_{P in kNN} sim(O, P) + beta)
+    P(t) = (sum_{P in kNN} sim(O, P) * w_P(t) + beta * prior(t)) / (sum_{P in kNN} sim(O, P) + beta)
 
 i.e. the similarity-weighted share of the k most similar patterns that contain t,
 smoothed towards the global frequency prior(t) when the evidence is weak.
+w_P(t) is 1 for the pattern's own techniques and software_weight for techniques
+known only through its software (0 otherwise).
 
     lift(t) = P(t) / prior(t)
 
@@ -29,6 +31,7 @@ class RankingConfig:
     k: int = 40  # best in the parameter sweep (evaluation/results/sweep_*.csv)
     beta: float = 1.0
     parent_weight: float = 0.5
+    software_weight: float = 0.25  # docs/experiments.md, experiment 4
     method: Method = "idf_cosine"
 
 
@@ -62,10 +65,14 @@ class Ranker:
     def __init__(self, store: PatternStore, config: RankingConfig = RankingConfig()) -> None:
         self.store = store
         self.config = config
-        self.index = SimilarityIndex(store, config.method, config.parent_weight)
-        counts = Counter(t for p in store.patterns for t in p.techniques)
+        self.index = SimilarityIndex(
+            store, config.method, config.parent_weight, config.software_weight
+        )
+        weights: Counter[str] = Counter()
+        for profile in self.index.profiles.values():
+            weights.update(profile)
         pattern_count = len(store.patterns) or 1
-        self.prior = {t: counts.get(t, 0) / pattern_count for t in store.techniques}
+        self.prior = {t: weights.get(t, 0.0) / pattern_count for t in store.techniques}
 
     def rank(self, observed: Mapping[str, float]) -> RankingResult:
         """Rank techniques given observed technique IDs mapped to confidence in (0, 1]."""
@@ -84,12 +91,13 @@ class Ranker:
         }
         current_tactic = self._latest_tactic(observed)
 
+        profiles = self.index.profiles
         candidates = []
         for technique, info in self.store.techniques.items():
             if technique in excluded:
                 continue
-            support = [m for m in neighbours if technique in m.pattern.techniques]
-            score = sum(m.similarity for m in support)
+            support =[m for m in neighbours if technique in profiles[m.pattern.id]]
+            score = sum(m.similarity * profiles[m.pattern.id][technique] for m in support)
             prior = self.prior[technique]
             probability = (score + self.config.beta * prior) / denominator
             if probability > 0:

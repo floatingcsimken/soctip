@@ -73,3 +73,32 @@ szülő-súly hatása elhanyagolható. `early` módban az MRR-ben a popularitás
 
 **Döntés:** a lift megmarad magyarázó értékként (UI), a lift szerinti rendezés kikerül;
 az nP/nR metrikák a kiértékelés részei.
+
+## 4. kísérlet – Mintaprofilok dúsítása szoftverekkel
+
+Ha egy csoport/kampány egy szoftvert használ, annak technikái `software_weight` súllyal
+bekerülnek a profiljába (a saját technikák súlya 1). A rejtett „megoldókulcs” továbbra is
+csak a saját technikákból áll. A dúsítás jelentős: 230-ból 208 minta érintett, a medián
+19 saját technika mellé medián 34,5 szoftveres technika kerül.
+
+| Szoftver-súly | P@10 random | P@10 early | MRR early | nP@10 random | nP@10 early |
+|---|---|---|---|---|---|
+| Popularitás | 0,379 | 0,321 | 0,716 | 0 | 0 |
+| 0 | 0,439 | 0,342 | 0,678 | 0,055 | 0,056 |
+| 0,25 | 0,435 | 0,383 | 0,708 | 0,062 | 0,035 |
+| 0,5 | 0,412 | 0,391 | 0,745 | 0,034 | 0,020 |
+| 1,0 | 0,340 | 0,387 | 0,724 | 0,043 | 0,021 |
+
+**Megfigyelések:**
+
+- `early` módban (csak a támadás eleje látszik) a dúsítás sokat segít: 0,5-ös súllyal
+  P@10 +14%, és az MRR először előzi meg a popularitást. A szoftverek (pl. Cobalt Strike,
+  Mimikatz) a későbbi fázisok technikáit hordozzák, amelyek a csoportprofilokból gyakran
+  hiányoznak – ez a „hiányzó részletek kiegészítése” adatszinten.
+- `random` módban a nagy súly árt: a népszerű eszközök miatt a profilok összemosódnak, a
+  hasonlóság kevésbé különböztet.
+- `early` módban a nem triviális találatok száma csökken: a dúsítás főleg a gyakoribb,
+  következő fázisbeli technikák eltalálásában segít.
+
+**Döntés:** `software_weight = 0,25` (kompromisszum: `early` módban P@10 +12%, `random`
+módban semleges). A 3–4. lépés után újra megvizsgálandó.
