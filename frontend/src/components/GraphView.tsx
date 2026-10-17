@@ -163,7 +163,7 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
             <span className="tid">{mitigation.id}</span> {mitigation.name}
           </h3>
           <p className="small">
-            Lefedettség {formatCoverage(mitigation.coverage)} · blokkolja: {mitigation.covered_techniques.join(', ')}
+            Lefedettség {formatCoverage(mitigation.coverage)} · blokkolja: {formatSupport(mitigation.covered_techniques, 8)}
           </p>
           <p className="small muted">{mitigation.description.slice(0, 400)}</p>
         </>

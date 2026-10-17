@@ -10,9 +10,11 @@ from neo4j import Driver
 
 from app.analysis.flows import Flow, load_flows
 from app.config import settings
+from app.explanation import Explainer, Explanation, build_context
 from app.extraction.extractor import ExtractionResult, TechniqueExtractor
 from app.extraction.index import (
     TechniqueIndex,
+    cache_file,
     load_technique_descriptions,
     procedure_examples,
     technique_of,
@@ -56,6 +58,10 @@ class ExtractionUnavailableError(RuntimeError):
     """Technique extraction needs the embedding model, which is not reachable."""
 
 
+class ExplanationUnavailableError(RuntimeError):
+    """The language model needed for the explanation is not reachable."""
+
+
 class AnalysisService:
     def __init__(
         self,
@@ -65,6 +71,7 @@ class AnalysisService:
         tactics: Iterable[Tactic],
         config: RankingConfig = RankingConfig(),
         extractor: TechniqueExtractor | None = None,
+        explainer: Explainer | None = None,
     ) -> None:
         self.store = store
         self.mitigations = list(mitigations)
@@ -72,6 +79,7 @@ class AnalysisService:
         self.ranker = Ranker(store, config, SequenceModel(flows, store.techniques))
         self.pattern_names = {p.id: p.name for p in store.patterns}
         self.extractor = extractor
+        self.explainer = explainer
 
     @classmethod
     def from_neo4j(cls, driver: Driver) -> AnalysisService:
@@ -83,7 +91,27 @@ class AnalysisService:
             mitigations=load_mitigations(driver),
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
             extractor=_build_extractor(driver, store),
+            explainer=Explainer(OllamaChatClient()),
         )
+
+    def explain(
+        self, observed: Mapping[str, float], platforms: Iterable[str] | None = None
+    ) -> Explanation:
+        """Analyse, then let the LLM explain only the retrieved subgraph (F7)."""
+        if self.explainer is None:
+            raise ExplanationUnavailableError("no language model configured")
+        result = self.analyze(observed, platforms)
+        context = build_context(
+            observed,
+            result,
+            self.store.techniques,
+            {t.order: t.name for t in self.tactics},
+            self.pattern_names,
+        )
+        try:
+            return self.explainer.explain(context)
+        except LLMError as error:
+            raise ExplanationUnavailableError(str(error)) from error
 
     def extract(self, text: str) -> ExtractionResult:
         if self.extractor is None:
@@ -103,13 +131,12 @@ class AnalysisService:
         if unknown:
             raise UnknownTechniquesError(unknown)
         result = self.ranker.rank(observed, platforms)
-        next_steps = result.next_steps
         return AnalysisResult(
             similar_patterns=result.similar_patterns[:10],
-            next_steps=next_steps[:top_n],
+            next_steps=result.next_steps[:top_n],
             missed_steps=result.missed_steps[:top_n],
-            # Critical defence points: what blocks the most likely *next* steps
-            mitigations=rank_mitigations(next_steps, self.mitigations)[:10],
+            # Critical defence points: expected number of blocked steps over all candidates
+            mitigations=rank_mitigations(result.candidates, self.mitigations)[:10],
         )
 
     def search_techniques(self, query: str, limit: int = 20) -> list[TechniqueInfo]:
@@ -132,6 +159,9 @@ def _build_extractor(
     driver: Driver,
     store: PatternStore,
     procedures_per_technique: int = settings.procedure_examples_per_technique,
+    embedding_model: str = settings.embedding_model,
+    chat_model: str = settings.chat_model,
+    decompose: bool = settings.extraction_decompose,
 ) -> TechniqueExtractor | None:
     """Embed technique descriptions and procedure examples (cached); None if Ollama is down."""
     descriptions = load_technique_descriptions(driver)
@@ -144,11 +174,11 @@ def _build_extractor(
     try:
         index = TechniqueIndex.build(
             documents,
-            OllamaEmbeddingClient(),
-            settings.embedding_cache,
-            model=settings.embedding_model,
+            OllamaEmbeddingClient(model=embedding_model),
+            cache_file(settings.embedding_cache_dir, embedding_model),
+            model=embedding_model,
         )
     except LLMError as error:
         log.warning("Technique extraction disabled: %s", error)
         return None
-    return TechniqueExtractor(index, OllamaChatClient(), names, descriptions)
+    return TechniqueExtractor(index, OllamaChatClient(model=chat_model), names, descriptions, decompose)

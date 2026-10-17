@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, ExtractResponse, Tactic, Technique } from './types'
+import type { AnalyzeResponse, ExplainResponse, ExtractResponse, Tactic, Technique } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -42,7 +42,18 @@ export const api = {
       signal,
     }),
 
-  searchTechniques: (query: string, signal?: AbortSignal) =>
+  explain: (
+    observed: { technique_id: string; confidence: number }[],
+    platforms: string[],
+    signal?: AbortSignal,
+  ) =>
+    request<ExplainResponse>('/api/explain', {
+      method: 'POST',
+      body: JSON.stringify({ observed, platforms }),
+      signal,
+    }),
+
+  searchTechniques:(query: string, signal?: AbortSignal) =>
     request<Technique[]>(`/api/techniques?q=${encodeURIComponent(query)}&limit=12`, { signal }),
 
   platforms: () => request<string[]>('/api/platforms'),

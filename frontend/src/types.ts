@@ -63,6 +63,15 @@ export interface AnalyzeResponse {
   mitigations: MitigationScore[]
 }
 
+export interface ExplainResponse {
+  summary: string
+  next_steps: { technique_id: string; name: string; why: string }[]
+  actions: { mitigation_id: string; name: string; action: string }[]
+  caveats: string
+  context: string
+  dropped_items: number
+}
+
 export interface Tactic {
   id: string
   name: string

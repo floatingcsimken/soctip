@@ -15,9 +15,16 @@ from neo4j import Driver
 from app.ingest.attack_import import _attack_id
 from app.llm import EmbeddingClient
 
-# nomic-embed-text expects task prefixes for asymmetric search
-DOCUMENT_PREFIX = "search_document: "
-QUERY_PREFIX = "search_query: "
+# Asymmetric search: some embedding models expect a task prefix or instruction
+# (document prefix, query prefix); models not listed get none.
+PREFIXES: dict[str, tuple[str, str]] = {
+    "nomic-embed-text": ("search_document: ", "search_query: "),
+    "qwen3-embedding": (
+        "",
+        "Instruct: Given a description of attacker activity, retrieve the matching "
+        "MITRE ATT&CK technique description\nQuery: ",
+    ),
+}
 MAX_DESCRIPTION_CHARS = 600
 MIN_EXAMPLE_CHARS = 40
 SOURCE_SEPARATOR = "#"
@@ -53,6 +60,15 @@ def _digest(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 
+def prefixes_for(model: str) -> tuple[str, str]:
+    """(document prefix, query prefix) for an Ollama model name such as "bge-m3:latest"."""
+    return PREFIXES.get(model.split(":")[0], ("", ""))
+
+
+def cache_file(directory: Path, model: str) -> Path:
+    return directory / f"embeddings-{re.sub(r'[^A-Za-z0-9.]+', '-', model)}.json"
+
+
 def document_id(technique: str, source: str | None = None) -> str:
     """Index document key: "T1059.001" for the description, "T1059.001#G0016" for a
     procedure example of source G0016."""
@@ -72,9 +88,12 @@ class TechniqueIndex:
     """Several documents per technique (description, procedure examples); a technique
     scores as its best-matching document."""
 
-    def __init__(self, vectors: Mapping[str, list[float]], client: EmbeddingClient) -> None:
+    def __init__(
+        self, vectors: Mapping[str, list[float]], client: EmbeddingClient, query_prefix: str = ""
+    ) -> None:
         self._vectors = {doc: _normalize(v) for doc, v in vectors.items()}
         self._client = client
+        self._query_prefix = query_prefix
 
     @classmethod
     def build(
@@ -90,6 +109,7 @@ class TechniqueIndex:
         it keeps vectors of documents not requested this time (e.g. procedure examples
         when they are switched off).
         """
+        document_prefix, query_prefix = prefixes_for(model)
         cached: dict = {}
         if cache_path and cache_path.exists():
             data = json.loads(cache_path.read_text(encoding="utf-8"))
@@ -99,18 +119,18 @@ class TechniqueIndex:
         items = {
             doc: cached[doc]
             for doc, text in texts.items()
-            if doc in cached and cached[doc]["hash"] == _digest(DOCUMENT_PREFIX + text)
+            if doc in cached and cached[doc]["hash"] == _digest(document_prefix + text)
         }
         missing = [doc for doc in texts if doc not in items]
         for start in range(0, len(missing), BUILD_CHUNK):
             chunk = missing[start : start + BUILD_CHUNK]
-            documents = [DOCUMENT_PREFIX + texts[doc] for doc in chunk]
+            documents = [document_prefix + texts[doc] for doc in chunk]
             for doc, document, vector in zip(chunk, documents, client.embed(documents), strict=True):
                 items[doc] = cached[doc] = {"hash": _digest(document), "vector": vector}
             if cache_path:
                 cache_path.parent.mkdir(parents=True, exist_ok=True)
                 cache_path.write_text(json.dumps({"model": model, "items": cached}), encoding="utf-8")
-        return cls({doc: item["vector"] for doc, item in items.items()}, client)
+        return cls({doc: item["vector"] for doc, item in items.items()}, client, query_prefix)
 
     def search(
         self, query: str, k: int = 15, exclude_sources: Collection[str] = ()
@@ -120,7 +140,7 @@ class TechniqueIndex:
         exclude_sources skips procedure examples of the given groups/campaigns/software
         (used by the evaluation to avoid leakage from the tested incident).
         """
-        query_vector = _normalize(self._client.embed([QUERY_PREFIX + query])[0])
+        query_vector = _normalize(self._client.embed([self._query_prefix + query])[0])
         best: dict[str, float] = {}
         for doc, vector in self._vectors.items():
             technique, source = _split(doc)

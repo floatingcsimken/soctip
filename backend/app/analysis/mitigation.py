@@ -1,9 +1,11 @@
 """Mitigation ranking: which defences block the most probable next steps.
 
-    coverage(m) = sum of P(t) over the considered candidates t that m mitigates
+    coverage(m) = sum of P(t) over all candidates t that m mitigates
 
-i.e. the expected number of likely attacker steps a mitigation blocks. The
-mitigations with the highest coverage are the critical defence points.
+i.e. the expected number of attacker steps a mitigation blocks. The mitigations with
+the highest coverage are the critical defence points. All candidates count, in every
+phase: cutting the sum at the top 20 next-phase candidates penalised broad mitigations
+and made the recommendation worse than a static list (docs/experiments.md, experiment 10).
 """
 
 from __future__ import annotations
@@ -47,9 +49,9 @@ def load_mitigations(driver: Driver) -> list[Mitigation]:
 
 
 def rank_mitigations(
-    candidates: Iterable[Candidate], mitigations: Iterable[Mitigation], top_n: int = 20
+    candidates: Iterable[Candidate], mitigations: Iterable[Mitigation], top_n: int | None = None
 ) -> list[MitigationScore]:
-    """Score mitigations against the top_n most probable candidates."""
+    """Score mitigations against all candidates (or only the top_n most probable)."""
     # Always by probability: coverage is an expected count, independent of display order
     considered = sorted(candidates, key=lambda c: -c.probability)[:top_n]
     scores = []

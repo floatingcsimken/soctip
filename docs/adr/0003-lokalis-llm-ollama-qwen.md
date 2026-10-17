@@ -16,6 +16,13 @@ kockázata. Az Ollama a fejlesztői gépen elérhető.
 - A kisebb modell pontatlanságát ellensúlyozza, hogy a felismerés csak létező ATT&CK
   azonosítókat fogadhat el, és embedding-alapú keresés egészíti ki.
 
+## Módosítás – embedding modell (F4–F5. kísérlet)
+
+A `nomic-embed-text` főleg angol szövegen tanult: magyar bemeneten a keresés fele olyan jó volt,
+mint angolon, amit eddig a fordító lépés takart el. A mért összevetés alapján az embedding modell
+**`qwen3-embedding:0.6b`** (többnyelvű, 639 MB): angolul és magyarul is a legjobb keresést adta.
+A gyorsítótár modellenként külön fájl, így a modell visszacserélhető.
+
 ## Alternatívák
 
 - Felhős modell (pl. Claude, GPT): pontosabb, de ellentmond a problémafelvetésnek.

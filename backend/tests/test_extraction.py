@@ -3,7 +3,14 @@ import re
 import pytest
 
 from app.extraction.extractor import TechniqueExtractor
-from app.extraction.index import TechniqueIndex, clean_description, document_id, procedure_examples
+from app.extraction.index import (
+    TechniqueIndex,
+    cache_file,
+    clean_description,
+    document_id,
+    prefixes_for,
+    procedure_examples,
+)
 from app.llm import LLMError
 
 TEXTS = {
@@ -118,6 +125,13 @@ def test_procedure_examples_prefer_groups_and_are_limited():
     assert procedure_examples(bundle, per_technique=0) == {}
 
 
+def test_prefixes_and_cache_file_depend_on_the_model(tmp_path):
+    assert prefixes_for("nomic-embed-text:latest") == ("search_document: ", "search_query: ")
+    assert prefixes_for("qwen3-embedding:0.6b")[1].startswith("Instruct:")
+    assert prefixes_for("bge-m3") == ("", "")
+    assert cache_file(tmp_path, "qwen3-embedding:0.6b").name == "embeddings-qwen3-embedding-0.6b.json"
+
+
 def test_index_cache_reuses_unchanged_vectors(tmp_path):
     cache = tmp_path / "embeddings.json"
     TechniqueIndex.build(TEXTS, FakeEmbedding(), cache, model="m")
@@ -165,6 +179,18 @@ def test_translation_is_searched_and_returned(index):
     result = _extractor(index, chat).extract("távoli asztali belépés")
     assert result.translation == "remote desktop login"
     assert result.suggestions[0].technique_id == "T1021.001"
+
+
+def test_without_decomposition_only_the_selection_calls_the_llm(index):
+    chat = FakeChat(
+        behaviors=["never used"],
+        selection={"techniques": [{"id": "T1021.001", "confidence": 0.7, "reason": "RDP"}]},
+    )
+    extractor = TechniqueExtractor(index, chat, NAMES, dict(TEXTS), decompose=False)
+    result = extractor.extract("remote desktop login")
+    assert len(chat.schemas) == 1 and "techniques" in chat.schemas[0]["properties"]
+    assert result.llm_used and result.behaviors == [] and result.translation == ""
+    assert [t.technique_id for t in result.techniques] == ["T1021.001"]
 
 
 def test_falls_back_to_search_when_llm_is_down(index):

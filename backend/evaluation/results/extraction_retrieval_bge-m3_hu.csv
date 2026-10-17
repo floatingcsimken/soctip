@@ -1,0 +1,2 @@
+cases,hit@1,hit@5,recall@15,family_recall@15
+60,0.0667,0.3333,0.5167,0.6333

@@ -22,6 +22,16 @@ def test_load_cases_strips_technique_ids_and_short_texts(tmp_path):
     ]
 
 
+def test_hungarian_set_matches_english_sample():
+    from evaluation.extraction_eval import HUNGARIAN_CASES, load_hungarian_cases
+
+    cases, sample = load_hungarian_cases(HUNGARIAN_CASES, vague=False)
+    assert len(cases) == 60 and len(sample) == 30
+    vague, vague_sample = load_hungarian_cases(HUNGARIAN_CASES, vague=True)
+    assert vague == vague_sample and 0 < len(vague) < 60
+    assert all(c.text and c.technique_id.startswith("T") for c in cases + vague)
+
+
 def test_rank_of():
     assert rank_of("b", ["a", "b"]) == 2
     assert rank_of("x", ["a"]) is None

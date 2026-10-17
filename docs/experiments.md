@@ -1,6 +1,6 @@
 # Kísérleti napló
 
-A rangsoroló algoritmus (1–9. kísérlet) és a technika-felismerés (F1–F3. kísérlet)
+A rangsoroló algoritmus (1–9. kísérlet) és a technika-felismerés (F1–F5. kísérlet)
 kiértékelésének menete, eredményei és az ezek alapján hozott döntések, időrendben. A nyers
 eredmények: [backend/evaluation/results/](../backend/evaluation/results/).
 
@@ -299,6 +299,42 @@ platformhalmaz 38-ból 19 esetben „Linux + Windows + macOS”, a többiben mé
 **Döntés:** a szűrő **felhasználói beállításként** marad meg (pl. „csak Linux-szervereink
 vannak”), automatikus kikövetkeztetés nélkül.
 
+## 10. kísérlet – Lefedik-e a javasolt mitigációk a támadás folytatását?
+
+A témabejelentő kulcsállítása a „javasolt védekezési pontok”. Mérés valós incidenseken (`flow`
+mód felosztása és szivárgás-kezelése): az első 30%-ból ajánlott top-k mitigáció a *valóban
+ezután bekövetkezett* technikák hány százalékát mitigálja (`coverage@k`). Plafon: a rejtett
+technikák 80,4%-ához tartozik egyáltalán ATT&CK-mitigáció. Statikus alapvonal: a legtöbb
+technikát lefedő 3 mitigáció (User Account Management, Privileged Account Management, Audit),
+minden incidenshez ugyanaz. ([mitigation_eval.py](../backend/evaluation/mitigation_eval.py))
+
+| Módszer (pontozás: Σ P(t) a lefedett jelöltekre) | cov@1 | cov@3 | cov@5 | cov@3 vs. statikus [95% CI] |
+|---|---|---|---|---|
+| Első változat: csak „következő” fázis, top 20 jelölt | 0,159 | 0,268 | 0,372 | −0,110 [−0,193; −0,026] |
+| Minden fázis, top 20 | 0,168 | 0,393 | 0,493 | +0,015 [−0,043; +0,073] |
+| „Következő” fázis, teljes eloszlás | 0,162 | 0,283 | 0,402 | −0,095 [−0,172; −0,015] |
+| **Minden fázis, teljes eloszlás** | **0,203** | **0,434** | **0,577** | **+0,056 [+0,024; +0,092]** |
+| Popularitás-rangsor, minden fázis, teljes eloszlás | 0,214 | 0,443 | 0,549 | +0,064 [+0,021; +0,110] |
+| Statikus | 0,189 | 0,378 | 0,456 | – |
+
+cov@5 vs. statikus: saját +0,121 [+0,073; +0,168]. Saját vs. popularitás (páros): cov@1
+−0,011 [−0,035; +0,009], cov@3 −0,008 [−0,045; +0,024], cov@5 +0,029 [+0,000; +0,065].
+
+**Megfigyelések:**
+
+- Az első változat **rosszabb volt a statikus listánál**. Két elvi hiba: (1) csak a „következő”
+  fázisú jelölteket számolta, holott a fázis az ATT&CK taktika-sorrendjén alapul, ami nem
+  idővonal (6. kísérlet) – a valóban később jövő lépések egy része a „kimaradt” listára került;
+  (2) a várható blokkolt lépésszámot csak a top 20 jelöltre összegezte, ami a széles hatókörű
+  mitigációkat bünteti.
+- A javított számítással a javasolt mitigációk **szignifikánsan többet fednek le** a támadás
+  folytatásából, mint a statikus lista (top 5: 58% vs. 46%).
+- Az incidensre szabott rangsor és a popularitás-rangsor között itt **nincs kimutatható
+  különbség**: a mitigációknál a nyereség a helyes pontozásból jön; az incidensre szabott rangsor
+  előnye a következő lépések jóslásában van (8. kísérlet).
+
+**Döntés:** a kritikus pontok számítása minden jelöltet, a teljes eloszlást figyelembe veszi.
+
 ---
 
 # Technika-felismerés
@@ -402,3 +438,78 @@ Teljes folyamat, ugyanaz a 30 eset:
 - A medián idő ~80 s: a mérés közben a felületről is futott felismerés.
 
 **Döntés:** nyitott – a két felbontás kombinációja és egy magyar mérőkészlet szükséges (F4).
+
+## F4. kísérlet – Magyar mérőkészlet és embedding modellek
+
+**Magyar mérőkészlet** ([extraction_hu.json](../backend/evaluation/data/extraction_hu.json)): az
+angol minta 30 esete és további 30 eset magyarra fordítva (hű fordítás, analyst-stílusban; az
+eszköz-, fájl- és gépnevek változatlanok), 32 esetnek „pontatlan”, sietős jegyzet-változata is van.
+A címkék az eredetiek. A fordításokat LLM (Claude) készítette, anyanyelvi lektorálásuk még hátra van.
+
+**Keresés, LLM nélkül** (a szöveg közvetlenül, fordítás nélkül megy a keresésbe), eljárás-példákkal:
+
+| Embedding (méret) | Angol (745): R@15 / hit@5 / hit@1 | Magyar (60): R@15 / hit@5 / hit@1 | Pontatlan (32): R@15 / hit@5 / hit@1 |
+|---|---|---|---|
+| `nomic-embed-text` (274 MB) | 0,561 / 0,384 / 0,161 | 0,250 / 0,183 / 0,150 | 0,312 / 0,156 / 0,031 |
+| `bge-m3` (1,2 GB) | 0,572 / 0,361 / 0,156 | 0,517 / 0,333 / 0,067 | 0,500 / 0,250 / 0,156 |
+| `qwen3-embedding:0.6b` (639 MB) | **0,666 / 0,460 / 0,207** | **0,517 / 0,467 / 0,233** | **0,625 / 0,344 / 0,250** |
+
+**Megfigyelések:**
+
+- A `nomic-embed-text` magyar szövegen a helyes technikát kevesebb mint feleannyi esetben hozza a
+  jelöltek közé, mint angolon; eddig ezt az LLM-es fordító lépés takarta el.
+- Mindkét többnyelvű modell kb. megduplázza a magyar recallt; a `qwen3-embedding` ráadásul a
+  helyes technikát jóval előrébb rangsorolja (hit@5 0,47 vs. 0,33), és angolul is a legjobb
+  (+10 százalékpont recall@15, 745 eset).
+- A `qwen3-embedding` fele akkora, mint a `bge-m3`, és az index-építés ideje hasonló (~45 perc
+  ~3200 dokumentumra, CPU-n).
+- A `bge-m3` magyar mérése közben a gép alvó állapotba került; ez csak az időt érinti.
+
+**Döntés:** a teljes folyamat további mérése `qwen3-embedding:0.6b`-vel (F5); mellette azt is
+vizsgáljuk, elhagyható-e a fordító/felbontó LLM-lépés, mert a többnyelvű keresésnek már nincs
+szüksége fordításra.
+
+## F5. kísérlet – Teljes folyamat a többnyelvű embeddinggel; kell-e a felbontás?
+
+Ugyanaz a 30 eset angolul és magyarul (hű fordítás), eljárás-példákkal, `qwen2.5:7b`. „Felbontás
+nélkül”: az első LLM-lépés (fordítás + lépésekre bontás) kimarad, a keresés az eredeti szöveggel
+fut, csak a kiválasztó LLM-hívás marad.
+
+| Embedding | Felbontás | Nyelv | Pontos | Család | Látható | Pontosság | Idő (30 eset) |
+|---|---|---|---|---|---|---|---|
+| `nomic` (F3b) | igen | angol | 11/30 | 0,40 | 0,43 | 0,32 | – |
+| `qwen3-embedding` | igen | angol | 8/30 | 0,33 | 0,53 | 0,21 | 44 perc |
+| `qwen3-embedding` | nem | angol | 12/30 | 0,50 | 0,60 | 0,30 | 32 perc |
+| `nomic` | igen | magyar | 9/30 | 0,43 | 0,40 | 0,20 | 49 perc |
+| `qwen3-embedding` | igen | magyar | 9/30 | 0,40 | 0,47 | 0,24 | 58 perc* |
+| `qwen3-embedding` | nem | magyar | 6/30 | 0,27 | 0,43 | 0,14 | 31 perc |
+
+\* párhuzamosan más mérés is futott.
+
+Páros összevetések (egzakt McNemar, pontos találat):
+
+| Összevetés | Találatok | p |
+|---|---|---|
+| angol: felbontással vs. nélküle (`qwen3-embedding`) | 8 vs. 12 | 0,29 |
+| magyar: felbontással vs. nélküle | 9 vs. 6 | 0,45 |
+| angol, felbontással: `nomic` vs. `qwen3-embedding` | 11 vs. 8 | 0,51 |
+| magyar, felbontással: `nomic` vs. `qwen3-embedding` | 9 vs. 9 | 1,00 |
+| felbontás nélkül: angol vs. magyar | 12 vs. 6 | 0,07 |
+| felbontással: angol vs. magyar | 8 vs. 9 | 1,00 |
+
+**Megfigyelések:**
+
+- **Egyik különbség sem szignifikáns** 30 eseten. A keresésben mért erős javulás (F4) a teljes
+  folyamatban nem jelenik meg kimutathatóan a pontos találatokban: a szűk keresztmetszet a
+  kiválasztó 7B-s modell, amely a jó jelöltek közül sem mindig a helyeset választja.
+- **Felbontás nélkül a magyar bemenet közel fele olyan jó, mint az angol** (6 vs. 12, p = 0,07);
+  **felbontással a teljesítmény nyelvfüggetlen** (9 vs. 8). A fő felhasználási esetnél (magyar,
+  pontatlan leírás) ez a lépés a robusztusság záloga – az ára kb. kétszeres idő.
+- A felbontással együtt az embedding-csere a pontos találatokban nem hoz kimutatható különbséget
+  (a fordítás a gyengébb embeddinget is ellensúlyozza); az analystnek látható helyes javaslatok
+  aránya magyarul 0,40 → 0,47.
+
+**Döntés:** alapértelmezés `qwen3-embedding:0.6b` (erősebb keresés, a teljes folyamatban sem
+rosszabb, és a fordítás nélküli működést is lehetővé teszi) **felbontással**. A következő lépés a
+kiválasztó modell cseréje; a végső összevetésekhez a magyar készlet mind a 60 esete kell, mert
+30 eseten a különbségek a véletlen hatásával összemérhetők.

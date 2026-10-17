@@ -91,6 +91,8 @@ export default function App() {
           <Results
             result={observed.length > 0 ? analysis : null}
             tactics={tactics}
+            observed={observed.map((o) => ({ technique_id: o.technique_id, confidence: o.confidence }))}
+            platforms={selectedPlatforms}
             loading={analyzing}
             error={observed.length > 0 ? analysisError : null}
           />

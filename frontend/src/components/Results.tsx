@@ -2,16 +2,19 @@ import type { CSSProperties } from 'react'
 
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
 import type { AnalyzeResponse, Candidate, Tactic } from '../types'
+import { ExplanationCard } from './ExplanationCard'
 import { GraphView } from './GraphView'
 
 interface Props {
   result: AnalyzeResponse | null
   tactics: Tactic[]
+  observed: { technique_id: string; confidence: number }[]
+  platforms: string[]
   loading: boolean
   error: string | null
 }
 
-export function Results({ result, tactics, loading, error }: Props) {
+export function Results({ result, tactics, observed, platforms, loading, error }: Props) {
   if (error) return <section className="card error">{error}</section>
   if (!result) {
     return (
@@ -25,6 +28,13 @@ export function Results({ result, tactics, loading, error }: Props) {
     <div className={`results ${loading ? 'stale' : ''}`} aria-busy={loading}>
       <GraphView analysis={result} tactics={tactics} />
 
+      {/* A new input means a new explanation: remount to drop the old one */}
+      <ExplanationCard
+        key={JSON.stringify([observed, platforms])}
+        observed={observed}
+        platforms={platforms}
+      />
+
       <CandidateTable
         title="Valószínű következő lépések"
         hint="A támadó jelenlegi fázisa utáni technikák, valószínűség szerint."
@@ -34,7 +44,8 @@ export function Results({ result, tactics, loading, error }: Props) {
       <section className="card">
         <h2>Kritikus védekezési pontok</h2>
         <p className="muted small">
-          Mitigációk aszerint, hogy várhatóan hány valószínű következő lépést blokkolnak.
+          Mitigációk aszerint, hogy várhatóan hány lépést blokkolnak a támadás folytatásából (a legvalószínűbbek
+          elöl).
         </p>
         {result.mitigations.length === 0 ? (
           <p className="muted">Nincs a következő lépésekhez kapcsolódó mitigáció.</p>
@@ -46,7 +57,7 @@ export function Results({ result, tactics, loading, error }: Props) {
                   <span className="tid">{m.id}</span> <strong>{m.name}</strong>
                   <span className="muted small"> – lefedettség {formatCoverage(m.coverage)}</span>
                 </div>
-                <div className="muted small">Blokkolja: {m.covered_techniques.join(', ')}</div>
+                <div className="muted small">Blokkolja: {formatSupport(m.covered_techniques, 6)}</div>
               </li>
             ))}
           </ol>

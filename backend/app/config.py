@@ -25,13 +25,17 @@ class Settings(BaseSettings):
     # Local LLM via Ollama (ADR 0003); 127.0.0.1 avoids the IPv6 localhost delay on Windows
     ollama_url: str = "http://127.0.0.1:11434"
     chat_model: str = "qwen2.5:7b"
-    embedding_model: str = "nomic-embed-text"
+    # Multilingual; best retrieval in English and Hungarian (docs/experiments.md, F4-F5)
+    embedding_model: str = "qwen3-embedding:0.6b"
     llm_timeout_seconds: float = 300.0
     ollama_keep_alive: str = "30m"  # keep the model loaded between requests
-    embedding_cache: Path = Path("data/cache/technique-embeddings.json")
+    embedding_cache_dir: Path = Path("data/cache")  # one file per embedding model
     # ATT&CK procedure examples added to the search index per technique (0 = off);
     # docs/experiments.md, F3: needed by the plain-language decomposition
     procedure_examples_per_technique: int = 5
+    # Step 1 of the extraction (translate + split into actions); off = one LLM call less,
+    # but then Hungarian input does worse than English (docs/experiments.md, F5)
+    extraction_decompose: bool = True
 
 
 settings = Settings()

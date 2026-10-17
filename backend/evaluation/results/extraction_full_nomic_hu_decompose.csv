@@ -1,0 +1,2 @@
+cases,exact_hit,family_hit,offered_hit,mean_selected,precision_lower_bound,llm_used,median_seconds,mean_seconds
+30,0.3,0.4333,0.4,1.6667,0.2,1.0,98.5899,98.7531

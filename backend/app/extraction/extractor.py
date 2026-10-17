@@ -102,9 +102,13 @@ class TechniqueExtractor:
         chat: ChatClient,
         names: Mapping[str, str],
         descriptions: Mapping[str, str],
+        decompose: bool = True,
     ) -> None:
+        """decompose=False skips step 1 (one LLM call instead of two): the search then
+        runs on the original text only, which needs a multilingual embedding model."""
         self.index, self.chat = index, chat
         self.names, self.descriptions = names, descriptions
+        self.decompose = decompose
 
     def extract(self, text: str, exclude_sources: Collection[str] = ()) -> ExtractionResult:
         """exclude_sources: procedure-example sources to ignore (evaluation only)."""
@@ -137,6 +141,8 @@ class TechniqueExtractor:
 
     def _decompose(self, text: str) -> tuple[str, list[str], bool]:
         """(English translation, action sentences, whether the LLM answered)."""
+        if not self.decompose:
+            return "", [], True  # availability is then decided by the selection step
         try:
             answer = self.chat.complete_json(DECOMPOSE_PROMPT, text, BEHAVIOR_SCHEMA)
             sentences = [str(b).strip() for b in answer["behaviors"]]

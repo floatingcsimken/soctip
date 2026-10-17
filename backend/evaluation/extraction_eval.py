@@ -40,6 +40,7 @@ from app.service import _build_extractor
 from evaluation.flow_leakage import leaked_patterns
 
 RESULTS_DIR = Path(__file__).parent / "results"
+HUNGARIAN_CASES = Path(__file__).parent / "data" / "extraction_hu.json"
 MIN_DESCRIPTION_CHARS = 30
 TECHNIQUE_ID = re.compile(r"\bT\d{4}(?:\.\d{3})?\b", re.IGNORECASE)
 
@@ -64,6 +65,18 @@ def load_cases(corpus_dir: Path, resolve) -> list[LabelledText]:
             if technique and len(text) >= MIN_DESCRIPTION_CHARS:
                 cases.setdefault((text, technique), LabelledText(_slug(path.stem), text, technique))
     return list(cases.values())
+
+
+def load_hungarian_cases(path: Path, vague: bool) -> tuple[list[LabelledText], list[LabelledText]]:
+    """(all cases, LLM sample). Faithful: 60 cases, the sample is the English 30-case sample
+    (paired comparison); vague: the cases that have an imprecise version, all in the sample."""
+    entries = json.loads(path.read_text(encoding="utf-8"))["cases"]
+    field = "text_hu_vague" if vague else "text_hu"
+    cases = [LabelledText(e["flow"], e[field], e["technique_id"]) for e in entries if field in e]
+    if vague:
+        return cases, cases
+    sample = [c for c, e in zip(cases, entries, strict=True) if e["set"] == "sample"]
+    return cases, sample
 
 
 def family(technique: str) -> str:
@@ -131,16 +144,44 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--tag", default="")
     parser.add_argument(
-        "--procedures", type=int, default=0, help="ATT&CK procedure examples per technique in the index"
+        "--procedures",
+        type=int,
+        default=settings.procedure_examples_per_technique,
+        help="ATT&CK procedure examples per technique in the index",
+    )
+    parser.add_argument("--embedding-model", default=settings.embedding_model)
+    parser.add_argument("--chat-model", default=settings.chat_model)
+    parser.add_argument(
+        "--no-decompose", action="store_true", help="skip the translate/split LLM step"
+    )
+    parser.add_argument(
+        "--cases",
+        choices=("en", "hu", "hu-vague"),
+        default="en",
+        help="en: Attack Flow descriptions; hu / hu-vague: the Hungarian set (data/extraction_hu.json)",
     )
     args = parser.parse_args()
 
-    bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
-    active = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
-    cases = load_cases(settings.data_dir / "attack-flow", make_resolver(active, revoked_technique_map(bundle)))
+    if args.cases == "en":
+        bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
+        active = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
+        resolve = make_resolver(active, revoked_technique_map(bundle))
+        cases = load_cases(settings.data_dir / "attack-flow", resolve)
+        sample = random.Random(args.seed).sample(cases, min(args.sample, len(cases)))
+    else:
+        cases, sample = load_hungarian_cases(HUNGARIAN_CASES, vague=args.cases == "hu-vague")
+    print(f"{len(cases)} cases, {len(sample)} in the LLM sample; embedding={args.embedding_model}, "
+          f"chat={args.chat_model}, procedures={args.procedures}, decompose={not args.no_decompose}")
 
     with get_driver() as driver:
-        extractor = _build_extractor(driver, load_pattern_store(driver), args.procedures)
+        extractor = _build_extractor(
+            driver,
+            load_pattern_store(driver),
+            args.procedures,
+            args.embedding_model,
+            args.chat_model,
+            decompose=not args.no_decompose,
+        )
     if extractor is None:
         raise SystemExit("Ollama is not reachable")
 
@@ -151,7 +192,6 @@ def main() -> None:
     def raw_search(case: LabelledText):
         return extractor.index.search(case.text, 15, excluded(case))
 
-    sample = random.Random(args.seed).sample(cases, min(args.sample, len(cases)))
     if args.stage == "retrieval":
         metrics = retrieval_metrics(cases, raw_search)
     elif args.stage == "candidates":

@@ -1,0 +1,105 @@
+# SOC TIP
+
+Döntéstámogató eszköz SOC analysteknek, MITRE ATT&CK alapon. Egy incidens leírásából (bemásolt
+log, riasztás vagy saját, akár magyar nyelvű megfogalmazás) felismeri a technikákat, majd
+megbecsüli, **mi jöhet ezután**, **mi történhetett már észrevétlenül**, és **hol a leghatékonyabb
+védekezni**. Minden lokálisan fut: Neo4j, Python backend, helyi nyelvi modell (Ollama).
+
+- Követelmények: [docs/requirements.md](docs/requirements.md)
+- Architektúra-döntések: [docs/adr/](docs/adr/)
+- Mérések és döntések: [docs/experiments.md](docs/experiments.md)
+- Tervezési megfontolások és buktatók: [docs/megfontolasok.md](docs/megfontolasok.md)
+
+## Felépítés
+
+```
+             szöveg ──► technika-felismerés (LLM + többnyelvű keresés)  ─┐
+                                                                         ▼
+ MITRE ATT&CK ─┐                                                   megfigyelt technikák
+ Attack Flow ──┴► Neo4j ──► mintatár + sorrend-modell ──► rangsor (saját, determinisztikus algoritmus)
+                                                                         │
+                         ┌───────────────────────────────┬──────────────┼──────────────┐
+                    REST API + webes felület       MCP szerver     magyarázat (LLM, GraphRAG)
+```
+
+- A **rangsort saját algoritmus** adja (hibrid kNN + együttes előfordulás + valós incidensekből
+  tanult sorrend-modell); az LLM csak a szövegből való felismerésre és a magyarázatra kell
+  ([ADR 0002](docs/adr/0002-rangsor-sajat-algoritmus-graphrag.md)).
+- A REST API és az MCP szerver ugyanazt a szolgáltatást és ugyanazokat a válasz-modelleket használja.
+
+## Telepítés
+
+Szükséges: Docker, Python 3.11+, Node.js 20+, [Ollama](https://ollama.com).
+
+```powershell
+# 1. Neo4j
+copy .env.example .env
+docker compose up -d
+
+# 2. Backend
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -e ".[dev]"
+
+# 3. Adatok (egyszer): ATT&CK, majd az Attack Flow incidensek
+.\.venv\Scripts\python -m app.ingest.attack_import
+.\.venv\Scripts\python -m app.ingest.attack_flow_import
+
+# 4. Helyi modellek
+ollama pull qwen2.5:7b
+ollama pull qwen3-embedding:0.6b
+```
+
+Az első indításkor a backend kiszámolja a technika-leírások és eljárás-példák embeddingjeit
+(CPU-n kb. 30–45 perc); ezek a `backend/data/cache/` alá kerülnek, utána az indulás gyors.
+
+## Futtatás
+
+```powershell
+# Backend (backend/ mappából)
+.\.venv\Scripts\python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
+
+# Felület (frontend/ mappából)
+npm install
+npm run dev        # http://127.0.0.1:5173
+```
+
+### MCP szerver
+
+MCP-klienshez (pl. asszisztens vagy IDE az analyst gépén) stdio-n csatlakozik. Eszközök:
+`search_techniques`, `analyze_incident`, `extract_techniques`, `explain_incident`.
+
+```json
+{
+  "mcpServers": {
+    "soc-tip": {
+      "command": "C:\\...\\kód\\backend\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "app.mcp_server"],
+      "cwd": "C:\\...\\kód\\backend"
+    }
+  }
+}
+```
+
+## Tesztek és mérések
+
+```powershell
+# backend/ mappából
+.\.venv\Scripts\python -m pytest
+.\.venv\Scripts\python -m evaluation.evaluate --mode flow       # rangsor, valós incidenseken
+.\.venv\Scripts\python -m evaluation.extraction_eval --stage retrieval --cases hu
+
+# frontend/ mappából
+npm test
+```
+
+A kiértékelés módjait és eredményeit a [kísérleti napló](docs/experiments.md) írja le.
+
+## Megjegyzések
+
+- Windowson mindenhol `127.0.0.1`-et használunk: a `localhost` először IPv6-on próbálkozik, ami
+  kérésenként ~2 s késést okoz.
+- A helyi modell CPU-n lassú (felismerés és magyarázat ~1 perc); az elemzés ~60 ms.
+- Adatforrások: [MITRE ATT&CK](https://attack.mitre.org) és a
+  [MITRE CTID Attack Flow](https://github.com/center-for-threat-informed-defense/attack-flow) korpusz
+  (rögzített commit, lásd `backend/app/config.py`).
