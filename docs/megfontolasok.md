@@ -77,4 +77,5 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | Az Attack Flow repó Windowson nem klónozható teljesen (túl hosszú fájlnevek). | Csak a `corpus` mappát töltjük le, a GitHub API-n keresztül. |
 | Python 3.14-re nem minden ATT&CK-könyvtár kompatibilis. | Saját, egyszerű STIX-parser. |
 | A Neo4j tájékoztató üzenetei elárasztják a naplót. | A kapcsolat csak a figyelmeztetéseket és hibákat mutatja. |
+| A Windows PowerShell 5.1 a `Set-Content -Encoding utf8` paranccsal BOM-mal ment; a BOM-os `package.json`-t a Vite nem tudja beolvasni, és a fájl újraírása a BOM-ot megőrizte. | Konfigurációs fájlokat nem PowerShell-lel írunk; ha mégis, akkor BOM nélküli UTF-8-ként (`UTF8Encoding($false)`), és bájtszinten ellenőrizzük. |
 | A VS Code nem a projekt környezetét használja, ezért hiányzó csomagokat jelez. | *Python: Select Interpreter* → `backend\.venv\Scripts\python.exe`. |

@@ -48,6 +48,9 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     probabilities = [c["probability"] for c in body["next_steps"]]
     assert probabilities == sorted(probabilities, reverse=True)
     assert body["mitigations"][0]["id"] == "M1"
+    assert body["observed"] == [
+        {"id": "T1", "name": "One", "parent": None, "tactic_orders": [0], "platforms": []}
+    ]
     # Both groups using T1; cosine ranks the smaller profile (G2) first
     assert [p["id"] for p in body["similar_patterns"][:2]] == ["G2", "G1"]
     assert body["similar_patterns"][0]["shared_techniques"] == ["T1"]

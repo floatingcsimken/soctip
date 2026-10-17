@@ -11,7 +11,14 @@ from neo4j import Driver
 from app.analysis.flows import Flow, load_flows
 from app.config import settings
 from app.extraction.extractor import ExtractionResult, TechniqueExtractor
-from app.extraction.index import TechniqueIndex, load_technique_descriptions, technique_text
+from app.extraction.index import (
+    TechniqueIndex,
+    load_technique_descriptions,
+    procedure_examples,
+    technique_of,
+    technique_text,
+)
+from app.ingest.attack_import import fetch_bundle
 from app.llm import LLMError, OllamaChatClient, OllamaEmbeddingClient
 from app.analysis.mitigation import Mitigation, MitigationScore, load_mitigations, rank_mitigations
 from app.analysis.patterns import PatternStore, TechniqueInfo, load_pattern_store
@@ -121,13 +128,22 @@ class AnalysisService:
         return sorted({p for info in self.store.techniques.values() for p in info.platforms})
 
 
-def _build_extractor(driver: Driver, store: PatternStore) -> TechniqueExtractor | None:
-    """Embed all technique descriptions (cached); None if Ollama is not reachable."""
+def _build_extractor(
+    driver: Driver,
+    store: PatternStore,
+    procedures_per_technique: int = settings.procedure_examples_per_technique,
+) -> TechniqueExtractor | None:
+    """Embed technique descriptions and procedure examples (cached); None if Ollama is down."""
     descriptions = load_technique_descriptions(driver)
     names = {t: info.name for t, info in store.techniques.items()}
+    documents = {t: technique_text(names[t], descriptions.get(t, "")) for t in names}
+    if procedures_per_technique > 0:
+        bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
+        examples = procedure_examples(bundle, procedures_per_technique)
+        documents.update({doc: text for doc, text in examples.items() if technique_of(doc) in names})
     try:
         index = TechniqueIndex.build(
-            {t: technique_text(names[t], descriptions.get(t, "")) for t in names},
+            documents,
             OllamaEmbeddingClient(),
             settings.embedding_cache,
             model=settings.embedding_model,

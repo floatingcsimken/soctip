@@ -3,7 +3,7 @@ import re
 import pytest
 
 from app.extraction.extractor import TechniqueExtractor
-from app.extraction.index import TechniqueIndex, clean_description
+from app.extraction.index import TechniqueIndex, clean_description, document_id, procedure_examples
 from app.llm import LLMError
 
 TEXTS = {
@@ -34,10 +34,16 @@ class FakeChat:
     """Answers the decomposition or the selection step, told apart by the JSON schema."""
 
     def __init__(
-        self, behaviors: list[str] | None = None, selection: dict | None = None, fail: bool = False
+        self,
+        behaviors: list[str] | None = None,
+        selection: dict | None = None,
+        fail: bool = False,
+        translation: str = "",
     ) -> None:
         self.behaviors, self.selection, self.fail = behaviors or [], selection, fail
+        self.translation = translation
         self.schemas: list[dict] = []
+        self.queries: list[str] = []
 
     def complete(self, system: str, user: str) -> str:
         raise AssertionError("the extractor only uses structured output")
@@ -47,7 +53,7 @@ class FakeChat:
         if self.fail:
             raise LLMError("down")
         if "behaviors" in schema["properties"]:
-            return {"behaviors": self.behaviors}
+            return {"translation": self.translation, "behaviors": self.behaviors}
         if self.selection is None:
             raise LLMError("down")
         return self.selection
@@ -69,6 +75,47 @@ def test_clean_description_removes_attack_markup():
 
 def test_search_finds_the_closest_description(index):
     assert index.search("requested service tickets for a service principal name", 1)[0][0] == "T1558.003"
+
+
+def test_technique_scores_as_its_best_document_and_sources_can_be_excluded():
+    texts = {
+        "T1059.001": "PowerShell. Execute commands and scripts",
+        document_id("T1059.001", "G0016"): "remote desktop login with powershell",  # procedure example
+        "T1021.001": "Remote Desktop Protocol. Log into a computer with remote desktop",
+    }
+    index = TechniqueIndex.build(texts, FakeEmbedding())
+    hits = dict(index.search("powershell", 5))
+    assert set(hits) == {"T1059.001", "T1021.001"}  # one entry per technique, not per document
+    with_example = index.search("remote desktop login with powershell", 1)
+    without_example = index.search("remote desktop login with powershell", 1, exclude_sources={"G0016"})
+    assert with_example[0][0] == "T1059.001"
+    assert without_example[0][0] == "T1021.001"
+
+
+def test_procedure_examples_prefer_groups_and_are_limited():
+    def obj(kind, stix_id, attack_id):
+        return {"type": kind, "id": stix_id,
+                "external_references": [{"source_name": "mitre-attack", "external_id": attack_id}]}
+
+    def uses(source, description):
+        return {"type": "relationship", "relationship_type": "uses", "source_ref": source,
+                "target_ref": "attack-pattern--ps", "description": description}
+
+    long = " used PowerShell to download and execute a second-stage payload."
+    bundle = {"objects": [
+        obj("attack-pattern", "attack-pattern--ps", "T1059.001"),
+        obj("intrusion-set", "intrusion-set--a", "G0002"),
+        obj("intrusion-set", "intrusion-set--b", "G0001"),
+        obj("malware", "malware--m", "S0001"),
+        uses("malware--m", "[Malware](https://x)" + long),
+        uses("intrusion-set--a", "[APT A](https://x)" + long + "(Citation: Report)"),
+        uses("intrusion-set--b", "APT B" + long),
+        uses("intrusion-set--b", "too short"),
+    ]}
+    examples = procedure_examples(bundle, per_technique=2)
+    assert list(examples) == ["T1059.001#G0001", "T1059.001#G0002"]  # groups before software
+    assert examples["T1059.001#G0002"] == "APT A" + long
+    assert procedure_examples(bundle, per_technique=0) == {}
 
 
 def test_index_cache_reuses_unchanged_vectors(tmp_path):
@@ -110,6 +157,14 @@ def test_every_behaviour_gets_into_the_candidates(index):
     chat = FakeChat(behaviors=["remote desktop login", "powershell scripts"])
     behaviors, hits = _extractor(index, chat).candidates("éjjel belépett és szkriptet futtatott")
     assert [t for t, _ in hits[:2]] == ["T1021.001", "T1059.001"]
+
+
+def test_translation_is_searched_and_returned(index):
+    # No action sentences, but the translation alone finds the technique
+    chat = FakeChat(translation="remote desktop login", selection={"techniques": []})
+    result = _extractor(index, chat).extract("távoli asztali belépés")
+    assert result.translation == "remote desktop login"
+    assert result.suggestions[0].technique_id == "T1021.001"
 
 
 def test_falls_back_to_search_when_llm_is_down(index):

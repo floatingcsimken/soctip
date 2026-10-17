@@ -6,17 +6,22 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
+from typing import Any
 
 from neo4j import Driver
 
+from app.ingest.attack_import import _attack_id
 from app.llm import EmbeddingClient
 
 # nomic-embed-text expects task prefixes for asymmetric search
 DOCUMENT_PREFIX = "search_document: "
 QUERY_PREFIX = "search_query: "
 MAX_DESCRIPTION_CHARS = 600
+MIN_EXAMPLE_CHARS = 40
+SOURCE_SEPARATOR = "#"
+BUILD_CHUNK = 256  # documents embedded between two cache saves
 
 TEXTS_QUERY = "MATCH (t:Technique) RETURN t.id AS id, t.description AS description"
 
@@ -48,9 +53,27 @@ def _digest(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 
+def document_id(technique: str, source: str | None = None) -> str:
+    """Index document key: "T1059.001" for the description, "T1059.001#G0016" for a
+    procedure example of source G0016."""
+    return f"{technique}{SOURCE_SEPARATOR}{source}" if source else technique
+
+
+def _split(doc_id: str) -> tuple[str, str | None]:
+    technique, _, source = doc_id.partition(SOURCE_SEPARATOR)
+    return technique, source or None
+
+
+def technique_of(doc_id: str) -> str:
+    return _split(doc_id)[0]
+
+
 class TechniqueIndex:
+    """Several documents per technique (description, procedure examples); a technique
+    scores as its best-matching document."""
+
     def __init__(self, vectors: Mapping[str, list[float]], client: EmbeddingClient) -> None:
-        self._vectors = {t: _normalize(v) for t, v in vectors.items()}
+        self._vectors = {doc: _normalize(v) for doc, v in vectors.items()}
         self._client = client
 
     @classmethod
@@ -61,7 +84,12 @@ class TechniqueIndex:
         cache_path: Path | None = None,
         model: str = "",
     ) -> TechniqueIndex:
-        """Embed technique texts, reusing cached vectors whose text did not change."""
+        """Embed documents, reusing cached vectors whose text did not change.
+
+        The cache is saved after every chunk, so an interrupted build can resume, and
+        it keeps vectors of documents not requested this time (e.g. procedure examples
+        when they are switched off).
+        """
         cached: dict = {}
         if cache_path and cache_path.exists():
             data = json.loads(cache_path.read_text(encoding="utf-8"))
@@ -69,25 +97,72 @@ class TechniqueIndex:
                 cached = data.get("items", {})
 
         items = {
-            t: cached[t]
-            for t, text in texts.items()
-            if t in cached and cached[t]["hash"] == _digest(DOCUMENT_PREFIX + text)
+            doc: cached[doc]
+            for doc, text in texts.items()
+            if doc in cached and cached[doc]["hash"] == _digest(DOCUMENT_PREFIX + text)
         }
-        missing = [t for t in texts if t not in items]
-        if missing:
-            documents = [DOCUMENT_PREFIX + texts[t] for t in missing]
-            for t, document, vector in zip(missing, documents, client.embed(documents), strict=True):
-                items[t] = {"hash": _digest(document), "vector": vector}
+        missing = [doc for doc in texts if doc not in items]
+        for start in range(0, len(missing), BUILD_CHUNK):
+            chunk = missing[start : start + BUILD_CHUNK]
+            documents = [DOCUMENT_PREFIX + texts[doc] for doc in chunk]
+            for doc, document, vector in zip(chunk, documents, client.embed(documents), strict=True):
+                items[doc] = cached[doc] = {"hash": _digest(document), "vector": vector}
             if cache_path:
                 cache_path.parent.mkdir(parents=True, exist_ok=True)
-                cache_path.write_text(json.dumps({"model": model, "items": items}), encoding="utf-8")
-        return cls({t: item["vector"] for t, item in items.items()}, client)
+                cache_path.write_text(json.dumps({"model": model, "items": cached}), encoding="utf-8")
+        return cls({doc: item["vector"] for doc, item in items.items()}, client)
 
-    def search(self, query: str, k: int = 15) -> list[tuple[str, float]]:
-        """The k techniques most similar to the query, with cosine similarity."""
+    def search(
+        self, query: str, k: int = 15, exclude_sources: Collection[str] = ()
+    ) -> list[tuple[str, float]]:
+        """The k techniques most similar to the query, with cosine similarity.
+
+        exclude_sources skips procedure examples of the given groups/campaigns/software
+        (used by the evaluation to avoid leakage from the tested incident).
+        """
         query_vector = _normalize(self._client.embed([QUERY_PREFIX + query])[0])
-        scores = [
-            (t, sum(a * b for a, b in zip(query_vector, vector))) for t, vector in self._vectors.items()
-        ]
-        scores.sort(key=lambda item: (-item[1], item[0]))
-        return scores[:k]
+        best: dict[str, float] = {}
+        for doc, vector in self._vectors.items():
+            technique, source = _split(doc)
+            if source and source in exclude_sources:
+                continue
+            score = sum(a * b for a, b in zip(query_vector, vector))
+            if score > best.get(technique, -2.0):
+                best[technique] = score
+        return sorted(best.items(), key=lambda item: (-item[1], item[0]))[:k]
+
+
+def procedure_examples(bundle: dict[str, Any], per_technique: int) -> dict[str, str]:
+    """Concrete "how X used this technique" texts from ATT&CK relationship descriptions.
+
+    They read like incident reports, unlike the abstract technique descriptions.
+    Groups and campaigns (behaviour) come before software; at most per_technique each.
+    """
+    if per_technique <= 0:
+        return {}
+    kinds = {"intrusion-set": 0, "campaign": 0, "malware": 1, "tool": 1, "attack-pattern": 2}
+    ids: dict[str, tuple[str, int]] = {}
+    for obj in bundle["objects"]:
+        if obj["type"] in kinds and not obj.get("revoked") and not obj.get("x_mitre_deprecated"):
+            attack_id = _attack_id(obj)
+            if attack_id:
+                ids[obj["id"]] = (attack_id, kinds[obj["type"]])
+
+    examples: dict[str, list[tuple[int, str, str]]] = {}
+    for obj in bundle["objects"]:
+        if obj["type"] != "relationship" or obj.get("relationship_type") != "uses":
+            continue
+        if obj.get("revoked") or obj.get("x_mitre_deprecated"):
+            continue
+        source, target = ids.get(obj.get("source_ref", "")), ids.get(obj.get("target_ref", ""))
+        if not source or not target or source[1] == 2 or target[1] != 2:
+            continue
+        text = clean_description(obj.get("description", ""))
+        if len(text) >= MIN_EXAMPLE_CHARS:
+            examples.setdefault(target[0], []).append((source[1], source[0], text[:MAX_DESCRIPTION_CHARS]))
+
+    selected = {}
+    for technique, items in examples.items():
+        for _, source, text in sorted(items)[:per_technique]:
+            selected[document_id(technique, source)] = text
+    return selected

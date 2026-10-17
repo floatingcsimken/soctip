@@ -55,6 +55,7 @@ class MitigationOut(BaseModel):
 
 
 class AnalyzeResponse(BaseModel):
+    observed: list[TechniqueOut]  # the input techniques with their tactics (for the graph)
     similar_patterns: list[SimilarPatternOut]
     next_steps: list[CandidateOut]
     missed_steps: list[CandidateOut]
@@ -77,7 +78,8 @@ class ExtractResponse(BaseModel):
     techniques: list[ExtractedTechniqueOut]
     suggestions: list[ExtractedTechniqueOut]
     llm_used: bool
-    behaviors: list[str]  # English phrases the search used
+    behaviors: list[str]  # English action sentences the search used
+    translation: str
 
 
 class TacticOut(BaseModel):

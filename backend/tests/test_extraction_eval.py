@@ -15,10 +15,10 @@ def test_load_cases_strips_technique_ids_and_short_texts(tmp_path):
         _action("T1105", "Too short"),
         _action("T9999", "An unknown technique that cannot be resolved by the resolver."),
     ]
-    (tmp_path / "flow.afb").write_text(json.dumps({"objects": objects}), encoding="utf-8")
+    (tmp_path / "Conti PWC.afb").write_text(json.dumps({"objects": objects}), encoding="utf-8")
     cases = load_cases(tmp_path, lambda t: t if t in {"T1059.001", "T1105"} else None)
-    assert [(c.technique_id, c.text) for c in cases] == [
-        ("T1059.001", "The actor ran PowerShell () to download a payload.")
+    assert [(c.flow, c.technique_id, c.text) for c in cases] == [
+        ("conti-pwc", "T1059.001", "The actor ran PowerShell () to download a payload.")
     ]
 
 
@@ -32,7 +32,7 @@ def test_retrieval_metrics_counts_exact_and_family_hits():
 
     cases = [LabelledText("f", "text one", "T1059.001"), LabelledText("f", "text two", "T1021.001")]
     results = {"text one": ["T1059.001", "T1105"], "text two": ["T1021.002", "T1105"]}
-    metrics = retrieval_metrics(cases, lambda text, k: [(t, 0.5) for t in results[text]])
+    metrics = retrieval_metrics(cases, lambda case: [(t, 0.5) for t in results[case.text]])
     assert metrics["hit@1"] == 0.5
     assert metrics["recall@15"] == 0.5
     assert metrics["family_recall@15"] == 1.0  # T1021.002 is in the family of T1021.001

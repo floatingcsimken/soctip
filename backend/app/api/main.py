@@ -85,6 +85,7 @@ def create_app(load_service: Callable[[], AnalysisService] = _load_from_neo4j) -
             suggestions=[out(e) for e in result.suggestions],
             llm_used=result.llm_used,
             behaviors=result.behaviors,
+            translation=result.translation,
         )
 
     @app.post("/api/analyze")
@@ -110,6 +111,7 @@ def create_app(load_service: Callable[[], AnalysisService] = _load_from_neo4j) -
             )
 
         return AnalyzeResponse(
+            observed=[_technique_out(svc.store.techniques[t]) for t in observed],
             similar_patterns=[
                 SimilarPatternOut(
                     id=m.pattern.id,

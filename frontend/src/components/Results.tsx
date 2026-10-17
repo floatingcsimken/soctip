@@ -1,0 +1,119 @@
+import type { CSSProperties } from 'react'
+
+import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
+import type { AnalyzeResponse, Candidate, Tactic } from '../types'
+import { GraphView } from './GraphView'
+
+interface Props {
+  result: AnalyzeResponse | null
+  tactics: Tactic[]
+  loading: boolean
+  error: string | null
+}
+
+export function Results({ result, tactics, loading, error }: Props) {
+  if (error) return <section className="card error">{error}</section>
+  if (!result) {
+    return (
+      <section className="card muted">
+        Adj meg legalább egy megfigyelt technikát, és itt megjelenik, mi következhet.
+      </section>
+    )
+  }
+
+  return (
+    <div className={`results ${loading ? 'stale' : ''}`} aria-busy={loading}>
+      <GraphView analysis={result} tactics={tactics} />
+
+      <CandidateTable
+        title="Valószínű következő lépések"
+        hint="A támadó jelenlegi fázisa utáni technikák, valószínűség szerint."
+        candidates={result.next_steps}
+      />
+
+      <section className="card">
+        <h2>Kritikus védekezési pontok</h2>
+        <p className="muted small">
+          Mitigációk aszerint, hogy várhatóan hány valószínű következő lépést blokkolnak.
+        </p>
+        {result.mitigations.length === 0 ? (
+          <p className="muted">Nincs a következő lépésekhez kapcsolódó mitigáció.</p>
+        ) : (
+          <ol className="mitigations">
+            {result.mitigations.map((m, index) => (
+              <li key={m.id} className={index < 3 ? 'critical' : ''}>
+                <div>
+                  <span className="tid">{m.id}</span> <strong>{m.name}</strong>
+                  <span className="muted small"> – lefedettség {formatCoverage(m.coverage)}</span>
+                </div>
+                <div className="muted small">Blokkolja: {m.covered_techniques.join(', ')}</div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <CandidateTable
+        title="Valószínűleg megtörtént, de nem látott"
+        hint="Korábbi fázisok technikái, amelyek a hasonló támadásokban jellemzően előfordultak."
+        candidates={result.missed_steps}
+      />
+
+      <section className="card">
+        <h2>Hasonló ismert támadók</h2>
+        <ul className="patterns">
+          {result.similar_patterns.map((p) => (
+            <li key={p.id}>
+              <strong>{p.name}</strong>{' '}
+              <span className="muted small">
+                ({p.kind === 'Group' ? 'csoport' : 'kampány'}, hasonlóság {formatProbability(p.similarity)},
+                közös: {p.shared_techniques.join(', ')})
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}
+
+function CandidateTable({ title, hint, candidates }: { title: string; hint: string; candidates: Candidate[] }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      <p className="muted small">{hint}</p>
+      {candidates.length === 0 ? (
+        <p className="muted">Nincs jelölt.</p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Technika</th>
+                <th>Valószínűség</th>
+                <th title="Hányszor valószínűbb ebben az esetben, mint átlagosan">Lift</th>
+                <th>Alátámasztja</th>
+              </tr>
+            </thead>
+            <tbody>
+              {candidates.map((c) => (
+                <tr key={c.technique_id}>
+                  <td>
+                    <span className="tid">{c.technique_id}</span> {c.name}
+                  </td>
+                  <td>
+                    <div className="bar" style={{ '--value': c.probability } as CSSProperties}>
+                      {formatProbability(c.probability)}
+                    </div>
+                  </td>
+                  <td className={c.lift >= 1.5 ? 'distinctive' : ''}>{formatLift(c.lift)}</td>
+                  <td className="small">{formatSupport(c.supporting_patterns.map((p) => p.name))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}

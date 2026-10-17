@@ -1,12 +1,14 @@
 """Technique extraction from free text: retrieve, then let the LLM select (ADR 0005).
 
-1. Decompose: the LLM lists each behaviour in the (possibly Hungarian, possibly
-   imprecise) text as a short English phrase in ATT&CK terms. One embedding of a
-   text with several behaviours resembles none of them, and the embedding model
-   is English-centric.
-2. Retrieve: one semantic search per behaviour plus one for the original text;
-   the candidate list takes the best hits of every search in turn, so no
-   behaviour is crowded out by another with higher similarity scores.
+1. Decompose: the LLM translates the (possibly Hungarian, possibly imprecise) text
+   into English and lists each action in it as a plain-language sentence. One
+   embedding of a text with several actions resembles none of them, and the
+   embedding model is English-centric. The model is told *not* to name techniques:
+   a 7B model guesses wrong ATT&CK terms ("SPN query" -> "exfiltration"), while
+   matching plain descriptions to techniques is what the search is good at.
+2. Retrieve: one semantic search per action, plus the translation and the
+   original text; the candidate list takes the best hits of every search in turn,
+   so no action is crowded out by another with higher similarity scores.
 3. Select: the LLM picks only candidates the text gives evidence for, with a
    confidence and a reason; the JSON schema only allows candidate IDs.
 
@@ -16,7 +18,7 @@ instead and marked as such, so the analyst always gets a starting point.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -31,10 +33,11 @@ SUGGESTION_COUNT = 8
 CANDIDATE_DESCRIPTION_CHARS = 110
 
 DECOMPOSE_PROMPT = (
-    "You are a SOC analyst. List each distinct attacker or account behaviour in the incident "
-    "report or log excerpt as a separate short English phrase using MITRE ATT&CK terminology, "
-    "for example 'PowerShell execution with an encoded command' or 'Remote Desktop login to "
-    f"servers'. At most {MAX_BEHAVIORS} phrases. Do not add behaviour the text does not mention."
+    "You are a SOC analyst. First translate the incident report or log excerpt faithfully into "
+    "English. Then list each distinct action the attacker or account performed as a separate short "
+    "English sentence in plain words: what was done, with which tool or protocol, on what target. "
+    "Keep technical terms such as SPN, RDP, PowerShell or Kerberos unchanged. Do not name attack "
+    f"techniques and do not add anything the text does not say. At most {MAX_BEHAVIORS} sentences."
 )
 SELECT_PROMPT = (
     "You map incident descriptions to MITRE ATT&CK techniques. From the candidate list, choose "
@@ -43,8 +46,11 @@ SELECT_PROMPT = (
 )
 BEHAVIOR_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {"behaviors": {"type": "array", "items": {"type": "string"}}},
-    "required": ["behaviors"],
+    "properties": {
+        "translation": {"type": "string"},  # first: the model reads the text before listing
+        "behaviors": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["translation", "behaviors"],
 }
 
 Source = Literal["llm", "search"]
@@ -64,7 +70,8 @@ class ExtractionResult:
     techniques: list[ExtractedTechnique] = field(default_factory=list)
     suggestions: list[ExtractedTechnique] = field(default_factory=list)  # close, not chosen
     llm_used: bool = False
-    behaviors: list[str] = field(default_factory=list)  # English phrases used for the search
+    behaviors: list[str] = field(default_factory=list)  # English sentences used for the search
+    translation: str = ""
 
 
 def _selection_schema(candidate_ids: list[str]) -> dict[str, Any]:
@@ -99,13 +106,14 @@ class TechniqueExtractor:
         self.index, self.chat = index, chat
         self.names, self.descriptions = names, descriptions
 
-    def extract(self, text: str) -> ExtractionResult:
+    def extract(self, text: str, exclude_sources: Collection[str] = ()) -> ExtractionResult:
+        """exclude_sources: procedure-example sources to ignore (evaluation only)."""
         text = text.strip()[:MAX_TEXT_CHARS]
         if not text:
             return ExtractionResult()
 
-        behaviors, llm_available = self._decompose(text)
-        hits = self._search(text, behaviors)
+        translation, behaviors, llm_available = self._decompose(text)
+        hits = self._search(text, [*behaviors, translation], exclude_sources)
         selected: list[ExtractedTechnique] = []
         if llm_available:
             try:
@@ -117,25 +125,32 @@ class TechniqueExtractor:
 
         chosen = {s.technique_id for s in selected}
         suggestions = [self._from_search(t, s) for t, s in hits if t not in chosen][:SUGGESTION_COUNT]
-        return ExtractionResult(selected, suggestions, llm_available, behaviors)
+        return ExtractionResult(selected, suggestions, llm_available, behaviors, translation)
 
-    def candidates(self, text: str) -> tuple[list[str], list[tuple[str, float]]]:
+    def candidates(
+        self, text: str, exclude_sources: Collection[str] = ()
+    ) -> tuple[list[str], list[tuple[str, float]]]:
         """Behaviours and search candidates only, without the selection step (evaluation)."""
         text = text.strip()[:MAX_TEXT_CHARS]
-        behaviors, _ = self._decompose(text)
-        return behaviors, self._search(text, behaviors)
+        translation, behaviors, _ = self._decompose(text)
+        return behaviors, self._search(text, [*behaviors, translation], exclude_sources)
 
-    def _decompose(self, text: str) -> tuple[list[str], bool]:
+    def _decompose(self, text: str) -> tuple[str, list[str], bool]:
+        """(English translation, action sentences, whether the LLM answered)."""
         try:
             answer = self.chat.complete_json(DECOMPOSE_PROMPT, text, BEHAVIOR_SCHEMA)
-            phrases = [str(b).strip() for b in answer["behaviors"]]
-        except (LLMError, KeyError, TypeError):
-            return [], False
-        return [p for p in phrases if p][:MAX_BEHAVIORS], True
+            sentences = [str(b).strip() for b in answer["behaviors"]]
+            translation = str(answer.get("translation") or "").strip()
+        except (LLMError, KeyError, TypeError, AttributeError):
+            return "", [], False
+        return translation, [s for s in sentences if s][:MAX_BEHAVIORS], True
 
-    def _search(self, text: str, behaviors: list[str]) -> list[tuple[str, float]]:
-        """Round-robin over one search per behaviour and one for the original text."""
-        result_lists = [self.index.search(query, CANDIDATE_COUNT) for query in [*behaviors, text]]
+    def _search(
+        self, text: str, queries: list[str], exclude_sources: Collection[str] = ()
+    ) -> list[tuple[str, float]]:
+        """Round-robin over one search per query (actions, translation) and the original text."""
+        unique = list(dict.fromkeys(q for q in [*queries, text] if q))
+        result_lists = [self.index.search(query, CANDIDATE_COUNT, exclude_sources) for query in unique]
         merged: dict[str, float] = {}
         for rank in range(CANDIDATE_COUNT):
             for hits in result_lists:
@@ -151,7 +166,7 @@ class TechniqueExtractor:
             for t in candidates
         )
         listed = "\n".join(f"- {b}" for b in behaviors)
-        prompt = f"Incident text:\n{text}\n\nBehaviours:\n{listed}\n\nCandidates:\n{lines}"
+        prompt = f"Incident text:\n{text}\n\nActions:\n{listed}\n\nCandidates:\n{lines}"
         answer = self.chat.complete_json(SELECT_PROMPT, prompt, _selection_schema(candidates))
 
         allowed = set(candidates)

@@ -28,9 +28,16 @@ from pathlib import Path
 from app.config import settings
 from app.db import get_driver
 from app.analysis.patterns import load_pattern_store
-from app.ingest.attack_flow_import import _properties, _technique_id, make_resolver, revoked_technique_map
+from app.ingest.attack_flow_import import (
+    _properties,
+    _slug,
+    _technique_id,
+    make_resolver,
+    revoked_technique_map,
+)
 from app.ingest.attack_import import fetch_bundle, parse_bundle
 from app.service import _build_extractor
+from evaluation.flow_leakage import leaked_patterns
 
 RESULTS_DIR = Path(__file__).parent / "results"
 MIN_DESCRIPTION_CHARS = 30
@@ -55,7 +62,7 @@ def load_cases(corpus_dir: Path, resolve) -> list[LabelledText]:
             text = TECHNIQUE_ID.sub("", _properties(obj).get("description") or "")
             text = re.sub(r"\s+", " ", text).strip()
             if technique and len(text) >= MIN_DESCRIPTION_CHARS:
-                cases.setdefault((text, technique), LabelledText(path.stem, text, technique))
+                cases.setdefault((text, technique), LabelledText(_slug(path.stem), text, technique))
     return list(cases.values())
 
 
@@ -68,9 +75,10 @@ def rank_of(truth: str, ranked: list[str]) -> int | None:
 
 
 def retrieval_metrics(cases: list[LabelledText], search) -> dict[str, float]:
+    """search(case) -> ranked (technique, score) candidates for the case's text."""
     hit1, hit5, hit15, family15 = [], [], [], []
     for case in cases:
-        ranked = [t for t, _ in search(case.text, 15)]
+        ranked = [t for t, _ in search(case)][:15]
         rank = rank_of(case.technique_id, ranked)
         hit1.append(rank == 1)
         hit5.append(rank is not None and rank <= 5)
@@ -86,10 +94,11 @@ def retrieval_metrics(cases: list[LabelledText], search) -> dict[str, float]:
 
 
 def full_metrics(cases: list[LabelledText], extract) -> dict[str, float]:
+    """extract(case) -> ExtractionResult for the case's text."""
     exact, family_hit, offered, selected_counts, precision, llm, seconds = [], [], [], [], [], [], []
     for number, case in enumerate(cases, start=1):
         started = time.perf_counter()
-        result = extract(case.text)
+        result = extract(case)
         seconds.append(time.perf_counter() - started)
         selected = [t.technique_id for t in result.techniques]
         shown = selected + [s.technique_id for s in result.suggestions]
@@ -121,6 +130,9 @@ def main() -> None:
     parser.add_argument("--sample", type=int, default=30, help="full stage: number of cases")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--tag", default="")
+    parser.add_argument(
+        "--procedures", type=int, default=0, help="ATT&CK procedure examples per technique in the index"
+    )
     args = parser.parse_args()
 
     bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
@@ -128,21 +140,28 @@ def main() -> None:
     cases = load_cases(settings.data_dir / "attack-flow", make_resolver(active, revoked_technique_map(bundle)))
 
     with get_driver() as driver:
-        extractor = _build_extractor(driver, load_pattern_store(driver))
+        extractor = _build_extractor(driver, load_pattern_store(driver), args.procedures)
     if extractor is None:
         raise SystemExit("Ollama is not reachable")
 
+    # Procedure examples written about the tested incident's own actor would leak the answer
+    def excluded(case: LabelledText) -> tuple[str, ...]:
+        return leaked_patterns(case.flow)
+
+    def raw_search(case: LabelledText):
+        return extractor.index.search(case.text, 15, excluded(case))
+
     sample = random.Random(args.seed).sample(cases, min(args.sample, len(cases)))
     if args.stage == "retrieval":
-        metrics = retrieval_metrics(cases, extractor.index.search)
+        metrics = retrieval_metrics(cases, raw_search)
     elif args.stage == "candidates":
         # Same sample as "full"; the raw-text search on it is the paired baseline
         metrics = {
-            **{f"raw_{k}": v for k, v in retrieval_metrics(sample, extractor.index.search).items()},
-            **retrieval_metrics(sample, lambda text, k: extractor.candidates(text)[1]),
+            **{f"raw_{k}": v for k, v in retrieval_metrics(sample, raw_search).items()},
+            **retrieval_metrics(sample, lambda case: extractor.candidates(case.text, excluded(case))[1]),
         }
     else:
-        metrics = full_metrics(sample, extractor.extract)
+        metrics = full_metrics(sample, lambda case: extractor.extract(case.text, excluded(case)))
 
     print(", ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in metrics.items()))
     RESULTS_DIR.mkdir(exist_ok=True)
