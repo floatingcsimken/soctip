@@ -7,11 +7,19 @@ cloud model can be added later without touching the extraction logic.
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any, Protocol
 
 import httpx
 
 from app.config import settings
+
+# Ollama batches concurrent requests together, which changes the floating-point
+# results slightly, and a language model's answer can diverge from such a small
+# difference. One request at a time (plus a fixed seed) keeps answers reproducible;
+# on CPU parallel requests would not be faster anyway.
+_OLLAMA_LOCK = threading.Lock()
+SEED = 0
 
 
 class LLMError(RuntimeError):
@@ -43,13 +51,14 @@ class OllamaChatClient:
             "model": self.model,
             "stream": False,
             "keep_alive": self.keep_alive,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "seed": SEED},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
         if response_format is not None:
             payload["format"] = response_format  # Ollama structured output (JSON schema)
         try:
-            response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
+            with _OLLAMA_LOCK:
+                response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
             response.raise_for_status()
             return response.json()["message"]["content"]
         except (httpx.HTTPError, KeyError, ValueError) as error:
@@ -87,7 +96,8 @@ class OllamaEmbeddingClient:
                 "keep_alive": self.keep_alive,
             }
             try:
-                response = httpx.post(f"{self.base_url}/api/embed", json=payload, timeout=self.timeout)
+                with _OLLAMA_LOCK:
+                    response = httpx.post(f"{self.base_url}/api/embed", json=payload, timeout=self.timeout)
                 response.raise_for_status()
                 vectors.extend(response.json()["embeddings"])
             except (httpx.HTTPError, KeyError, ValueError) as error:
