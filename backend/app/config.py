@@ -29,8 +29,9 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 300.0
     ollama_keep_alive: str = "30m"  # keep the model loaded between requests
     embedding_cache: Path = Path("data/cache/technique-embeddings.json")
-    # ATT&CK procedure examples added to the search index per technique (0 = off)
-    procedure_examples_per_technique: int = 0
+    # ATT&CK procedure examples added to the search index per technique (0 = off);
+    # docs/experiments.md, F3: needed by the plain-language decomposition
+    procedure_examples_per_technique: int = 5
 
 
 settings = Settings()

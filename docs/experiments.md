@@ -1,6 +1,6 @@
 # Kísérleti napló
 
-A rangsoroló algoritmus (1–9. kísérlet) és a technika-felismerés (F1–F2. kísérlet)
+A rangsoroló algoritmus (1–9. kísérlet) és a technika-felismerés (F1–F3. kísérlet)
 kiértékelésének menete, eredményei és az ezek alapján hozott döntések, időrendben. A nyers
 eredmények: [backend/evaluation/results/](../backend/evaluation/results/).
 
@@ -366,3 +366,39 @@ Ugyanazon a 30 eseten:
 - A szűk keresztmetszet továbbra is a keresés (recall@15 = 0,467 a mintán).
 
 **Döntés:** a viselkedésenkénti keresés az alapértelmezett folyamat.
+
+## F3. kísérlet – Egyszerű szavas felbontás és eljárás-példák
+
+**Motiváció:** a felhasználó magyar SPN-példáján az F2 folyamat a viselkedést „SPN information
+exfiltration”-ként nevezte meg, és kiszivárogtatást választott. A fordítás hibátlan volt; a hiba
+az, hogy a 7B-s modell rossz ATT&CK-kifejezést „talál ki”. Ezért két változtatás:
+
+- **Egyszerű szavas felbontás:** az LLM előbb lefordítja a szöveget, aztán egyszerű mondatokban
+  írja le a lépéseket (eszköz, protokoll, célpont), technika-megnevezés *nélkül*; a fordítás is
+  külön keresés.
+- **Eljárás-példák:** technikánként legfeljebb 5 ATT&CK „procedure example” (konkrét leírás arról,
+  hogyan használta egy csoport/kampány/szoftver a technikát) az indexben; a technika a legjobban
+  illeszkedő dokumentuma szerint pontozódik. **Szivárgás:** a tesztelt incidens csoportjától vagy
+  kampányától származó példák a teszt idejére kimaradnak (szivárgási tábla).
+
+Keresés (LLM nélkül, 745 eset): recall@15 **0,518 → 0,561** az eljárás-példákkal
+(hit@5 0,373 → 0,384).
+
+Teljes folyamat, ugyanaz a 30 eset:
+
+| Változat | Pontos | Család | Látható | Pontosság | vs. F2 |
+|---|---|---|---|---|---|
+| F2: ATT&CK-kifejezéses felbontás | 10/30 | 0,40 | 0,43 | 0,25 | – |
+| F3a: egyszerű szavas | 4/30 | 0,20 | 0,33 | 0,13 | rosszabb, p = 0,031 |
+| F3b: egyszerű szavas + eljárás-példák | 11/30 | 0,40 | 0,43 | 0,32 | +4 / −3, p = 1,0 |
+
+**Megfigyelések:**
+
+- Az egyszerű szavas felbontás önmagában **szignifikánsan ront**: az angol, szakmai mérőhalmazon
+  a modell ATT&CK-kifejezései többnyire helyesek, és segítik a keresést.
+- Az eljárás-példák ezt ellensúlyozzák, és a pontosságot is javítják.
+- **A mérőhalmaz korlátja:** angol, analyst által írt szövegekből áll, a fő felhasználási eset
+  viszont a magyar, akár pontatlan leírás – ezen a két felbontás másként viselkedhet.
+- A medián idő ~80 s: a mérés közben a felületről is futott felismerés.
+
+**Döntés:** nyitott – a két felbontás kombinációja és egy magyar mérőkészlet szükséges (F4).
