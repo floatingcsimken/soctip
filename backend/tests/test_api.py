@@ -61,6 +61,32 @@ def test_analyze_applies_platform_filter(client):
     assert "T4" not in ids  # Linux only
 
 
+def test_extract_unavailable_without_extractor(client):
+    response = client.post("/api/extract", json={"text": "SPN query"})
+    assert response.status_code == 503
+
+
+def test_extract_returns_selected_techniques(store):
+    from tests.test_extraction import FakeChat, FakeEmbedding
+
+    from app.extraction.extractor import TechniqueExtractor
+    from app.extraction.index import TechniqueIndex
+
+    texts = {t: f"{info.name} technique" for t, info in store.techniques.items()}
+    extractor = TechniqueExtractor(
+        TechniqueIndex.build(texts, FakeEmbedding()),
+        FakeChat(behaviors=["three"], selection={"techniques": [{"id": "T3", "confidence": 0.8, "reason": "r"}]}),
+        {t: info.name for t, info in store.techniques.items()},
+        texts,
+    )
+    service = AnalysisService(store, [], [], [], extractor=extractor)
+    with TestClient(create_app(lambda: service)) as test_client:
+        body = test_client.post("/api/extract", json={"text": "three"}).json()
+    assert body["llm_used"] is True
+    assert body["behaviors"] == ["three"]
+    assert [(t["technique_id"], t["source"]) for t in body["techniques"]] == [("T3", "llm")]
+
+
 def test_analyze_rejects_unknown_techniques_and_bad_confidence(client):
     unknown = client.post("/api/analyze", json={"observed": [{"technique_id": "T9999"}]})
     assert unknown.status_code == 422

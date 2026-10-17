@@ -1,0 +1,159 @@
+"""Evaluation of technique extraction on analyst-written step descriptions.
+
+Every Attack Flow action has a free-text description and the technique the analyst
+assigned, which gives a labelled dataset for free.
+
+    retrieval:  is the true technique among the search candidates? (no LLM, all cases)
+    candidates: the same with the LLM's behaviour decomposition first (random sample)
+    full:       the whole pipeline incl. the selection step (random sample, slow on CPU)
+
+Each description has exactly one label, although it may describe more behaviour, so
+precision is a lower bound.
+
+Usage: python -m evaluation.extraction_eval --stage retrieval|full [--sample 30]
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import random
+import re
+import statistics
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.config import settings
+from app.db import get_driver
+from app.analysis.patterns import load_pattern_store
+from app.ingest.attack_flow_import import _properties, _technique_id, make_resolver, revoked_technique_map
+from app.ingest.attack_import import fetch_bundle, parse_bundle
+from app.service import _build_extractor
+
+RESULTS_DIR = Path(__file__).parent / "results"
+MIN_DESCRIPTION_CHARS = 30
+TECHNIQUE_ID = re.compile(r"\bT\d{4}(?:\.\d{3})?\b", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class LabelledText:
+    flow: str
+    text: str
+    technique_id: str
+
+
+def load_cases(corpus_dir: Path, resolve) -> list[LabelledText]:
+    """Action descriptions with their technique; technique IDs are removed from the text."""
+    cases: dict[tuple[str, str], LabelledText] = {}
+    for path in sorted(corpus_dir.glob("*.afb")):
+        for obj in json.loads(path.read_text(encoding="utf-8"))["objects"]:
+            if obj["id"] != "action":
+                continue
+            technique = resolve(_technique_id(obj))
+            text = TECHNIQUE_ID.sub("", _properties(obj).get("description") or "")
+            text = re.sub(r"\s+", " ", text).strip()
+            if technique and len(text) >= MIN_DESCRIPTION_CHARS:
+                cases.setdefault((text, technique), LabelledText(path.stem, text, technique))
+    return list(cases.values())
+
+
+def family(technique: str) -> str:
+    return technique.split(".")[0]
+
+
+def rank_of(truth: str, ranked: list[str]) -> int | None:
+    return ranked.index(truth) + 1 if truth in ranked else None
+
+
+def retrieval_metrics(cases: list[LabelledText], search) -> dict[str, float]:
+    hit1, hit5, hit15, family15 = [], [], [], []
+    for case in cases:
+        ranked = [t for t, _ in search(case.text, 15)]
+        rank = rank_of(case.technique_id, ranked)
+        hit1.append(rank == 1)
+        hit5.append(rank is not None and rank <= 5)
+        hit15.append(rank is not None)
+        family15.append(family(case.technique_id) in {family(t) for t in ranked})
+    return {
+        "cases": len(cases),
+        "hit@1": statistics.fmean(hit1),
+        "hit@5": statistics.fmean(hit5),
+        "recall@15": statistics.fmean(hit15),
+        "family_recall@15": statistics.fmean(family15),
+    }
+
+
+def full_metrics(cases: list[LabelledText], extract) -> dict[str, float]:
+    exact, family_hit, offered, selected_counts, precision, llm, seconds = [], [], [], [], [], [], []
+    for number, case in enumerate(cases, start=1):
+        started = time.perf_counter()
+        result = extract(case.text)
+        seconds.append(time.perf_counter() - started)
+        selected = [t.technique_id for t in result.techniques]
+        shown = selected + [s.technique_id for s in result.suggestions]
+        exact.append(case.technique_id in selected)
+        family_hit.append(family(case.technique_id) in {family(t) for t in selected})
+        offered.append(case.technique_id in shown)  # visible to the analyst, one click away
+        selected_counts.append(len(selected))
+        precision.append(selected.count(case.technique_id) / len(selected) if selected else 0.0)
+        llm.append(result.llm_used)
+        print(f"  [{number}/{len(cases)}] {seconds[-1]:5.0f}s  {'HIT ' if exact[-1] else '    '}"
+              f"{case.technique_id:10} -> {', '.join(selected) or '-'}")
+    return {
+        "cases": len(cases),
+        "exact_hit": statistics.fmean(exact),
+        "family_hit": statistics.fmean(family_hit),
+        "offered_hit": statistics.fmean(offered),
+        "mean_selected": statistics.fmean(selected_counts),
+        "precision_lower_bound": statistics.fmean(precision),
+        "llm_used": statistics.fmean(llm),
+        # Median: one stalled request (e.g. the machine went to sleep) ruins the mean
+        "median_seconds": statistics.median(seconds),
+        "mean_seconds": statistics.fmean(seconds),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", choices=("retrieval", "candidates", "full"), default="retrieval")
+    parser.add_argument("--sample", type=int, default=30, help="full stage: number of cases")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--tag", default="")
+    args = parser.parse_args()
+
+    bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
+    active = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
+    cases = load_cases(settings.data_dir / "attack-flow", make_resolver(active, revoked_technique_map(bundle)))
+
+    with get_driver() as driver:
+        extractor = _build_extractor(driver, load_pattern_store(driver))
+    if extractor is None:
+        raise SystemExit("Ollama is not reachable")
+
+    sample = random.Random(args.seed).sample(cases, min(args.sample, len(cases)))
+    if args.stage == "retrieval":
+        metrics = retrieval_metrics(cases, extractor.index.search)
+    elif args.stage == "candidates":
+        # Same sample as "full"; the raw-text search on it is the paired baseline
+        metrics = {
+            **{f"raw_{k}": v for k, v in retrieval_metrics(sample, extractor.index.search).items()},
+            **retrieval_metrics(sample, lambda text, k: extractor.candidates(text)[1]),
+        }
+    else:
+        metrics = full_metrics(sample, extractor.extract)
+
+    print(", ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in metrics.items()))
+    RESULTS_DIR.mkdir(exist_ok=True)
+    suffix = f"_{args.tag}" if args.tag else ""
+    output = RESULTS_DIR / f"extraction_{args.stage}{suffix}.csv"
+    with output.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=metrics.keys())
+        writer.writeheader()
+        writer.writerow({k: round(v, 4) if isinstance(v, float) else v for k, v in metrics.items()})
+    print(f"Results written to {output}")
+
+
+if __name__ == "__main__":
+    main()

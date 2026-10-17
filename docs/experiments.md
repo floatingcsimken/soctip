@@ -1,7 +1,8 @@
 # Kísérleti napló
 
-A rangsoroló algoritmus kiértékelésének menete, eredményei és az ezek alapján hozott
-döntések, időrendben. A nyers eredmények: [backend/evaluation/results/](../backend/evaluation/results/).
+A rangsoroló algoritmus (1–9. kísérlet) és a technika-felismerés (F1–F2. kísérlet)
+kiértékelésének menete, eredményei és az ezek alapján hozott döntések, időrendben. A nyers
+eredmények: [backend/evaluation/results/](../backend/evaluation/results/).
 
 ## Kiértékelési protokoll
 
@@ -297,3 +298,71 @@ platformhalmaz 38-ból 19 esetben „Linux + Windows + macOS”, a többiben mé
 
 **Döntés:** a szűrő **felhasználói beállításként** marad meg (pl. „csak Linux-szervereink
 vannak”), automatikus kikövetkeztetés nélkül.
+
+---
+
+# Technika-felismerés
+
+## Kiértékelési protokoll
+
+- **Adat:** az Attack Flow lépéseinek analyst által írt leírásai a hozzájuk rendelt technikával
+  (745 egyedi leírás–technika pár, legalább 30 karakter). A leírásokból a technika-azonosítókat
+  (pl. „T1059”) kitöröljük, mert valós logban nem szerepelnének.
+- **Szakaszok:** `retrieval` – a keresés minősége LLM nélkül, minden eseten; `candidates` – a
+  keresés az LLM viselkedés-felbontásával; `full` – a teljes folyamat a kiválasztó lépéssel.
+  Az LLM-es szakaszok CPU-n lassúak, ezért egy rögzített, 30 elemű véletlen mintán futnak
+  (seed = 0, mindig ugyanaz a minta → páros összevetés).
+- **Metrikák:** recall@15 – a helyes technika bekerül-e a 15 jelölt közé (ez a kiválasztás
+  felső korlátja); pontos / család-találat a kiválasztottak között; „látható” – a kiválasztottak
+  vagy a javaslatok között szerepel-e (az analyst egy kattintással felveheti); pontosság – a
+  kiválasztottak közül hány helyes. Mivel leírásonként csak egy címke van, a pontosság alsó becslés.
+- **Környezet:** `qwen2.5:7b` és `nomic-embed-text` Ollamán, 100% CPU (~5,7 token/s).
+
+## F1. kísérlet – Kiinduló állapot
+
+Folyamat: az LLM egy-két angol mondatban összefoglalja a szöveget → keresés az összefoglalóval
+és az eredetivel → az LLM választ a 15 jelöltből.
+
+| Metrika | Érték |
+|---|---|
+| hit@1 / hit@5 / recall@15 (keresés, 745 eset) | 0,166 / 0,373 / **0,518** |
+| család recall@15 (keresés, 745 eset) | 0,623 |
+| Pontos találat (teljes folyamat, 30 eset) | **0,100** |
+| Család-találat / látható | 0,200 / 0,300 |
+| Pontosság (alsó becslés) | 0,083 |
+| Medián idő | 66 s |
+
+**Megfigyelés:** az esetek ~48%-ában a helyes technika be sem kerül a jelöltek közé, így a
+kiválasztás nem találhatja el. Több viselkedést leíró szövegnél az egyetlen embedding egyik
+technikához sem hasonlít igazán.
+
+## F2. kísérlet – Viselkedésenkénti keresés
+
+Folyamat: az LLM külön kifejezésként listázza a szöveg viselkedéseit (legfeljebb 5, JSON-séma)
+→ viselkedésenként külön keresés, plusz az eredeti szövegre → a jelöltlista felváltva veszi a
+keresések legjobb találatait → az LLM választ.
+
+Ugyanazon a 30 eseten:
+
+| Metrika | F1 | F2 |
+|---|---|---|
+| recall@15 (jelöltek) | 0,367 | **0,467** |
+| Család recall@15 | 0,433 | 0,533 |
+| Pontos találat | 0,100 | **0,333** |
+| Család-találat | 0,200 | 0,400 |
+| Látható | 0,300 | 0,433 |
+| Pontosság (alsó becslés) | 0,083 | 0,253 |
+| Medián idő | 66 s | 65 s |
+
+**Páros összevetés:** 7 eset javult, egy sem romlott; egzakt McNemar-teszt **p = 0,016**.
+
+**Megfigyelések:**
+
+- A felbontás a kiválasztás pontosságát is javítja (0,08 → 0,25): a modell külön viselkedésekre
+  kap jelölteket, nem felszínes szóegyezésekre.
+- A medián idő nem nő: a felbontó lépés nem lassabb a korábbi összefoglalónál.
+- A mérés közben a gép alvó állapotba került; két kérés 66 percig, illetve 9 óráig tartott és
+  időtúllépéssel a keresési visszaesésre váltott. Ezért a medián időt jelentjük.
+- A szűk keresztmetszet továbbra is a keresés (recall@15 = 0,467 a mintán).
+
+**Döntés:** a viselkedésenkénti keresés az alapértelmezett folyamat.

@@ -1,0 +1,95 @@
+"""Replaceable LLM and embedding clients (ADR 0003).
+
+Everything else depends on the ChatClient / EmbeddingClient protocols only, so a
+cloud model can be added later without touching the extraction logic.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Protocol
+
+import httpx
+
+from app.config import settings
+
+
+class LLMError(RuntimeError):
+    """The model could not be reached or returned an unusable answer."""
+
+
+class ChatClient(Protocol):
+    def complete(self, system: str, user: str) -> str: ...
+
+    def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]: ...
+
+
+class EmbeddingClient(Protocol):
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+
+class OllamaChatClient:
+    def __init__(
+        self,
+        base_url: str = settings.ollama_url,
+        model: str = settings.chat_model,
+        timeout: float = settings.llm_timeout_seconds,
+        keep_alive: str = settings.ollama_keep_alive,
+    ) -> None:
+        self.base_url, self.model, self.timeout, self.keep_alive = base_url, model, timeout, keep_alive
+
+    def _chat(self, system: str, user: str, response_format: dict[str, Any] | None = None) -> str:
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "stream": False,
+            "keep_alive": self.keep_alive,
+            "options": {"temperature": 0},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        }
+        if response_format is not None:
+            payload["format"] = response_format  # Ollama structured output (JSON schema)
+        try:
+            response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+        except (httpx.HTTPError, KeyError, ValueError) as error:
+            raise LLMError(f"chat request to {self.model} failed: {error}") from error
+
+    def complete(self, system: str, user: str) -> str:
+        return self._chat(system, user)
+
+    def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
+        content = self._chat(system, user, schema)
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError as error:
+            raise LLMError(f"{self.model} returned invalid JSON") from error
+
+
+class OllamaEmbeddingClient:
+    BATCH_SIZE = 64
+
+    def __init__(
+        self,
+        base_url: str = settings.ollama_url,
+        model: str = settings.embedding_model,
+        timeout: float = settings.llm_timeout_seconds,
+        keep_alive: str = settings.ollama_keep_alive,
+    ) -> None:
+        self.base_url, self.model, self.timeout, self.keep_alive = base_url, model, timeout, keep_alive
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), self.BATCH_SIZE):
+            payload = {
+                "model": self.model,
+                "input": texts[start : start + self.BATCH_SIZE],
+                "keep_alive": self.keep_alive,
+            }
+            try:
+                response = httpx.post(f"{self.base_url}/api/embed", json=payload, timeout=self.timeout)
+                response.raise_for_status()
+                vectors.extend(response.json()["embeddings"])
+            except (httpx.HTTPError, KeyError, ValueError) as error:
+                raise LLMError(f"embedding request to {self.model} failed: {error}") from error
+        return vectors

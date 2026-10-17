@@ -11,6 +11,7 @@ dist/
 
 # Data / env
 **/data/raw/
+**/data/cache/
 .env
 neo4j-data/
 

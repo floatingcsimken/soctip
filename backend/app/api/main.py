@@ -16,6 +16,9 @@ from app.api.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
     CandidateOut,
+    ExtractedTechniqueOut,
+    ExtractRequest,
+    ExtractResponse,
     MitigationOut,
     PatternRef,
     SimilarPatternOut,
@@ -23,7 +26,8 @@ from app.api.schemas import (
     TechniqueOut,
 )
 from app.db import get_driver
-from app.service import AnalysisService, UnknownTechniquesError
+from app.extraction.extractor import ExtractedTechnique
+from app.service import AnalysisService, ExtractionUnavailableError, UnknownTechniquesError
 
 
 def _load_from_neo4j() -> AnalysisService:
@@ -59,6 +63,29 @@ def create_app(load_service: Callable[[], AnalysisService] = _load_from_neo4j) -
         request: Request, q: str = Query(min_length=1), limit: int = Query(20, ge=1, le=100)
     ) -> list[TechniqueOut]:
         return [_technique_out(info) for info in service(request).search_techniques(q, limit)]
+
+    @app.post("/api/extract")
+    def extract(request: Request, body: ExtractRequest) -> ExtractResponse:
+        try:
+            result = service(request).extract(body.text)
+        except ExtractionUnavailableError as error:
+            raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
+
+        def out(e: ExtractedTechnique) -> ExtractedTechniqueOut:
+            return ExtractedTechniqueOut(
+                technique_id=e.technique_id,
+                name=e.name,
+                confidence=e.confidence,
+                reason=e.reason,
+                source=e.source,
+            )
+
+        return ExtractResponse(
+            techniques=[out(e) for e in result.techniques],
+            suggestions=[out(e) for e in result.suggestions],
+            llm_used=result.llm_used,
+            behaviors=result.behaviors,
+        )
 
     @app.post("/api/analyze")
     def analyze(request: Request, body: AnalyzeRequest) -> AnalyzeResponse:

@@ -1,0 +1,131 @@
+import re
+
+import pytest
+
+from app.extraction.extractor import TechniqueExtractor
+from app.extraction.index import TechniqueIndex, clean_description
+from app.llm import LLMError
+
+TEXTS = {
+    "T1558.003": "Kerberoasting. Request service tickets for accounts with a service principal name",
+    "T1087.002": "Domain Account. Enumerate domain accounts in active directory",
+    "T1059.001": "PowerShell. Execute commands and scripts with powershell",
+    "T1021.001": "Remote Desktop Protocol. Log into a computer with remote desktop",
+}
+NAMES = {t: text.split(".")[0] for t, text in TEXTS.items()}
+VOCABULARY = sorted({w for text in TEXTS.values() for w in re.findall(r"[a-z]+", text.lower())})
+
+
+class FakeEmbedding:
+    """Bag of words over a fixed vocabulary: similar wording -> similar vectors."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        self.calls.append(texts)
+        return [
+            [float(re.findall(r"[a-z]+", text.lower()).count(word)) + 0.01 for word in VOCABULARY]
+            for text in texts
+        ]
+
+
+class FakeChat:
+    """Answers the decomposition or the selection step, told apart by the JSON schema."""
+
+    def __init__(
+        self, behaviors: list[str] | None = None, selection: dict | None = None, fail: bool = False
+    ) -> None:
+        self.behaviors, self.selection, self.fail = behaviors or [], selection, fail
+        self.schemas: list[dict] = []
+
+    def complete(self, system: str, user: str) -> str:
+        raise AssertionError("the extractor only uses structured output")
+
+    def complete_json(self, system: str, user: str, schema: dict) -> dict:
+        self.schemas.append(schema)
+        if self.fail:
+            raise LLMError("down")
+        if "behaviors" in schema["properties"]:
+            return {"behaviors": self.behaviors}
+        if self.selection is None:
+            raise LLMError("down")
+        return self.selection
+
+
+@pytest.fixture
+def index() -> TechniqueIndex:
+    return TechniqueIndex.build(TEXTS, FakeEmbedding())
+
+
+def _extractor(index, chat) -> TechniqueExtractor:
+    return TechniqueExtractor(index, chat, NAMES, {t: text for t, text in TEXTS.items()})
+
+
+def test_clean_description_removes_attack_markup():
+    raw = "Adversaries may [abuse Kerberos](https://attack.mitre.org/x) tickets.(Citation: Foo 2020)"
+    assert clean_description(raw) == "Adversaries may abuse Kerberos tickets."
+
+
+def test_search_finds_the_closest_description(index):
+    assert index.search("requested service tickets for a service principal name", 1)[0][0] == "T1558.003"
+
+
+def test_index_cache_reuses_unchanged_vectors(tmp_path):
+    cache = tmp_path / "embeddings.json"
+    TechniqueIndex.build(TEXTS, FakeEmbedding(), cache, model="m")
+    client = FakeEmbedding()
+    TechniqueIndex.build({**TEXTS, "T1059.001": "PowerShell. Changed text"}, client, cache, model="m")
+    assert len(client.calls) == 1 and len(client.calls[0]) == 1  # only the changed technique
+    other_model = FakeEmbedding()
+    TechniqueIndex.build(TEXTS, other_model, cache, model="other")
+    assert len(other_model.calls[0]) == len(TEXTS)  # cache of another model is not used
+
+
+def test_llm_selection_is_validated(index):
+    chat = FakeChat(
+        behaviors=["Requesting service tickets for a service principal name"],
+        selection={
+            "techniques": [
+                {"id": "t1558.003", "confidence": 1.7, "reason": "SPN ticket requests"},
+                {"id": "T1558.003", "confidence": 0.4, "reason": "duplicate"},
+                {"id": "T9999", "confidence": 0.9, "reason": "invented"},
+            ]
+        },
+    )
+    result = _extractor(index, chat).extract("SPN lekérdezés")
+    assert result.llm_used
+    assert [(t.technique_id, t.confidence, t.source) for t in result.techniques] == [
+        ("T1558.003", 1.0, "llm")
+    ]
+    assert "T1558.003" not in {s.technique_id for s in result.suggestions}
+    assert result.behaviors == ["Requesting service tickets for a service principal name"]
+    # The schema only offers candidate IDs to the model
+    selection_schema = chat.schemas[1]
+    assert "T1558.003" in selection_schema["properties"]["techniques"]["items"]["properties"]["id"]["enum"]
+
+
+def test_every_behaviour_gets_into_the_candidates(index):
+    # One query mixing both behaviours vs. one search per behaviour, merged in turns
+    chat = FakeChat(behaviors=["remote desktop login", "powershell scripts"])
+    behaviors, hits = _extractor(index, chat).candidates("éjjel belépett és szkriptet futtatott")
+    assert [t for t, _ in hits[:2]] == ["T1021.001", "T1059.001"]
+
+
+def test_falls_back_to_search_when_llm_is_down(index):
+    result = _extractor(index, FakeChat(fail=True)).extract("remote desktop login with powershell")
+    assert not result.llm_used
+    assert result.techniques and all(t.source == "search" for t in result.techniques)
+    assert {"T1021.001", "T1059.001"} <= {t.technique_id for t in result.techniques}
+
+
+def test_falls_back_when_llm_answer_is_malformed(index):
+    chat = FakeChat(behaviors=["powershell"], selection={"unexpected": []})
+    result = _extractor(index, chat).extract("powershell")
+    assert not result.llm_used
+    assert result.techniques[0].technique_id == "T1059.001"
+
+
+def test_empty_text_gives_empty_result(index):
+    result = _extractor(index, FakeChat()).extract("   ")
+    assert result.techniques == [] and not result.llm_used

@@ -22,5 +22,13 @@ class Settings(BaseSettings):
     attack_flow_ref: str = "5c8bf4ca9ff64ef9b55c38a2505db318750cbcda"
     data_dir: Path = Path("data/raw")
 
+    # Local LLM via Ollama (ADR 0003); 127.0.0.1 avoids the IPv6 localhost delay on Windows
+    ollama_url: str = "http://127.0.0.1:11434"
+    chat_model: str = "qwen2.5:7b"
+    embedding_model: str = "nomic-embed-text"
+    llm_timeout_seconds: float = 300.0
+    ollama_keep_alive: str = "30m"  # keep the model loaded between requests
+    embedding_cache: Path = Path("data/cache/technique-embeddings.json")
+
 
 settings = Settings()

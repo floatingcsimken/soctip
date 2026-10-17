@@ -1,0 +1,2 @@
+raw_cases,raw_hit@1,raw_hit@5,raw_recall@15,raw_family_recall@15,cases,hit@1,hit@5,recall@15,family_recall@15
+30,0.2333,0.2667,0.3667,0.4333,30,0.1333,0.4,0.4667,0.5333

@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from neo4j import Driver
 
 from app.analysis.flows import Flow, load_flows
+from app.config import settings
+from app.extraction.extractor import ExtractionResult, TechniqueExtractor
+from app.extraction.index import TechniqueIndex, load_technique_descriptions, technique_text
+from app.llm import LLMError, OllamaChatClient, OllamaEmbeddingClient
 from app.analysis.mitigation import Mitigation, MitigationScore, load_mitigations, rank_mitigations
 from app.analysis.patterns import PatternStore, TechniqueInfo, load_pattern_store
 from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
 
-TACTICS_QUERY = "MATCH (t:Tactic) RETURN t.id AS id, t.name AS name, t.order AS order ORDER BY order"
+log = logging.getLogger(__name__)
+
+TACTICS_QUERY ="MATCH (t:Tactic) RETURN t.id AS id, t.name AS name, t.order AS order ORDER BY order"
 
 
 @dataclass(frozen=True)
@@ -38,6 +45,10 @@ class UnknownTechniquesError(ValueError):
         super().__init__(f"unknown techniques: {', '.join(self.technique_ids)}")
 
 
+class ExtractionUnavailableError(RuntimeError):
+    """Technique extraction needs the embedding model, which is not reachable."""
+
+
 class AnalysisService:
     def __init__(
         self,
@@ -46,22 +57,34 @@ class AnalysisService:
         mitigations: Iterable[Mitigation],
         tactics: Iterable[Tactic],
         config: RankingConfig = RankingConfig(),
+        extractor: TechniqueExtractor | None = None,
     ) -> None:
         self.store = store
         self.mitigations = list(mitigations)
         self.tactics = list(tactics)
         self.ranker = Ranker(store, config, SequenceModel(flows, store.techniques))
         self.pattern_names = {p.id: p.name for p in store.patterns}
+        self.extractor = extractor
 
     @classmethod
     def from_neo4j(cls, driver: Driver) -> AnalysisService:
         rows, _, _ = driver.execute_query(TACTICS_QUERY)
+        store = load_pattern_store(driver)
         return cls(
-            store=load_pattern_store(driver),
+            store=store,
             flows=load_flows(driver),
             mitigations=load_mitigations(driver),
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
+            extractor=_build_extractor(driver, store),
         )
+
+    def extract(self, text: str) -> ExtractionResult:
+        if self.extractor is None:
+            raise ExtractionUnavailableError("the embedding model was not reachable at startup")
+        try:
+            return self.extractor.extract(text)
+        except LLMError as error:  # the search itself needs the embedding model
+            raise ExtractionUnavailableError(str(error)) from error
 
     def analyze(
         self,
@@ -96,3 +119,20 @@ class AnalysisService:
 
     def platforms(self) -> list[str]:
         return sorted({p for info in self.store.techniques.values() for p in info.platforms})
+
+
+def _build_extractor(driver: Driver, store: PatternStore) -> TechniqueExtractor | None:
+    """Embed all technique descriptions (cached); None if Ollama is not reachable."""
+    descriptions = load_technique_descriptions(driver)
+    names = {t: info.name for t, info in store.techniques.items()}
+    try:
+        index = TechniqueIndex.build(
+            {t: technique_text(names[t], descriptions.get(t, "")) for t in names},
+            OllamaEmbeddingClient(),
+            settings.embedding_cache,
+            model=settings.embedding_model,
+        )
+    except LLMError as error:
+        log.warning("Technique extraction disabled: %s", error)
+        return None
+    return TechniqueExtractor(index, OllamaChatClient(), names, descriptions)

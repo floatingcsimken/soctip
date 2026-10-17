@@ -61,6 +61,25 @@ class AnalyzeResponse(BaseModel):
     mitigations: list[MitigationOut]
 
 
+class ExtractRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class ExtractedTechniqueOut(BaseModel):
+    technique_id: str
+    name: str
+    confidence: float
+    reason: str
+    source: str  # "llm": chosen by the model; "search": closest description only
+
+
+class ExtractResponse(BaseModel):
+    techniques: list[ExtractedTechniqueOut]
+    suggestions: list[ExtractedTechniqueOut]
+    llm_used: bool
+    behaviors: list[str]  # English phrases the search used
+
+
 class TacticOut(BaseModel):
     id: str
     name: str

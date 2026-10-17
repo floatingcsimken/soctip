@@ -1,0 +1,38 @@
+import json
+
+from evaluation.extraction_eval import load_cases, rank_of, retrieval_metrics
+
+
+def _action(technique, description):
+    return {"id": "action", "instance": technique + description[:5],
+            "properties": [["technique_id", technique], ["description", description]]}
+
+
+def test_load_cases_strips_technique_ids_and_short_texts(tmp_path):
+    objects = [
+        _action("T1059.001", "The actor ran PowerShell (T1059.001) to download a payload."),
+        _action("T1059.001", "The actor ran PowerShell (T1059.001) to download a payload."),  # duplicate
+        _action("T1105", "Too short"),
+        _action("T9999", "An unknown technique that cannot be resolved by the resolver."),
+    ]
+    (tmp_path / "flow.afb").write_text(json.dumps({"objects": objects}), encoding="utf-8")
+    cases = load_cases(tmp_path, lambda t: t if t in {"T1059.001", "T1105"} else None)
+    assert [(c.technique_id, c.text) for c in cases] == [
+        ("T1059.001", "The actor ran PowerShell () to download a payload.")
+    ]
+
+
+def test_rank_of():
+    assert rank_of("b", ["a", "b"]) == 2
+    assert rank_of("x", ["a"]) is None
+
+
+def test_retrieval_metrics_counts_exact_and_family_hits():
+    from evaluation.extraction_eval import LabelledText
+
+    cases = [LabelledText("f", "text one", "T1059.001"), LabelledText("f", "text two", "T1021.001")]
+    results = {"text one": ["T1059.001", "T1105"], "text two": ["T1021.002", "T1105"]}
+    metrics = retrieval_metrics(cases, lambda text, k: [(t, 0.5) for t in results[text]])
+    assert metrics["hit@1"] == 0.5
+    assert metrics["recall@15"] == 0.5
+    assert metrics["family_recall@15"] == 1.0  # T1021.002 is in the family of T1021.001

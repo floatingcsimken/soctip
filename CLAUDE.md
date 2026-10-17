@@ -6,6 +6,8 @@ lépésekről, mitigációk, interaktív gráf-vizualizáció.
 
 - Követelmények: [docs/requirements.md](docs/requirements.md)
 - Architektúra-döntések: [docs/adr/](docs/adr/)
+- Kísérleti napló (mérések, döntések): [docs/experiments.md](docs/experiments.md)
+- Tervezési megfontolások és buktatók: [docs/megfontolasok.md](docs/megfontolasok.md)
 
 ## Munkafolyamat (kötelező)
 
@@ -14,6 +16,8 @@ lépésekről, mitigációk, interaktív gráf-vizualizáció.
 3. Az algoritmikus kódhoz **tesztek** tartoznak, és le is futnak.
 4. **Commit csak a felhasználó jóváhagyása után**, egy funkció = egy commit, angol commit-üzenet.
 5. Új architekturális döntés → új ADR a `docs/adr/` alatt.
+6. Minden mérés és az abból hozott döntés → `docs/experiments.md`; minden menet közben
+   felmerült buktató vagy megfontolás → `docs/megfontolasok.md`.
 
 ## Konvenciók
 
