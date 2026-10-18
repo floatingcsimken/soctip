@@ -17,7 +17,7 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | Az Attack Flow diagramok, nem listák: a lépések sorrendje a nyilakból következik, és lehetnek benne körök, operátorok (AND/OR) és eszköz-csomópontok is. | Topologikus rendezés a nyilak alapján, körnél és döntetlennél a diagram elrendezése dönt; az operátorokon és az ismeretlen technikájú lépéseken át a lánc nem szakad meg. | [attack_flow_import.py](../backend/app/ingest/attack_flow_import.py) |
 | Az Attack Flow régebbi technika-azonosítókat is használ. | A STIX `revoked-by` láncain keresztül leképezzük őket a mai azonosítókra. | [attack_flow_import.py](../backend/app/ingest/attack_flow_import.py) |
 | Két Attack Flow incidens a MITRE ATLAS (MI-rendszerek elleni támadások) technikáit használja, egy pedig bemutató diagram. | Kimaradnak; a napló jelzi, melyik és miért. | 7. kísérlet |
-| A letöltött adat idővel változik, így az eredmények nem lennének megismételhetők. | Az Attack Flow egy konkrét commitra van rögzítve. | [config.py](../backend/app/config.py) |
+| A letöltött adat idővel változik, így az eredmények nem lennének megismételhetők. Az ATT&CK importja eleinte a mindenkori legfrissebb fájlt töltötte le. | Az Attack Flow egy konkrét commitra, az ATT&CK a v20.0 kiadásra van rögzítve; betöltéskor a kód ellenőrzi a fájlban lévő verziót. Az eddig használt fájl bájtra azonos a hivatalos v20.0-val (SHA-256), így minden korábbi eredmény erre a verzióra vonatkozik. | [config.py](../backend/app/config.py), [attack_import.py](../backend/app/ingest/attack_import.py) |
 
 ## 2. Kiértékelési módszertan
 

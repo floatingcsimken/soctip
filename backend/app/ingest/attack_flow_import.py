@@ -27,7 +27,7 @@ from neo4j import Driver
 
 from app.config import settings
 from app.db import get_driver
-from app.ingest.attack_import import _attack_id, fetch_bundle, parse_bundle
+from app.ingest.attack_import import _attack_id, load_attack_bundle, parse_bundle
 
 log = logging.getLogger(__name__)
 
@@ -221,7 +221,7 @@ def load(driver: Driver, flows: list[ParsedFlow]) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
+    bundle = load_attack_bundle()
     active_ids = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
     resolve = make_resolver(active_ids, revoked_technique_map(bundle))
 

@@ -1,6 +1,7 @@
 """Import MITRE ATT&CK Enterprise (STIX 2.1 bundle) into Neo4j.
 
-Usage: python -m app.ingest.attack_import [--reset] [--file PATH]
+Usage: python -m app.ingest.attack_import [--reset]
+The release is pinned by settings.attack_version.
 """
 
 from __future__ import annotations
@@ -185,24 +186,45 @@ def load(driver: Driver, parsed: ParsedAttack, reset: bool = False) -> None:
                 ).consume()
 
 
-def fetch_bundle(path: Path, url: str) -> dict[str, Any]:
-    """Load the STIX bundle from disk, downloading it first if missing."""
+def bundle_version(bundle: dict[str, Any]) -> str | None:
+    """The ATT&CK release a bundle contains, from its x-mitre-collection object."""
+    for obj in bundle.get("objects", []):
+        if obj.get("type") == "x-mitre-collection":
+            return obj.get("x_mitre_version")
+    return None
+
+
+def fetch_bundle(path: Path, url: str, expected_version: str | None = None) -> dict[str, Any]:
+    """Load the STIX bundle from disk, downloading it first if missing.
+
+    With expected_version, a bundle of any other ATT&CK release is rejected, so a
+    stale or wrong file cannot silently change the results.
+    """
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         log.info("Downloading %s", url)
         urllib.request.urlretrieve(url, path)
     with path.open(encoding="utf-8") as f:
-        return json.load(f)
+        bundle = json.load(f)
+    version = bundle_version(bundle)
+    if expected_version is not None and version != expected_version:
+        raise ValueError(f"{path} contains ATT&CK {version}, expected {expected_version}")
+    return bundle
+
+
+def load_attack_bundle() -> dict[str, Any]:
+    """The pinned ATT&CK release (settings.attack_version)."""
+    return fetch_bundle(settings.attack_bundle_path, settings.attack_stix_url, settings.attack_version)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reset", action="store_true", help="delete all graph data first")
-    parser.add_argument("--file", type=Path, default=settings.data_dir / "enterprise-attack.json")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
-    parsed = parse_bundle(fetch_bundle(args.file, settings.attack_stix_url))
+    log.info("MITRE ATT&CK Enterprise %s", settings.attack_version)
+    parsed = parse_bundle(load_attack_bundle())
     for label, nodes in parsed.nodes.items():
         log.info("%-10s %5d nodes", label, len(nodes))
     log.info("%-10s %5d", "relations", len(parsed.relationships))

@@ -19,7 +19,7 @@ from app.extraction.index import (
     technique_of,
     technique_text,
 )
-from app.ingest.attack_import import fetch_bundle
+from app.ingest.attack_import import load_attack_bundle
 from app.llm import LLMError, OllamaChatClient, OllamaEmbeddingClient
 from app.analysis.mitigation import Mitigation, MitigationScore, load_mitigations, rank_mitigations
 from app.analysis.patterns import PatternStore, TechniqueInfo, load_pattern_store
@@ -141,7 +141,7 @@ def _build_extractor(
     names = {t: info.name for t, info in store.techniques.items()}
     documents = {t: technique_text(names[t], descriptions.get(t, "")) for t in names}
     if procedures_per_technique > 0:
-        bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
+        bundle = load_attack_bundle()
         examples = procedure_examples(bundle, procedures_per_technique)
         documents.update({doc: text for doc, text in examples.items() if technique_of(doc) in names})
     try:

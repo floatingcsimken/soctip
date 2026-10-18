@@ -1,4 +1,8 @@
-from app.ingest.attack_import import Relationship, parse_bundle
+import json
+
+import pytest
+
+from app.ingest.attack_import import Relationship, bundle_version, fetch_bundle, parse_bundle
 
 
 def _ext(attack_id: str) -> list[dict[str, str]]:
@@ -119,3 +123,17 @@ def test_relationships():
         Relationship("ATTRIBUTED_TO", "Campaign", "C0001", "Group", "G0001"),
         Relationship("MITIGATES", "Mitigation", "M1027", "Technique", "T1558.003"),
     }
+
+
+def test_bundle_version_comes_from_the_collection_object():
+    bundle = {"objects": [{"type": "x-mitre-collection", "x_mitre_version": "20.0"}, *BUNDLE["objects"]]}
+    assert bundle_version(bundle) == "20.0"
+    assert bundle_version(BUNDLE) is None
+
+
+def test_fetch_bundle_rejects_another_release(tmp_path):
+    path = tmp_path / "bundle.json"
+    path.write_text(json.dumps({"objects": [{"type": "x-mitre-collection", "x_mitre_version": "19.1"}]}))
+    assert fetch_bundle(path, "unused-url")["objects"]  # no expectation: accepted
+    with pytest.raises(ValueError, match="19.1"):
+        fetch_bundle(path, "unused-url", expected_version="20.0")

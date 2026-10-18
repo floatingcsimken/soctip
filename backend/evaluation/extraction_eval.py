@@ -35,7 +35,7 @@ from app.ingest.attack_flow_import import (
     make_resolver,
     revoked_technique_map,
 )
-from app.ingest.attack_import import fetch_bundle, parse_bundle
+from app.ingest.attack_import import load_attack_bundle, parse_bundle
 from app.llm import unload_other_models
 from app.service import _build_extractor
 from evaluation.flow_leakage import leaked_patterns
@@ -169,7 +169,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.cases == "en":
-        bundle = fetch_bundle(settings.data_dir / "enterprise-attack.json", settings.attack_stix_url)
+        bundle = load_attack_bundle()
         active = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
         resolve = make_resolver(active, revoked_technique_map(bundle))
         cases = load_cases(settings.data_dir / "attack-flow", resolve)

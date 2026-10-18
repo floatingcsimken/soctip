@@ -11,10 +11,8 @@ class Settings(BaseSettings):
     neo4j_user: str = "neo4j"
     neo4j_password: str = "socpassword"
 
-    attack_stix_url: str = (
-        "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/"
-        "master/enterprise-attack/enterprise-attack.json"
-    )
+    # MITRE ATT&CK Enterprise, pinned to one release so results are reproducible
+    attack_version: str = "20.0"
     # MITRE CTID Attack Flow corpus, pinned to a commit for reproducible results
     attack_flow_contents_api: str = (
         "https://api.github.com/repos/center-for-threat-informed-defense/attack-flow/contents/corpus"
@@ -31,6 +29,17 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 300.0
     ollama_keep_alive: str = "30m"  # keep the model loaded between requests
     embedding_cache_dir: Path = Path("data/cache")  # one file per embedding model
+
+    @property
+    def attack_stix_url(self) -> str:
+        return (
+            "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/"
+            f"enterprise-attack/enterprise-attack-{self.attack_version}.json"
+        )
+
+    @property
+    def attack_bundle_path(self) -> Path:
+        return self.data_dir / f"enterprise-attack-{self.attack_version}.json"
     # ATT&CK procedure examples added to the search index per technique (0 = off);
     # docs/experiments.md, F3: needed by the plain-language decomposition
     procedure_examples_per_technique: int = 5

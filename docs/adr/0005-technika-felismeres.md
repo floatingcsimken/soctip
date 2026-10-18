@@ -1,39 +1,61 @@
 # ADR 0005 – Technika-felismerés: felbontás, keresés, kiválasztás
 
-**Státusz:** elfogadva
+**Státusz:** elfogadva (a jelenlegi változat az F1–F9. kísérlet eredményeit tükrözi)
 
 ## Kontextus
 
-A felhasználó szabad szöveget ad meg (bemásolt log, riasztás vagy saját, akár pontatlan,
-magyar nyelvű leírás), amelyből ATT&CK technikákat kell felismerni. A lokális modell
-(`qwen2.5:7b`, ADR 0003) CPU-n fut, és megbízhatatlanul emlékszik a ~700 technika-azonosítóra;
-az embedding modell (`nomic-embed-text`) főleg angol szövegen tanult.
+A felhasználó szabad szöveget ad meg (bemásolt log, riasztás vagy saját, akár pontatlan, magyar
+nyelvű leírás), amelyből ATT&CK technikákat kell felismerni. A nyelvi modell lokálisan, CPU-n fut
+(ADR 0003), és megbízhatatlanul emlékszik a ~700 technika-azonosítóra. A felismert technikákat
+a felület automatikusan felveszi az elemzésbe, ezért a téves választás torzítja a rangsort; az
+analyst a listát szerkesztheti, és a közeli javaslatokat egy kattintással felveheti.
 
 ## Döntés
 
 Háromlépéses folyamat ([extractor.py](../../backend/app/extraction/extractor.py)):
 
-1. **Felbontás:** az LLM legfeljebb 5 rövid, angol, ATT&CK-terminológiájú kifejezésre bontja
-   a szöveg viselkedéseit (JSON-séma).
-2. **Keresés:** viselkedésenként és az eredeti szövegre külön embedding-keresés a technikák
-   leírásai között; a 15 jelölt felváltva kerül ki a keresésekből.
-3. **Kiválasztás:** az LLM a jelöltek közül választ, megbízhatósággal és indoklással; a
-   JSON-séma `enum`-ja csak jelölt-azonosítókat enged, és a választ ellenőrizzük is.
+1. **Felbontás:** a nyelvi modell (`qwen3:4b-instruct-2507`) előbb **lefordítja** a szöveget
+   angolra, majd legfeljebb 5 **egyszerű mondatban** leírja a lépéseket (eszköz, protokoll,
+   célpont) – technika-megnevezés *nélkül*. JSON-séma köti a kimenetet.
+2. **Keresés:** lépésenként, valamint a fordításra és az eredeti szövegre külön embedding-keresés
+   (`qwen3-embedding:0.6b`, többnyelvű) az index dokumentumai között. Az index a technikák
+   leírásait és technikánként legfeljebb 5 ATT&CK **eljárás-példát** tartalmaz; egy technika a
+   legjobban illeszkedő dokumentuma szerint pontozódik. A 15 jelölt felváltva kerül ki a
+   keresésekből, hogy egy lépés se szoruljon ki.
+3. **Kiválasztás:** a nyelvi modell a jelöltek közül választ, megbízhatósággal; a JSON-séma
+   `enum`-ja csak jelölt-azonosítókat enged, és a választ ellenőrizzük is.
 
-Ha az LLM nem elérhető vagy hibás választ ad, a keresés legjobb találatai jelennek meg,
-jelölve. A felület a nem kiválasztott közeli jelölteket javaslatként mutatja.
+Ha a nyelvi modell nem elérhető vagy hibás választ ad, a keresés legjobb találatai jelennek
+meg, jelölve. A felület a nem kiválasztott közeli jelölteket javaslatként mutatja; a modell
+szöveges indoklását nem jeleníti meg (ADR 0002, F8. kísérlet).
+
+## Az út a jelenlegi változatig
+
+| Kísérlet | Változtatás | Eredmény |
+|---|---|---|
+| F1 | kiindulás: egy összefoglaló → keresés → kiválasztás | a helyes technika a jelöltek ~52%-ában; pontos találat 10% |
+| F2 | lépésenkénti felbontás és keresés | pontos találat 10% → 33% (p = 0,016) |
+| F3 | egyszerű szavas felbontás fordítással + eljárás-példák | a magyar példán helyes; önmagában ront, eljárás-példákkal kiegyenlít |
+| F4 | többnyelvű embedding (`qwen3-embedding:0.6b`) | magyar keresés recall@15: 0,25 → 0,52; angolul is a legjobb |
+| F5, F7 | kell-e a felbontás? | elhagyása magyarul szignifikánsan ront (60 eset) – marad |
+| F6, F7, F9 | nyelvi modellek (5 db) | `qwen3:4b-instruct`: nem mutathatóan rosszabb a nagyobbaknál, 1,7× gyorsabb |
 
 ## Alternatívák
 
-- **Az LLM fejből adja meg az azonosítókat:** kis modellnél gyakori a kitalált vagy rossz
+- **A nyelvi modell fejből adja meg az azonosítókat:** kis modellnél gyakori a kitalált vagy rossz
   azonosító.
 - **Csak embedding-keresés:** gyors, de pontatlan (hit@1 = 0,17, F1. kísérlet).
-- **Egyetlen összefoglaló a felbontás helyett:** mérhetően rosszabb (pontos találat 0,10 vs.
-  0,33, p = 0,016, F2. kísérlet).
+- **Egyetlen összefoglaló a felbontás helyett:** mérhetően rosszabb (F2. kísérlet).
+- **ATT&CK-kifejezéses felbontás:** a kis modell rossz szakkifejezést választ (pl. „SPN-lekérdezés”
+  → „exfiltration”); az illesztést a keresés jobban végzi (F3. kísérlet).
+- **Felbontás nélkül (egy LLM-hívás):** kétszer gyorsabb, de magyar bemeneten szignifikánsan
+  rosszabb (F7. kísérlet).
 - **Felhős modell:** pontosabb lenne, de ellentmond a problémafelvetésnek (ADR 0003).
 
 ## Következmények
 
-Két LLM-hívás felismerésenként, CPU-n medián ~65 s; a felületen folyamatjelző kell. A szűk
-keresztmetszet a keresés (a helyes technika a jelöltek ~47%-ában szerepel), ezért a
-továbbfejlesztés iránya a keresési index gazdagítása.
+Két LLM-hívás felismerésenként; CPU-n a modell betöltése után kb. 30–70 s. A magyar 60 esetes
+készleten a helyes technika az esetek 65%-ában látható az analystnek (kiválasztva vagy
+javaslatként), a modell első választása 40%-ban helyes. A felület folyamatjelzőt mutat, és a
+javaslatokból egy kattintással javítható a lista. Lokális, CPU-n futó modellel a további javulás
+mozgástere kicsi (a 4–8B-s modellek között nincs szignifikáns különbség).
