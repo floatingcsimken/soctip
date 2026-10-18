@@ -65,7 +65,6 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
                   ✕
                 </button>
               </div>
-              {o.reason && o.source === 'llm' && <div className="muted small">{o.reason}</div>}
               <label className="confidence small">
                 Megbízhatóság
                 <input

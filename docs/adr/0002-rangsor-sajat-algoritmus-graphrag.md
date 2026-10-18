@@ -17,6 +17,15 @@ nem teljesül.
 - **GraphRAG értelmezés:** a saját algoritmus a *retrieval* lépés – ez választja ki és
   rangsorolja a releváns részgráfot, amelyre az LLM a magyarázatot alapozza.
 
+## Módosítás – a magyarázó szerep elvetése (F8. kísérlet)
+
+A szabad szöveges magyarázatot négy lokális modellel vak értékelésnek vetettük alá; mind a 12 magyar
+szöveg nyelvileg elfogadhatatlan volt, és CPU-n percekig készült. Az LLM ezért **csak a
+technika-felismerést** végzi (strukturált kimenet: azonosítók, megbízhatóság). Az indoklást a
+felület az algoritmus saját adataiból mutatja (valószínűség, lift, alátámasztó támadók, blokkolt
+technikák, gráf). A GraphRAG-ból a visszakeresés – a releváns részgráf algoritmikus kiválasztása –
+marad meg.
+
 ## Következmények
 
 A rangsor offline kiértékelhető (recall@k) LLM nélkül is; az LLM minősége csak a

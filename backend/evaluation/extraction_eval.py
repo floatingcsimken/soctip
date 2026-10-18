@@ -36,6 +36,7 @@ from app.ingest.attack_flow_import import (
     revoked_technique_map,
 )
 from app.ingest.attack_import import fetch_bundle, parse_bundle
+from app.llm import unload_other_models
 from app.service import _build_extractor
 from evaluation.flow_leakage import leaked_patterns
 
@@ -67,13 +68,15 @@ def load_cases(corpus_dir: Path, resolve) -> list[LabelledText]:
     return list(cases.values())
 
 
-def load_hungarian_cases(path: Path, vague: bool) -> tuple[list[LabelledText], list[LabelledText]]:
+def load_hungarian_cases(
+    path: Path, vague: bool, all_in_sample: bool = False
+) -> tuple[list[LabelledText], list[LabelledText]]:
     """(all cases, LLM sample). Faithful: 60 cases, the sample is the English 30-case sample
-    (paired comparison); vague: the cases that have an imprecise version, all in the sample."""
+    (paired comparison) or all 60; vague: the cases with an imprecise version, all in the sample."""
     entries = json.loads(path.read_text(encoding="utf-8"))["cases"]
     field = "text_hu_vague" if vague else "text_hu"
     cases = [LabelledText(e["flow"], e[field], e["technique_id"]) for e in entries if field in e]
-    if vague:
+    if vague or all_in_sample:
         return cases, cases
     sample = [c for c, e in zip(cases, entries, strict=True) if e["set"] == "sample"]
     return cases, sample
@@ -155,6 +158,9 @@ def main() -> None:
         "--no-decompose", action="store_true", help="skip the translate/split LLM step"
     )
     parser.add_argument(
+        "--hu-all", action="store_true", help="hu: all 60 cases in the LLM sample instead of 30"
+    )
+    parser.add_argument(
         "--cases",
         choices=("en", "hu", "hu-vague"),
         default="en",
@@ -169,9 +175,15 @@ def main() -> None:
         cases = load_cases(settings.data_dir / "attack-flow", resolve)
         sample = random.Random(args.seed).sample(cases, min(args.sample, len(cases)))
     else:
-        cases, sample = load_hungarian_cases(HUNGARIAN_CASES, vague=args.cases == "hu-vague")
+        cases, sample = load_hungarian_cases(
+            HUNGARIAN_CASES, vague=args.cases == "hu-vague", all_in_sample=args.hu_all
+        )
     print(f"{len(cases)} cases, {len(sample)} in the LLM sample; embedding={args.embedding_model}, "
           f"chat={args.chat_model}, procedures={args.procedures}, decompose={not args.no_decompose}")
+
+    freed = unload_other_models({args.chat_model, args.embedding_model})
+    if freed:
+        print("unloaded from memory:", ", ".join(freed))
 
     with get_driver() as driver:
         extractor = _build_extractor(

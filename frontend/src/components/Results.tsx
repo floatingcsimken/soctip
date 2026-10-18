@@ -2,19 +2,16 @@ import type { CSSProperties } from 'react'
 
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
 import type { AnalyzeResponse, Candidate, Tactic } from '../types'
-import { ExplanationCard } from './ExplanationCard'
 import { GraphView } from './GraphView'
 
 interface Props {
   result: AnalyzeResponse | null
   tactics: Tactic[]
-  observed: { technique_id: string; confidence: number }[]
-  platforms: string[]
   loading: boolean
   error: string | null
 }
 
-export function Results({ result, tactics, observed, platforms, loading, error }: Props) {
+export function Results({ result, tactics, loading, error }: Props) {
   if (error) return <section className="card error">{error}</section>
   if (!result) {
     return (
@@ -27,13 +24,6 @@ export function Results({ result, tactics, observed, platforms, loading, error }
   return (
     <div className={`results ${loading ? 'stale' : ''}`} aria-busy={loading}>
       <GraphView analysis={result} tactics={tactics} />
-
-      {/* A new input means a new explanation: remount to drop the old one */}
-      <ExplanationCard
-        key={JSON.stringify([observed, platforms])}
-        observed={observed}
-        platforms={platforms}
-      />
 
       <CandidateTable
         title="Valószínű következő lépések"

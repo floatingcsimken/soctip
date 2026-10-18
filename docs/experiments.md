@@ -1,6 +1,7 @@
 # Kísérleti napló
 
-A rangsoroló algoritmus (1–9. kísérlet) és a technika-felismerés (F1–F5. kísérlet)
+A rangsoroló algoritmus (1–10. kísérlet) és a technika-felismerés, illetve a magyarázat
+(F1–F8. kísérlet)
 kiértékelésének menete, eredményei és az ezek alapján hozott döntések, időrendben. A nyers
 eredmények: [backend/evaluation/results/](../backend/evaluation/results/).
 
@@ -513,3 +514,93 @@ Páros összevetések (egzakt McNemar, pontos találat):
 rosszabb, és a fordítás nélküli működést is lehetővé teszi) **felbontással**. A következő lépés a
 kiválasztó modell cseréje; a végső összevetésekhez a magyar készlet mind a 60 esete kell, mert
 30 eseten a különbségek a véletlen hatásával összemérhetők.
+
+## F6. kísérlet – Nyelvi modellek összevetése
+
+Jelöltek (mind lokálisan, CPU-n, Q4 kvantálással): `qwen2.5:7b` (eddigi), `qwen3:8b` (újabb
+generáció, 119 nyelv; a „gondolkodó” mód kikapcsolva), **Foundation-Sec-8B-Instruct** (Cisco,
+Llama 3.1 alapú, biztonsági szövegeken továbbtanítva; a modellkártya szerint csak angol). A
+folyamat: felbontással, `qwen3-embedding:0.6b`, eljárás-példák. Magyar: mind a 60 eset; angol:
+a 30 elemű minta. Mérés közben egyszerre csak egy nyelvi modell volt a memóriában (lásd
+megfontolások: az első futás a memóriában felhalmozódott modellek miatt eredménytelen volt).
+
+| Modell | Magyar (60): pontos / első választás / család / látható | Átl. kiválasztott | Pontosság | Idő / eset |
+|---|---|---|---|---|
+| `qwen2.5:7b` | 22 / 17 / 0,48 / 0,57 | 1,4 | 0,31 | ~92 s |
+| `qwen3:8b` | **33** / 21 / **0,65** / **0,70** | 2,5 | 0,27 | ~123 s |
+| Foundation-Sec-8B | **35** / 22 / 0,62 / 0,68 | 4,1–4,5 | 0,19 | ~163 s |
+
+| Modell | Angol (30): pontos / első választás / látható | Átl. kiválasztott |
+|---|---|---|
+| `qwen2.5:7b` (F5) | 8 / – / 0,53 | 1,5 |
+| `qwen3:8b` | **17** / 9 / **0,67** | 2,6 |
+| Foundation-Sec-8B | 13 / 7 / 0,47 | 4,4 |
+
+Páros összevetések (egzakt McNemar):
+
+| Összevetés | Bármelyik kiválasztott helyes | Az első választás helyes |
+|---|---|---|
+| magyar: `qwen2.5` vs. `qwen3` | 22 vs. 33, **p = 0,007** | 17 vs. 21, p = 0,42 |
+| magyar: `qwen2.5` vs. Foundation-Sec | 22 vs. 35, **p = 0,004** | 17 vs. 22, p = 0,33 |
+| magyar: `qwen3` vs. Foundation-Sec | 33 vs. 35, p = 0,79 | 21 vs. 22, p = 1,0 |
+| angol: `qwen3` vs. Foundation-Sec | 17 vs. 13, p = 0,22 | 9 vs. 7, p = 0,69 |
+
+**Megfigyelések:**
+
+- Mindkét új modell **szignifikánsan** többször választja ki a helyes technikát, mint a
+  `qwen2.5:7b` (magyarul 37% → 55–58%).
+- A javulás egy része abból fakad, hogy több technikát választanak: a `qwen2.5` „alul-megerősít”
+  (ugyanezt figyelte meg egy 2026-os preprint is), a Foundation-Sec viszont túl sokat választ
+  (pontosság 0,19). Az első, legbiztosabb választás találati aránya nem különbözik szignifikánsan.
+- A `qwen3` és a Foundation-Sec között nincs kimutatható különbség; angolul a `qwen3` jobbnak
+  tűnik. A biztonsági szakosítás e feladatban nem adott mérhető előnyt.
+- A Foundation-Sec a magyar bemenetet is kezelte (a felbontó lépés fordít), annak ellenére, hogy
+  a modellkártya csak angolt említ.
+
+**Döntés:** a felismerés alapján a `qwen3` család; a méretről az F7 döntött.
+
+## F7. kísérlet – Gyorsabb változatok
+
+A felismerés CPU-n esetenként ~1,5–2 perc volt. Két gyorsítási lehetőség: kisebb modell
+(`qwen3:4b-instruct-2507`, 2,5 GB, nem „gondolkodó” változat) és a felbontó LLM-lépés elhagyása
+(egy hívás kettő helyett; a többnyelvű embeddingnek nem kell fordítás). Magyar készlet, mind a 60
+eset; viszonyítás: `qwen3:8b` felbontással (33/60, ~123 s/eset).
+
+| Változat | Pontos | Első választás | Látható | Átl. kiválasztott | Idő / eset | vs. `qwen3:8b` + felbontás |
+|---|---|---|---|---|---|---|
+| `qwen3:4b`, felbontással | 27/60 | 24/60 | 0,65 | 2,0 | **~71 s** | p = 0,18 (pontos), p = 0,55 (első) |
+| `qwen3:4b`, felbontás nélkül | 23/60 | 16/60 | 0,50 | 1,7 | ~47 s | **p = 0,031** (pontos) |
+| `qwen3:8b`, felbontás nélkül | 23/60 | 19/60 | 0,52 | 2,5 | ~96 s | **p = 0,006** (pontos) |
+
+**Megfigyelések:**
+
+- A `qwen3:4b` felbontással **1,7-szer gyorsabb**, a találati aránya nem mutathatóan rosszabb,
+  az első választása pedig még jobb is (24 vs. 21).
+- A felbontás elhagyása nagyobb mintán már **szignifikánsan ront** magyar bemeneten (az F5-ben
+  30 eseten csak tendencia volt) – a felbontó lépés szükséges.
+
+**Döntés:** a felismerés modellje `qwen3:4b-instruct-2507` felbontással.
+
+## F8. kísérlet – Magyar nyelvű magyarázatok vak értékelése
+
+Három rögzített incidensre (Kerberoasting-előkészítés; adathalász csatolmány → makró →
+PowerShell; webshell Linux-szerveren) mind a négy modell (`qwen2.5:7b`, `qwen3:8b`,
+Foundation-Sec-8B, `qwen3:4b`) megírta a GraphRAG-magyarázatot ugyanabból a kontextusból. A
+szövegek incidensenként véletlen sorrendben, A–D jelöléssel, a modell neve nélkül kerültek a
+szerzőhöz anyanyelvi értékelésre ([explanations_blind.md](../backend/evaluation/results/explanations_blind.md),
+kulcs: [explanations_key.json](../backend/evaluation/results/explanations_key.json)).
+
+**Eredmény:** a szerző **mind a 12 szöveget elfogadhatatlannak** ítélte a magyar nyelvi minőség
+miatt (nyelvtanilag hibás, „fordításízű” mondatok); rangsor felállítására nem volt értelmes
+különbség. A generálás modellenként átlagosan 5–6,5 percig tartott CPU-n (a modell betöltésével).
+Az alátámasztottság-ellenőrzés működött: a modellek nem hivatkoztak a kontextuson kívüli
+technikára vagy mitigációra.
+
+**Döntés:** a szabad szöveges magyarázat (F7 követelmény) **kikerül** a rendszerből. Az indoklást
+a felület strukturáltan mutatja (valószínűség, lift, alátámasztó támadók, a mitigációk által
+blokkolt technikák, gráf) – a döntés okai így közvetlenül ellenőrizhetők (*interpretable by
+design*). A nyelvi modell ezután csak ott dolgozik, ahol a kimenete strukturált (technika-
+felismerés: azonosítók és megbízhatóság), így a gyenge magyar szövegalkotás nem jelenik meg a
+felhasználó előtt; a felismerés szöveges indoklását a felület ezért nem mutatja. A GraphRAG-ból a
+visszakeresés (a releváns részgráf kiválasztása) marad meg. A magyarázó modul kódja a
+`8d13a47` commitban hivatkozható.

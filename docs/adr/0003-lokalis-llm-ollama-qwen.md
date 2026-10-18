@@ -23,6 +23,14 @@ mint angolon, amit eddig a fordító lépés takart el. A mért összevetés ala
 **`qwen3-embedding:0.6b`** (többnyelvű, 639 MB): angolul és magyarul is a legjobb keresést adta.
 A gyorsítótár modellenként külön fájl, így a modell visszacserélhető.
 
+## Módosítás – generatív modell (F6–F7. kísérlet)
+
+Négy modell összevetése a technika-felismerésen (magyar készlet, 60 eset): a `qwen3:8b` és a
+Foundation-Sec-8B szignifikánsan jobb a `qwen2.5:7b`-nél, egymástól nem különböznek; a
+**`qwen3:4b-instruct-2507`** ezektől nem mutathatóan rosszabb, de 1,7-szer gyorsabb. Mivel a
+modell a magyarázó szerep elvetése után csak felismerést végez (ADR 0002), a generatív modell a
+`qwen3:4b-instruct-2507`.
+
 ## Alternatívák
 
 - Felhős modell (pl. Claude, GPT): pontosabb, de ellentmond a problémafelvetésnek.

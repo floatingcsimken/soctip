@@ -10,17 +10,13 @@ from app.analysis.ranking import Candidate
 from app.api.schemas import (
     AnalyzeResponse,
     CandidateOut,
-    ExplainedStepOut,
-    ExplainResponse,
     ExtractedTechniqueOut,
     ExtractResponse,
     MitigationOut,
     PatternRef,
-    RecommendedActionOut,
     SimilarPatternOut,
     TechniqueOut,
 )
-from app.explanation import Explanation
 from app.extraction.extractor import ExtractedTechnique, ExtractionResult
 from app.service import AnalysisResult, AnalysisService
 
@@ -94,20 +90,4 @@ def extract_response(result: ExtractionResult) -> ExtractResponse:
         llm_used=result.llm_used,
         behaviors=result.behaviors,
         translation=result.translation,
-    )
-
-
-def explain_response(result: Explanation) -> ExplainResponse:
-    return ExplainResponse(
-        summary=result.summary,
-        next_steps=[
-            ExplainedStepOut(technique_id=s.technique_id, name=s.name, why=s.why) for s in result.next_steps
-        ],
-        actions=[
-            RecommendedActionOut(mitigation_id=a.mitigation_id, name=a.name, action=a.action)
-            for a in result.actions
-        ],
-        caveats=result.caveats,
-        context=result.context,
-        dropped_items=result.dropped_items,
     )

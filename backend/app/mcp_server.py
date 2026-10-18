@@ -13,24 +13,19 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from app.api.convert import analysis_response, explain_response, extract_response, technique_out
+from app.api.convert import analysis_response, extract_response, technique_out
 from app.api.main import load_from_neo4j
-from app.api.schemas import AnalyzeResponse, ExplainResponse, ExtractResponse, TechniqueOut
-from app.service import (
-    AnalysisService,
-    ExplanationUnavailableError,
-    ExtractionUnavailableError,
-    UnknownTechniquesError,
-)
+from app.api.schemas import AnalyzeResponse, ExtractResponse, TechniqueOut
+from app.service import AnalysisService, ExtractionUnavailableError, UnknownTechniquesError
 
 INSTRUCTIONS = (
     "Decision support for SOC analysts based on MITRE ATT&CK. Typical use: extract_techniques "
     "on an alert, log excerpt or the analyst's own (possibly Hungarian) description, then "
     "analyze_incident with the confirmed techniques to get likely next attacker steps, steps that "
-    "probably happened unnoticed, and the most effective mitigations; explain_incident writes a "
-    "short Hungarian briefing. The ranking is a deterministic algorithm over ATT&CK and real "
-    "incident sequences; only extraction and explanation use a local language model, which takes "
-    "about a minute on CPU."
+    "probably happened unnoticed, and the most effective mitigations, each with its evidence "
+    "(probability, how many times more likely than average, similar known attackers). The ranking "
+    "is a deterministic algorithm over ATT&CK and real incident sequences; only extraction uses a "
+    "local language model, which takes about a minute on CPU."
 )
 
 
@@ -79,19 +74,6 @@ def create_server(load_service: Callable[[], AnalysisService] = load_from_neo4j)
             return extract_response(service().extract(text))
         except ExtractionUnavailableError as error:
             raise ToolError(f"Technique extraction unavailable: {error}") from error
-
-    @server.tool()
-    def explain_incident(
-        techniques: list[ObservedTechnique], platforms: list[str] | None = None
-    ) -> ExplainResponse:
-        """Short Hungarian briefing (summary, what to watch, what to do) written by the local
-        language model strictly from the analysis results; about a minute on CPU."""
-        try:
-            return explain_response(service().explain(observed_of(techniques), platforms or None))
-        except UnknownTechniquesError as error:
-            raise ToolError(f"Unknown technique IDs: {', '.join(error.technique_ids)}") from error
-        except ExplanationUnavailableError as error:
-            raise ToolError(f"Explanation unavailable: {error}") from error
 
     return server
 

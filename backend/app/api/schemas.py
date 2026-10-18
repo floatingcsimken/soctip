@@ -82,27 +82,6 @@ class ExtractResponse(BaseModel):
     translation: str
 
 
-class ExplainedStepOut(BaseModel):
-    technique_id: str
-    name: str
-    why: str
-
-
-class RecommendedActionOut(BaseModel):
-    mitigation_id: str
-    name: str
-    action: str
-
-
-class ExplainResponse(BaseModel):
-    summary: str
-    next_steps: list[ExplainedStepOut]
-    actions: list[RecommendedActionOut]
-    caveats: str
-    context: str  # exactly what the language model was given
-    dropped_items: int  # answer items that referred to IDs outside the context
-
-
 class TacticOut(BaseModel):
     id: str
     name: str

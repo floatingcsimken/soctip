@@ -18,13 +18,14 @@ védekezni**. Minden lokálisan fut: Neo4j, Python backend, helyi nyelvi modell 
  MITRE ATT&CK ─┐                                                   megfigyelt technikák
  Attack Flow ──┴► Neo4j ──► mintatár + sorrend-modell ──► rangsor (saját, determinisztikus algoritmus)
                                                                          │
-                         ┌───────────────────────────────┬──────────────┼──────────────┐
-                    REST API + webes felület       MCP szerver     magyarázat (LLM, GraphRAG)
+                                      ┌──────────────────────────────────┤
+                         REST API + webes felület (gráf)            MCP szerver
 ```
 
 - A **rangsort saját algoritmus** adja (hibrid kNN + együttes előfordulás + valós incidensekből
-  tanult sorrend-modell); az LLM csak a szövegből való felismerésre és a magyarázatra kell
-  ([ADR 0002](docs/adr/0002-rangsor-sajat-algoritmus-graphrag.md)).
+  tanult sorrend-modell), az indoklással együtt (valószínűség, lift, alátámasztó támadók,
+  blokkolt technikák). Az LLM csak a szövegből való technika-felismerésre kell, strukturált
+  kimenettel ([ADR 0002](docs/adr/0002-rangsor-sajat-algoritmus-graphrag.md)).
 - A REST API és az MCP szerver ugyanazt a szolgáltatást és ugyanazokat a válasz-modelleket használja.
 
 ## Telepítés
@@ -46,7 +47,7 @@ python -m venv .venv
 .\.venv\Scripts\python -m app.ingest.attack_flow_import
 
 # 4. Helyi modellek
-ollama pull qwen2.5:7b
+ollama pull qwen3:4b-instruct-2507-q4_K_M
 ollama pull qwen3-embedding:0.6b
 ```
 
@@ -67,7 +68,7 @@ npm run dev        # http://127.0.0.1:5173
 ### MCP szerver
 
 MCP-klienshez (pl. asszisztens vagy IDE az analyst gépén) stdio-n csatlakozik. Eszközök:
-`search_techniques`, `analyze_incident`, `extract_techniques`, `explain_incident`.
+`search_techniques`, `analyze_incident`, `extract_techniques`.
 
 ```json
 {
@@ -99,7 +100,7 @@ A kiértékelés módjait és eredményeit a [kísérleti napló](docs/experimen
 
 - Windowson mindenhol `127.0.0.1`-et használunk: a `localhost` először IPv6-on próbálkozik, ami
   kérésenként ~2 s késést okoz.
-- A helyi modell CPU-n lassú (felismerés és magyarázat ~1 perc); az elemzés ~60 ms.
+- A helyi modell CPU-n lassú (egy technika-felismerés kb. 1 perc); az elemzés ~60 ms.
 - Adatforrások: [MITRE ATT&CK](https://attack.mitre.org) és a
   [MITRE CTID Attack Flow](https://github.com/center-for-threat-informed-defense/attack-flow) korpusz
   (rögzített commit, lásd `backend/app/config.py`).

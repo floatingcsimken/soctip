@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Collection
 from typing import Any, Protocol
 
 import httpx
@@ -20,6 +21,36 @@ from app.config import settings
 # on CPU parallel requests would not be faster anyway.
 _OLLAMA_LOCK = threading.Lock()
 SEED = 0
+
+# Models with a "thinking" mode: on CPU it would take minutes per answer, and our
+# answers are short, schema-constrained choices. Others reject the parameter.
+THINKING_MODELS = frozenset({"qwen3"})
+
+
+def _family(model: str) -> str:
+    return model.split(":")[0].split("/")[-1]
+
+
+def _with_tag(model: str) -> str:
+    return model if ":" in model.split("/")[-1] else f"{model}:latest"
+
+
+def unload_other_models(keep: Collection[str], base_url: str = settings.ollama_url) -> list[str]:
+    """Unload every model Ollama holds in memory except the ones in keep.
+
+    Models stay loaded for keep_alive (30 min) to keep the UI fast; when an evaluation
+    switches between ~5 GB models, they pile up, the machine swaps and every request
+    times out. Best effort: returns the unloaded names, ignores Ollama errors.
+    """
+    wanted = {_with_tag(m) for m in keep}
+    try:
+        loaded = [m["name"] for m in httpx.get(f"{base_url}/api/ps", timeout=10).json()["models"]]
+        unloaded = [m for m in loaded if _with_tag(m) not in wanted]
+        for model in unloaded:
+            httpx.post(f"{base_url}/api/generate", json={"model": model, "keep_alive": 0}, timeout=60)
+    except (httpx.HTTPError, KeyError, ValueError):
+        return []
+    return unloaded
 
 
 class LLMError(RuntimeError):
@@ -56,6 +87,8 @@ class OllamaChatClient:
         }
         if response_format is not None:
             payload["format"] = response_format  # Ollama structured output (JSON schema)
+        if _family(self.model) in THINKING_MODELS:
+            payload["think"] = False
         try:
             with _OLLAMA_LOCK:
                 response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)

@@ -418,26 +418,6 @@ th {
   margin-top: 0;
 }
 
-.explanation ul,
-.explanation ol {
-  padding-left: 1.3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-pre.context {
-  white-space: pre-wrap;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem;
-  max-height: 320px;
-  overflow: auto;
-}
-
 details summary {
   cursor: pointer;
   color: var(--muted);

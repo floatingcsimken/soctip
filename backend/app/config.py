@@ -24,7 +24,8 @@ class Settings(BaseSettings):
 
     # Local LLM via Ollama (ADR 0003); 127.0.0.1 avoids the IPv6 localhost delay on Windows
     ollama_url: str = "http://127.0.0.1:11434"
-    chat_model: str = "qwen2.5:7b"
+    # Only used for technique extraction (structured output); docs/experiments.md, F6-F8
+    chat_model: str = "qwen3:4b-instruct-2507-q4_K_M"
     # Multilingual; best retrieval in English and Hungarian (docs/experiments.md, F4-F5)
     embedding_model: str = "qwen3-embedding:0.6b"
     llm_timeout_seconds: float = 300.0

@@ -32,7 +32,7 @@ def _call(server, name, arguments):
 def test_tools_are_listed_without_loading_the_service(store):
     server, _, loads = _server(store)
     tools = {t.name: t for t in asyncio.run(server.list_tools())}
-    assert set(tools) == {"search_techniques", "analyze_incident", "extract_techniques", "explain_incident"}
+    assert set(tools) == {"search_techniques", "analyze_incident", "extract_techniques"}
     assert "Hungarian" in tools["extract_techniques"].description
     assert loads == []
 

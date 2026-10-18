@@ -24,5 +24,6 @@ lépésekről, mitigációk, interaktív gráf-vizualizáció.
 - Kód, azonosítók, kommentek: **angol**. Dokumentáció (`docs/`): **magyar**.
 - Backend: Python, FastAPI, típusannotációk, Pydantic modellek, pytest.
 - Frontend: React + TypeScript (Vite), Cytoscape.js.
-- A rangsort determinisztikus algoritmus adja; az LLM csak kinyer és magyaráz (ADR 0002).
+- A rangsort determinisztikus algoritmus adja; az LLM csak technikát ismer fel, strukturált
+  kimenettel – szabad szöveget nem generál a felhasználónak (ADR 0002, F8. kísérlet).
 - LLM/embedding hívások csak a cserélhető interfészen keresztül (ADR 0003).

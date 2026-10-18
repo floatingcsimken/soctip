@@ -75,6 +75,9 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | Az LLM-es mérések lassúak, ezért csak mintán futnak; kis mintán a különbség lehet véletlen. | Mindig ugyanaz a rögzített minta (páros összevetés) és egzakt McNemar-teszt. | F2. kísérlet |
 | A modell CPU-n fut: ~5,7 token/s, egy felismerés 80–90 s; az első betöltés ~20 s, az index első felépítése ~5 perc. | Rövid promptok, a modell 30 percig a memóriában marad, az embeddingek gyorsítótárban; a felületen folyamatjelző. | [config.py](../backend/app/config.py), [index.py](../backend/app/extraction/index.py) |
 | Az LLM nem mindig elérhető, vagy hibás választ ad. | Visszaesés a keresés legjobb találataira, ezt a válasz jelzi; az elemzés LLM nélkül is működik. | [extractor.py](../backend/app/extraction/extractor.py), [service.py](../backend/app/service.py) |
+| A lokális modellek magyar szövegalkotása gyenge: a magyarázatokat a vak értékelés mind elfogadhatatlannak találta, és percekig készültek. A promptok további hangolása csak tünetet kezelne. | A szabad szöveges magyarázat kikerült; az indoklás strukturált adatként jelenik meg, az LLM csak strukturált kimenetet ad (felismerés), a szöveges indoklását a felület nem mutatja. | F8. kísérlet, [ADR 0002](adr/0002-rangsor-sajat-algoritmus-graphrag.md) |
+| Nyelvi minőséget a fejlesztő nem tud megbízhatóan megítélni egy nem anyanyelvi nyelven, és a saját rendszerét elfogultan látja. | Vak összehasonlítás anyanyelvi értékelővel: a szövegek véletlen sorrendben, a modell neve nélkül; a kulcs külön fájlban. | F8. kísérlet |
+| A kisebb modell (4B) kevésbé pontosnak tűnhet, de a gyorsasága a használhatóságot döntően javítja. | Mérés: nem mutathatóan rosszabb, 1,7-szer gyorsabb – ezt választottuk. | F7. kísérlet |
 | A felismerés tévedhet. | A felület mindig mutatja a közeli javaslatokat is, a lista szerkeszthető (F2). | [requirements.md](requirements.md) |
 
 ## 5. Környezet és eszközök
@@ -85,5 +88,6 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | Az Attack Flow repó Windowson nem klónozható teljesen (túl hosszú fájlnevek). | Csak a `corpus` mappát töltjük le, a GitHub API-n keresztül. |
 | Python 3.14-re nem minden ATT&CK-könyvtár kompatibilis. | Saját, egyszerű STIX-parser. |
 | A Neo4j tájékoztató üzenetei elárasztják a naplót. | A kapcsolat csak a figyelmeztetéseket és hibákat mutatja. |
+| A modellek 30 percig a memóriában maradnak (gyors felület); modell-összevetéskor így három ~5–6 GB-os modell halmozódott fel 16 GB RAM-on, a gép lapozott, és minden kérés időtúllépéssel elbukott (az első vak összevetés eredménytelen lett). | A mérő szkriptek modellváltáskor kiveszik a memóriából a nem használt modelleket; mérés alatt a backend-szerver nem fut. | [llm.py](../backend/app/llm.py) |
 | A Windows PowerShell 5.1 a `Set-Content -Encoding utf8` paranccsal BOM-mal ment; a BOM-os `package.json`-t a Vite nem tudja beolvasni, és a fájl újraírása a BOM-ot megőrizte. | Konfigurációs fájlokat nem PowerShell-lel írunk; ha mégis, akkor BOM nélküli UTF-8-ként (`UTF8Encoding($false)`), és bájtszinten ellenőrizzük. |
 | A VS Code nem a projekt környezetét használja, ezért hiányzó csomagokat jelez. | *Python: Select Interpreter* → `backend\.venv\Scripts\python.exe`. |

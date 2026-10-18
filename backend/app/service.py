@@ -10,7 +10,6 @@ from neo4j import Driver
 
 from app.analysis.flows import Flow, load_flows
 from app.config import settings
-from app.explanation import Explainer, Explanation, build_context
 from app.extraction.extractor import ExtractionResult, TechniqueExtractor
 from app.extraction.index import (
     TechniqueIndex,
@@ -58,10 +57,6 @@ class ExtractionUnavailableError(RuntimeError):
     """Technique extraction needs the embedding model, which is not reachable."""
 
 
-class ExplanationUnavailableError(RuntimeError):
-    """The language model needed for the explanation is not reachable."""
-
-
 class AnalysisService:
     def __init__(
         self,
@@ -71,7 +66,6 @@ class AnalysisService:
         tactics: Iterable[Tactic],
         config: RankingConfig = RankingConfig(),
         extractor: TechniqueExtractor | None = None,
-        explainer: Explainer | None = None,
     ) -> None:
         self.store = store
         self.mitigations = list(mitigations)
@@ -79,7 +73,6 @@ class AnalysisService:
         self.ranker = Ranker(store, config, SequenceModel(flows, store.techniques))
         self.pattern_names = {p.id: p.name for p in store.patterns}
         self.extractor = extractor
-        self.explainer = explainer
 
     @classmethod
     def from_neo4j(cls, driver: Driver) -> AnalysisService:
@@ -91,27 +84,7 @@ class AnalysisService:
             mitigations=load_mitigations(driver),
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
             extractor=_build_extractor(driver, store),
-            explainer=Explainer(OllamaChatClient()),
         )
-
-    def explain(
-        self, observed: Mapping[str, float], platforms: Iterable[str] | None = None
-    ) -> Explanation:
-        """Analyse, then let the LLM explain only the retrieved subgraph (F7)."""
-        if self.explainer is None:
-            raise ExplanationUnavailableError("no language model configured")
-        result = self.analyze(observed, platforms)
-        context = build_context(
-            observed,
-            result,
-            self.store.techniques,
-            {t.order: t.name for t in self.tactics},
-            self.pattern_names,
-        )
-        try:
-            return self.explainer.explain(context)
-        except LLMError as error:
-            raise ExplanationUnavailableError(str(error)) from error
 
     def extract(self, text: str) -> ExtractionResult:
         if self.extractor is None:

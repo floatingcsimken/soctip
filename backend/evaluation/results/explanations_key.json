@@ -1,0 +1,28 @@
+{
+  "labels": {
+    "incident 1": {
+      "A": "hf.co/gabriellarson/Foundation-Sec-8B-Instruct-GGUF:Q4_K_M",
+      "B": "qwen2.5:7b",
+      "C": "qwen3:8b",
+      "D": "qwen3:4b-instruct-2507-q4_K_M"
+    },
+    "incident 2": {
+      "A": "qwen2.5:7b",
+      "B": "qwen3:8b",
+      "C": "qwen3:4b-instruct-2507-q4_K_M",
+      "D": "hf.co/gabriellarson/Foundation-Sec-8B-Instruct-GGUF:Q4_K_M"
+    },
+    "incident 3": {
+      "A": "qwen2.5:7b",
+      "B": "hf.co/gabriellarson/Foundation-Sec-8B-Instruct-GGUF:Q4_K_M",
+      "C": "qwen3:8b",
+      "D": "qwen3:4b-instruct-2507-q4_K_M"
+    }
+  },
+  "mean_seconds": {
+    "qwen2.5:7b": 340.2703419999937,
+    "qwen3:8b": 368.69030736667145,
+    "hf.co/gabriellarson/Foundation-Sec-8B-Instruct-GGUF:Q4_K_M": 315.80745706666494,
+    "qwen3:4b-instruct-2507-q4_K_M": 381.9232921000027
+  }
+}
