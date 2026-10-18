@@ -1,7 +1,7 @@
 # Kísérleti napló
 
 A rangsoroló algoritmus (1–10. kísérlet) és a technika-felismerés, illetve a magyarázat
-(F1–F8. kísérlet)
+(F1–F9. kísérlet)
 kiértékelésének menete, eredményei és az ezek alapján hozott döntések, időrendben. A nyers
 eredmények: [backend/evaluation/results/](../backend/evaluation/results/).
 
@@ -580,6 +580,21 @@ eset; viszonyítás: `qwen3:8b` felbontással (33/60, ~123 s/eset).
   30 eseten csak tendencia volt) – a felbontó lépés szükséges.
 
 **Döntés:** a felismerés modellje `qwen3:4b-instruct-2507` felbontással.
+
+## F9. kísérlet – Ellenőrzés egy többnyelvű alternatívával (`gemma3:4b`)
+
+A `gemma3:4b` (3,3 GB, 140+ nyelv) hasonló méretű, de erősebb többnyelvű szövegértésű jelölt.
+Magyar készlet, 60 eset, felbontással, ugyanúgy, mint az F6–F7-ben.
+
+| Modell | Pontos | Első választás | Látható | Átl. kiválasztott | Pontosság | Idő / eset |
+|---|---|---|---|---|---|---|
+| `qwen3:4b-instruct-2507` | 27/60 | 24/60 | 0,65 | 2,0 | 0,27 | ~71 s |
+| `gemma3:4b` | 31/60 | 21/60 | 0,65 | 2,8 | 0,21 | ~90 s |
+
+Páros összevetés: pontos 27 vs. 31 (p = 0,45), első választás 24 vs. 21 (p = 0,55).
+
+**Döntés:** marad a `qwen3:4b-instruct-2507` – a különbség nem szignifikáns, a `gemma3:4b` pedig
+lassabb, több téves tételt választ, és az első választása gyengébb.
 
 ## F8. kísérlet – Magyar nyelvű magyarázatok vak értékelése
 
