@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     attack_flow_ref: str = "5c8bf4ca9ff64ef9b55c38a2505db318750cbcda"
     data_dir: Path = Path("data/raw")
 
+    # Host headers the API answers to. Blocks DNS rebinding: a web page whose domain is
+    # re-pointed to 127.0.0.1 could otherwise call the local API from the browser.
+    allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
+
     # Local LLM via Ollama (ADR 0003); 127.0.0.1 avoids the IPv6 localhost delay on Windows
     ollama_url: str = "http://127.0.0.1:11434"
     # Only used for technique extraction (structured output); docs/experiments.md, F6, F7, F9

@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import queue
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import StreamingResponse
 
 from app.api.convert import analysis_response, extract_response, observed_confidences, technique_out
@@ -23,6 +24,7 @@ from app.api.schemas import (
     TacticOut,
     TechniqueOut,
 )
+from app.config import settings
 from app.db import get_driver
 from app.service import AnalysisService, ExtractionUnavailableError, UnknownTechniquesError
 
@@ -32,13 +34,18 @@ def load_from_neo4j() -> AnalysisService:
         return AnalysisService.from_neo4j(driver)
 
 
-def create_app(load_service: Callable[[], AnalysisService] = load_from_neo4j) -> FastAPI:
+def create_app(
+    load_service: Callable[[], AnalysisService] = load_from_neo4j,
+    allowed_hosts: Sequence[str] = tuple(settings.allowed_hosts),
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.service = load_service()
         yield
 
     app = FastAPI(title="SOC TIP", lifespan=lifespan)
+    # Requests with any other Host header get 400 (DNS rebinding protection)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
 
     def service(request: Request) -> AnalysisService:
         return request.app.state.service

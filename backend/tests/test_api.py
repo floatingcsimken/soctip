@@ -6,6 +6,8 @@ from app.analysis.mitigation import Mitigation
 from app.api.main import create_app
 from app.service import AnalysisService, Tactic
 
+LOCAL = "http://127.0.0.1:8000"
+
 
 @pytest.fixture
 def client(store):
@@ -15,7 +17,7 @@ def client(store):
         mitigations=[Mitigation("M1", "Mitigate three", "desc", frozenset({"T3"}))],
         tactics=[Tactic("TA0001", "Initial Access", 0), Tactic("TA0002", "Execution", 2)],
     )
-    with TestClient(create_app(lambda: service)) as test_client:
+    with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         yield test_client
 
 
@@ -83,7 +85,7 @@ def test_extract_returns_selected_techniques(store):
         texts,
     )
     service = AnalysisService(store, [], [], [], extractor=extractor)
-    with TestClient(create_app(lambda: service)) as test_client:
+    with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         body = test_client.post("/api/extract", json={"text": "three"}).json()
     assert body["llm_used"] is True
     assert body["behaviors"] == ["three"]
@@ -115,7 +117,7 @@ def test_extract_stream_reports_steps_then_the_result(store):
         texts,
     )
     service = AnalysisService(store, [], [], [], extractor=extractor)
-    with TestClient(create_app(lambda: service)) as test_client:
+    with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         response = test_client.post("/api/extract/stream", json={"text": "three"})
     events = [json.loads(line) for line in response.text.splitlines()]
     assert [e.get("stage") for e in events[:-1]] == ["decompose", "search", "select"]
@@ -124,3 +126,9 @@ def test_extract_stream_reports_steps_then_the_result(store):
 
 def test_extract_stream_unavailable_without_extractor(client):
     assert client.post("/api/extract/stream", json={"text": "SPN query"}).status_code == 503
+
+
+def test_requests_for_other_hosts_are_rejected(client):
+    # DNS rebinding: a page on evil.example re-pointed to 127.0.0.1 sends its own Host header
+    assert client.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
+    assert client.get("/api/health", headers={"Host": "localhost:5173"}).status_code == 200
