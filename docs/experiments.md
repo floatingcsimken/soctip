@@ -230,7 +230,7 @@ téves (Black Basta → Deep Panda „Black Vine” álneve) vagy hiányos (Mudd
 **Modell** ([sequence.py](../backend/app/analysis/sequence.py)):
 `P_after(b | a)` = azon incidensek aránya, ahol *a* után valamikor *b* következett (előfordulási
 valószínűség, ezért a hibrid P(t)-vel azonos skálán keverhető; a közvetlen átmenetek túl
-ritkák: 848 átmenetből 627 különböző pár). Háromszintű visszalépés: technika → technika-család
+ritkák: 848 átmenetből 791 különböző pár, ebből 742 csak egyetlen incidensben fordul elő). Háromszintű visszalépés: technika → technika-család
 → taktika, szintenként `n / (n + κ)` súllyal (κ = 1). Keverés: `P = (1 − γ)·P_hibrid + γ·P_after`.
 
 **Szivárgás:** a sorrend-modell tanításából a tesztelt incidens *és a vele rokon* incidensek

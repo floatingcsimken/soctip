@@ -54,7 +54,7 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | A koszinusz-hasonlóság a kis profilú mintákat részesíti előnyben. | Ismert, dokumentált tulajdonság; a hibrid modell részben kiegyenlíti. | 2., 5. kísérlet |
 | Az ATT&CK taktika-sorrendje nem idővonal (a C2 a gyakorlatban korán jön), így a taktikai közelség-súlyozás ront. | Kikapcsolva maradt; a valódi sorrendet az Attack Flow-ból tanuljuk. | 6. kísérlet |
 | A „mi következik közvetlenül” eloszlás (összege 1) nem keverhető az előfordulási valószínűséggel. | A sorrend-modell azt becsüli, mi következik *valamikor később* – ez azonos skálájú. | [sequence.py](../backend/app/analysis/sequence.py) |
-| A technika-párok túl ritkák (848 átmenetből 627 különböző). | Háromszintű visszalépés: technika → technika-család → taktika. | [sequence.py](../backend/app/analysis/sequence.py) |
+| A technika-párok túl ritkák (848 átmenetből 791 különböző pár, ebből 742 csak egyetlen incidensben fordul elő). | Háromszintű visszalépés: technika → technika-család → taktika. | [sequence.py](../backend/app/analysis/sequence.py) |
 | A sorrend-modell a későbbi lépéseket becsüli, ezért a „kimaradt” (korábbi) lépéseknél nem ideális. | Ismert korlát; továbbfejlesztés: fordított irányú modell. | 8. kísérlet |
 | Az automatikusan kikövetkeztetett platform túl tág ahhoz, hogy szűrjön. | A platformszűrés felhasználói beállítás. | 9. kísérlet |
 
