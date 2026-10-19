@@ -1,5 +1,5 @@
 from app.ingest.attack_flow_import import (
-    _slug,
+    slug,
     make_resolver,
     parse_flow,
     revoked_technique_map,
@@ -144,4 +144,4 @@ def test_revoked_technique_map_follows_chains():
 
 
 def test_slug():
-    assert _slug("CISA AA22-138B VMWare Workspace (Alt)") == "cisa-aa22-138b-vmware-workspace-alt"
+    assert slug("CISA AA22-138B VMWare Workspace (Alt)") == "cisa-aa22-138b-vmware-workspace-alt"

@@ -97,3 +97,30 @@ def test_analyze_rejects_unknown_techniques_and_bad_confidence(client):
     bad = client.post("/api/analyze", json={"observed": [{"technique_id": "T1", "confidence": 2}]})
     assert bad.status_code == 422
     assert client.post("/api/analyze", json={"observed": []}).status_code == 422
+
+
+def test_extract_stream_reports_steps_then_the_result(store):
+    import json
+
+    from tests.test_extraction import FakeChat, FakeEmbedding
+
+    from app.extraction.extractor import TechniqueExtractor
+    from app.extraction.index import TechniqueIndex
+
+    texts = {t: f"{info.name} technique" for t, info in store.techniques.items()}
+    extractor = TechniqueExtractor(
+        TechniqueIndex.build(texts, FakeEmbedding()),
+        FakeChat(behaviors=["three"], selection={"techniques": [{"id": "T3", "confidence": 0.8, "reason": "r"}]}),
+        {t: info.name for t, info in store.techniques.items()},
+        texts,
+    )
+    service = AnalysisService(store, [], [], [], extractor=extractor)
+    with TestClient(create_app(lambda: service)) as test_client:
+        response = test_client.post("/api/extract/stream", json={"text": "three"})
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert [e.get("stage") for e in events[:-1]] == ["decompose", "search", "select"]
+    assert [t["technique_id"] for t in events[-1]["result"]["techniques"]] == ["T3"]
+
+
+def test_extract_stream_unavailable_without_extractor(client):
+    assert client.post("/api/extract/stream", json={"text": "SPN query"}).status_code == 503

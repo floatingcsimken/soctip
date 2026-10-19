@@ -9,7 +9,7 @@ export const formatProbability = (p: number) => percent.format(p)
 /** "2,1×": how many times more likely than on average. */
 export const formatLift = (lift: number) => `${oneDecimal.format(lift)}×`
 
-/** Expected number of likely next steps a mitigation blocks. */
+/** Expected number of likely attacker steps (next and missed) a mitigation blocks. */
 export const formatCoverage = (coverage: number) => oneDecimal.format(coverage)
 
 export function formatSupport(names: string[], shown = 3): string {

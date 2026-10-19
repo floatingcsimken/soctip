@@ -3,7 +3,7 @@ import type { AnalyzeResponse, Candidate, Tactic } from './types'
 /**
  * Kill-chain layout: one column per tactic that occurs (in ATT&CK order), observed
  * techniques on top, then likely next steps, then likely missed steps; the most
- * important mitigations in a row below, under the steps they block.
+ * important mitigations in a row below, under the (next or missed) steps they block.
  */
 
 export type NodeKind = 'tactic' | 'observed' | 'next' | 'missed' | 'mitigation'
@@ -84,15 +84,16 @@ export function buildGraph(
     })
   }
 
-  // Mitigations below the next steps they block, spread so labels do not overlap
+  // Mitigations below the steps they block (coverage counts next and missed steps alike),
+  // spread so labels do not overlap
   const position = new Map(nodes.map((n) => [n.id, n]))
   const bottom = Math.max(0, ...nodes.map((n) => n.y)) + MITIGATION_GAP
-  const shownNext = new Set(next.map((c) => c.technique_id))
+  const shownSteps = new Set([...next, ...missed].map((c) => c.technique_id))
   const edges: GraphEdge[] = []
   const mitigations = analysis.mitigations
     .slice(0, limits.mitigations)
     .map((m, index) => {
-      const blocked = m.covered_techniques.filter((t) => shownNext.has(t))
+      const blocked = m.covered_techniques.filter((t) => shownSteps.has(t))
       const xs = blocked.map((t) => position.get(t)!.x)
       for (const t of blocked) edges.push({ id: `${m.id}->${t}`, source: m.id, target: t })
       return {

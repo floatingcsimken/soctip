@@ -1,0 +1,7 @@
+# One line ending everywhere (LF in the repository and in the working tree), so
+# Windows editors and tools do not produce whole-file diffs or CRLF warnings
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary

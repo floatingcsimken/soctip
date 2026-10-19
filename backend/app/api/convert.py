@@ -13,12 +13,18 @@ from app.api.schemas import (
     ExtractedTechniqueOut,
     ExtractResponse,
     MitigationOut,
+    ObservedTechnique,
     PatternRef,
     SimilarPatternOut,
     TechniqueOut,
 )
 from app.extraction.extractor import ExtractedTechnique, ExtractionResult
 from app.service import AnalysisResult, AnalysisService
+
+
+def observed_confidences(techniques: Iterable[ObservedTechnique]) -> dict[str, float]:
+    """Request items -> {normalised technique ID: confidence}."""
+    return {t.technique_id.strip().upper(): t.confidence for t in techniques}
 
 
 def technique_out(info: TechniqueInfo) -> TechniqueOut:

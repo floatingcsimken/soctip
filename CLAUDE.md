@@ -8,6 +8,7 @@ lépésekről, mitigációk, interaktív gráf-vizualizáció.
 - Architektúra-döntések: [docs/adr/](docs/adr/)
 - Kísérleti napló (mérések, döntések): [docs/experiments.md](docs/experiments.md)
 - Tervezési megfontolások és buktatók: [docs/megfontolasok.md](docs/megfontolasok.md)
+- A mérések reprodukálása (commit, parancs, kimenet): [docs/meresek.md](docs/meresek.md)
 
 ## Munkafolyamat (kötelező)
 

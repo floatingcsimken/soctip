@@ -1,0 +1,3 @@
+cases=745, hit@1=0.166, hit@5=0.373, recall@15=0.518, family_recall@15=0.623
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_baseline.csv
+[exited with code 0]

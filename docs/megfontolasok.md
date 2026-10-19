@@ -38,13 +38,14 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | A szimulált „korai” mód a taktikák sorrendjére épül, ami nem valódi idővonal. | Valós sorrendű kiértékelés (`flow` mód) az Attack Flow incidenseken. | 7. kísérlet |
 | 38 valós incidens kevés; a determinisztikus futás ±0 szórása hamis biztonságot ad. | Bootstrap konfidencia-intervallum; a dolgozatban korlátként kezelendő. | 8. kísérlet |
 | A felismerés mérésénél az Attack Flow leírásai néha szó szerint tartalmazzák a technika azonosítóját, ami egy valós logban nem lenne ott. | Az azonosítókat a mérés előtt kitöröljük a szövegből. | [extraction_eval.py](../backend/evaluation/extraction_eval.py) |
+| Néhány mérés ideiglenes szkripttel készült (9. kísérlet, a 10. kísérlet páros összevetése), az LLM-es futások esetenkénti eredménye pedig csak a terminálban látszott – ezek így nem voltak ellenőrizhetők. | A két mérés bekerült a mérő szkriptekbe (`--filter-platforms`, `mitigation_eval`), és a naplóban közölt számokat adja vissza. Az esetenkénti eredmények naplói a repóban vannak, a páros tesztek ezekből újraszámolhatók (`compare_runs`). | [meresek.md](meresek.md) |
 | A felismerés mérésénél minden leíráshoz csak egy címke tartozik, holott egy leírás több viselkedést is tartalmazhat. | A pontosság (precision) ezért alsó becslés; így is jelentjük. | [extraction_eval.py](../backend/evaluation/extraction_eval.py) |
 
 ## 3. Modellezési döntések
 
 | Probléma | Kezelés | Hol |
 |---|---|---|
-| Egy LLM által adott rangsor nem mérhető és nem megismételhető. | A rangsort saját, determinisztikus algoritmus adja; az LLM csak kinyer és magyaráz. | [ADR 0002](adr/0002-rangsor-sajat-algoritmus-graphrag.md) |
+| Egy LLM által adott rangsor nem mérhető és nem megismételhető. | A rangsort saját, determinisztikus algoritmus adja; az LLM csak technikát ismer fel (a magyarázó szerep az F8. kísérlet után kikerült). | [ADR 0002](adr/0002-rangsor-sajat-algoritmus-graphrag.md) |
 | A lift szerinti rendezés a ritka technikák zaját nagyítja fel. | A lift csak magyarázó érték marad. | 3. kísérlet |
 | A rangsor és a felület közös számot használ, de más célra: a rangsor sorrendet ad, a felület valószínűséget mutat. | Külön `score` (rendezési kulcs) és `probability` (megjelenített becslés); a rendezés finomítása sosem torzítja a kijelzett valószínűséget. | [ranking.py](../backend/app/analysis/ranking.py) |
 | A kritikus mitigációkat a *következő* vagy a *kimaradt* lépések alapján érdemes számolni? | Először a következő lépések alapján számoltuk – ez a mérésen rosszabb volt egy statikus listánál, mert a fázis-felosztás az ATT&CK taktika-sorrendjén alapul, ami nem idővonal. Most minden jelölt számít. Tanulság: egy korábbi mérés tanulságát (6. kísérlet) minden olyan helyen érvényesíteni kell, ahol ugyanaz a feltevés szerepel. | [service.py](../backend/app/service.py), 10. kísérlet |
@@ -62,7 +63,7 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | Probléma | Kezelés | Hol |
 |---|---|---|
 | Egy 7B-s modell megbízhatatlanul emlékszik a ~700 technika-azonosítóra. | „Keresd meg, aztán válassz”: embedding-keresés ad jelöltlistát, az LLM csak abból választhat (JSON-séma `enum`), és a választ ellenőrizzük. | [extractor.py](../backend/app/extraction/extractor.py) |
-| A bemenet magyar is lehet, az embedding modell viszont főleg angol szövegen tanult. | Az LLM először angolul, ATT&CK-terminológiával átfogalmazza a szöveget; a keresés mindkét változattal fut. | [extractor.py](../backend/app/extraction/extractor.py) |
+| A bemenet magyar is lehet, az első embedding modell viszont főleg angol szövegen tanult. | Az LLM először angolra fordít, és egyszerű szavakkal, ATT&CK-kifejezések nélkül írja le a lépéseket (F3); a keresés ezekkel és az eredeti szöveggel is fut. Az embedding modell azóta többnyelvű, de magyar bemenetnél a fordító lépés így is javít (F5). | [extractor.py](../backend/app/extraction/extractor.py) |
 | Több viselkedést leíró szöveg egyetlen embeddingbe olvad, így egyik technikához sem hasonlít igazán. | Az LLM külön kifejezésekre bontja a viselkedéseket, mindegyikre külön keresés fut, és a jelöltlista felváltva veszi a találatokat, hogy egy viselkedés se szoruljon ki. | [extractor.py](../backend/app/extraction/extractor.py), F2. kísérlet |
 | A felbontás egy LLM-hívással több lépést jelentene, ami CPU-n drága. | A felbontás a korábbi összefoglaló helyére lépett, így a hívások száma (2) és a medián idő nem változott. | F2. kísérlet |
 | Hosszú mérés közben a gép alvó állapotba mehet, ami egy-egy kérést órákig elhúz és torzítja az átlagot. | Medián idő jelentése; hosszú mérés előtt az alvó állapotot érdemes kikapcsolni. | F2. kísérlet |
@@ -73,7 +74,7 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 | Embedding-modell cseréjekor a gyorsítótár felülíródott volna, és a modellek más előtagokat várnak. | Modellenkénti gyorsítótár-fájl és modellenkénti előtagok. | [index.py](../backend/app/extraction/index.py) |
 | Ugyanarra a szövegre két böngészőből más felismerés jött: az Ollama a párhuzamos kéréseket közös kötegben számolja, ami apró numerikus eltérést okoz. | Az Ollama-kérések sorba állítva, fix seed-del futnak. | [llm.py](../backend/app/llm.py) |
 | Az LLM-es mérések lassúak, ezért csak mintán futnak; kis mintán a különbség lehet véletlen. | Mindig ugyanaz a rögzített minta (páros összevetés) és egzakt McNemar-teszt. | F2. kísérlet |
-| A modell CPU-n fut: ~5,7 token/s, egy felismerés 80–90 s; az első betöltés ~20 s, az index első felépítése ~5 perc. | Rövid promptok, a modell 30 percig a memóriában marad, az embeddingek gyorsítótárban; a felületen folyamatjelző. | [config.py](../backend/app/config.py), [index.py](../backend/app/extraction/index.py) |
+| A modell CPU-n fut: egy felismerés a `qwen2.5:7b`-vel 80–90 s volt, a `qwen3:4b`-vel 30–70 s; az index első felépítése (eljárás-példákkal) 30–45 perc. Egy percig tartó, mozdulatlan kérésről a felhasználó azt hiszi, lefagyott. | Rövid promptok, a modell 30 percig a memóriában marad, az embeddingek gyorsítótárban. A felület eltelt időt és a folyamat aktuális lépését (fordítás → keresés → kiválasztás) mutatja; ezt a backend soronkénti JSON-folyamként küldi (`/api/extract/stream`). | [config.py](../backend/app/config.py), [index.py](../backend/app/extraction/index.py) |
 | Az LLM nem mindig elérhető, vagy hibás választ ad. | Visszaesés a keresés legjobb találataira, ezt a válasz jelzi; az elemzés LLM nélkül is működik. | [extractor.py](../backend/app/extraction/extractor.py), [service.py](../backend/app/service.py) |
 | A lokális modellek magyar szövegalkotása gyenge: a magyarázatokat a vak értékelés mind elfogadhatatlannak találta, és percekig készültek. A promptok további hangolása csak tünetet kezelne. | A szabad szöveges magyarázat kikerült; az indoklás strukturált adatként jelenik meg, az LLM csak strukturált kimenetet ad (felismerés), a szöveges indoklását a felület nem mutatja. | F8. kísérlet, [ADR 0002](adr/0002-rangsor-sajat-algoritmus-graphrag.md) |
 | Nyelvi minőséget a fejlesztő nem tud megbízhatóan megítélni egy nem anyanyelvi nyelven, és a saját rendszerét elfogultan látja. | Vak összehasonlítás anyanyelvi értékelővel: a szövegek véletlen sorrendben, a modell neve nélkül; a kulcs külön fájlban. | F8. kísérlet |
@@ -82,12 +83,14 @@ az architekturális döntések az [ADR-ekben](adr/) vannak.
 
 ## 5. Környezet és eszközök
 
-| Probléma | Kezelés |
-|---|---|
-| Windowson a `localhost` először IPv6-on próbálkozik, ez kérésenként ~2 s késést okoz. | Mindenhol `127.0.0.1` (Ollama, fejlesztői proxy). |
-| Az Attack Flow repó Windowson nem klónozható teljesen (túl hosszú fájlnevek). | Csak a `corpus` mappát töltjük le, a GitHub API-n keresztül. |
-| Python 3.14-re nem minden ATT&CK-könyvtár kompatibilis. | Saját, egyszerű STIX-parser. |
-| A Neo4j tájékoztató üzenetei elárasztják a naplót. | A kapcsolat csak a figyelmeztetéseket és hibákat mutatja. |
+| Probléma | Kezelés | Hol |
+|---|---|---|
+| Windowson a `localhost` először IPv6-on próbálkozik, ez kérésenként ~2 s késést okoz. | Mindenhol `127.0.0.1` (Ollama, Neo4j, fejlesztői proxy). A Neo4j-kapcsolat sokáig `localhost` maradt, ezt csak a kódátnézés találta meg. | [config.py](../backend/app/config.py) |
+| A Neo4j a Docker alapbeállításával minden hálózati interfészen elérhető volt, alapértelmezett jelszóval; egy SOC-eszköz adatbázisa ne legyen elérhető a helyi hálózatról. | A portok csak a `127.0.0.1`-en nyílnak meg. | [docker-compose.yml](../docker-compose.yml) |
+| Vegyes sorvégek: a git Windowson CRLF-re alakít, a Python `csv` modulja CRLF-et ír, a többi fájl LF; minden commitnál figyelmeztetés jött, és egész fájlos diffek fenyegettek. | `.gitattributes`: mindenhol LF; a mérő szkriptek is LF-fel írnak. | [.gitattributes](../.gitattributes), [results_io.py](../backend/evaluation/results_io.py) |
+| Az Attack Flow repó Windowson nem klónozható teljesen (túl hosszú fájlnevek). | Csak a `corpus` mappát töltjük le, a GitHub API-n keresztül. | – |
+| Python 3.14-re nem minden ATT&CK-könyvtár kompatibilis. | Saját, egyszerű STIX-parser. | – |
+| A Neo4j tájékoztató üzenetei elárasztják a naplót. | A kapcsolat csak a figyelmeztetéseket és hibákat mutatja. | – |
 | A modellek 30 percig a memóriában maradnak (gyors felület); modell-összevetéskor így három ~5–6 GB-os modell halmozódott fel 16 GB RAM-on, a gép lapozott, és minden kérés időtúllépéssel elbukott (az első vak összevetés eredménytelen lett). | A mérő szkriptek modellváltáskor kiveszik a memóriából a nem használt modelleket; mérés alatt a backend-szerver nem fut. | [llm.py](../backend/app/llm.py) |
-| A Windows PowerShell 5.1 a `Set-Content -Encoding utf8` paranccsal BOM-mal ment; a BOM-os `package.json`-t a Vite nem tudja beolvasni, és a fájl újraírása a BOM-ot megőrizte. | Konfigurációs fájlokat nem PowerShell-lel írunk; ha mégis, akkor BOM nélküli UTF-8-ként (`UTF8Encoding($false)`), és bájtszinten ellenőrizzük. |
-| A VS Code nem a projekt környezetét használja, ezért hiányzó csomagokat jelez. | *Python: Select Interpreter* → `backend\.venv\Scripts\python.exe`. |
+| A Windows PowerShell 5.1 a `Set-Content -Encoding utf8` paranccsal BOM-mal ment; a BOM-os `package.json`-t a Vite nem tudja beolvasni, és a fájl újraírása a BOM-ot megőrizte. | Konfigurációs fájlokat nem PowerShell-lel írunk; ha mégis, akkor BOM nélküli UTF-8-ként (`UTF8Encoding($false)`), és bájtszinten ellenőrizzük. | – |
+| A VS Code nem a projekt környezetét használja, ezért hiányzó csomagokat jelez. | *Python: Select Interpreter* → `backend\.venv\Scripts\python.exe`. | – |

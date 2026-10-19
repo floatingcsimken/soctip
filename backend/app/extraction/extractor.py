@@ -2,15 +2,16 @@
 
 1. Decompose: the LLM translates the (possibly Hungarian, possibly imprecise) text
    into English and lists each action in it as a plain-language sentence. One
-   embedding of a text with several actions resembles none of them, and the
-   embedding model is English-centric. The model is told *not* to name techniques:
-   a 7B model guesses wrong ATT&CK terms ("SPN query" -> "exfiltration"), while
+   embedding of a text with several actions resembles none of them, and even with
+   a multilingual embedding model Hungarian input does better through the English
+   sentences (docs/experiments.md, F5). The model is told *not* to name techniques:
+   small models guess wrong ATT&CK terms ("SPN query" -> "exfiltration"), while
    matching plain descriptions to techniques is what the search is good at.
 2. Retrieve: one semantic search per action, plus the translation and the
    original text; the candidate list takes the best hits of every search in turn,
    so no action is crowded out by another with higher similarity scores.
 3. Select: the LLM picks only candidates the text gives evidence for, with a
-   confidence and a reason; the JSON schema only allows candidate IDs.
+   confidence and a short English reason; the JSON schema only allows candidate IDs.
 
 If the LLM is unavailable or answers badly, the best search hits are returned
 instead and marked as such, so the analyst always gets a starting point.
@@ -18,7 +19,7 @@ instead and marked as such, so the analyst always gets a starting point.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -54,6 +55,13 @@ BEHAVIOR_SCHEMA: dict[str, Any] = {
 }
 
 Source = Literal["llm", "search"]
+# Called when a step starts, so a slow (CPU) extraction can show where it is
+Stage = Literal["decompose", "search", "select"]
+Progress = Callable[[Stage], None]
+
+
+def no_progress(stage: Stage) -> None:
+    pass
 
 
 @dataclass(frozen=True)
@@ -110,16 +118,22 @@ class TechniqueExtractor:
         self.names, self.descriptions = names, descriptions
         self.decompose = decompose
 
-    def extract(self, text: str, exclude_sources: Collection[str] = ()) -> ExtractionResult:
+    def extract(
+        self, text: str, exclude_sources: Collection[str] = (), progress: Progress = no_progress
+    ) -> ExtractionResult:
         """exclude_sources: procedure-example sources to ignore (evaluation only)."""
         text = text.strip()[:MAX_TEXT_CHARS]
         if not text:
             return ExtractionResult()
 
+        if self.decompose:
+            progress("decompose")
         translation, behaviors, llm_available = self._decompose(text)
+        progress("search")
         hits = self._search(text, [*behaviors, translation], exclude_sources)
         selected: list[ExtractedTechnique] = []
         if llm_available:
+            progress("select")
             try:
                 selected = self._select(text, behaviors, [t for t, _ in hits])
             except (LLMError, KeyError, TypeError, ValueError):

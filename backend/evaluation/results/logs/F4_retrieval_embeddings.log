@@ -1,0 +1,49 @@
+⠙ === nomic-embed-text / hu ===
+60 cases, 30 in the LLM sample; embedding=nomic-embed-text, chat=qwen2.5:7b, procedures=5
+cases=60, hit@1=0.150, hit@5=0.183, recall@15=0.250, family_recall@15=0.300
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_nomic-emb
+ed-text_hu.csv
+took 1 min
+=== nomic-embed-text / hu-vague ===
+32 cases, 32 in the LLM sample; embedding=nomic-embed-text, chat=qwen2.5:7b, procedures=5
+cases=32, hit@1=0.031, hit@5=0.156, recall@15=0.312, family_recall@15=0.344
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_nomic-emb
+ed-text_hu-vague.csv
+took 0 min
+=== bge-m3 / en ===
+745 cases, 30 in the LLM sample; embedding=bge-m3, chat=qwen2.5:7b, procedures=5
+cases=745, hit@1=0.156, hit@5=0.361, recall@15=0.572, family_recall@15=0.698
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_bge-m3_en
+.csv
+took 44 min
+=== bge-m3 / hu ===
+60 cases, 30 in the LLM sample; embedding=bge-m3, chat=qwen2.5:7b, procedures=5
+cases=60, hit@1=0.067, hit@5=0.333, recall@15=0.517, family_recall@15=0.633
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_bge-m3_hu
+.csv
+took 58 min
+=== bge-m3 / hu-vague ===
+32 cases, 32 in the LLM sample; embedding=bge-m3, chat=qwen2.5:7b, procedures=5
+cases=32, hit@1=0.156, hit@5=0.250, recall@15=0.500, family_recall@15=0.625
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_bge-m3_hu
+-vague.csv
+took 0 min
+=== qwen3-embedding:0.6b / en ===
+745 cases, 30 in the LLM sample; embedding=qwen3-embedding:0.6b, chat=qwen2.5:7b, procedures=5
+cases=745, hit@1=0.207, hit@5=0.460, recall@15=0.666, family_recall@15=0.749
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_qwen3-emb
+edding-0.6b_en.csv
+took 45 min
+=== qwen3-embedding:0.6b / hu ===
+60 cases, 30 in the LLM sample; embedding=qwen3-embedding:0.6b, chat=qwen2.5:7b, procedures=5, decompose=True
+cases=60, hit@1=0.233, hit@5=0.467, recall@15=0.517, family_recall@15=0.650
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_qwen3-emb
+edding-0.6b_hu.csv
+took 1 min
+=== qwen3-embedding:0.6b / hu-vague ===
+32 cases, 32 in the LLM sample; embedding=qwen3-embedding:0.6b, chat=qwen2.5:7b, procedures=5, decompose=True
+cases=32, hit@1=0.250, hit@5=0.344, recall@15=0.625, family_recall@15=0.719
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_retrieval_qwen3-emb
+edding-0.6b_hu-vague.csv
+took 1 min
+[exited with code 0]

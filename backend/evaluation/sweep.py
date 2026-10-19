@@ -10,7 +10,6 @@ Usage: python -m evaluation.sweep [--mode random|early]
 from __future__ import annotations
 
 import argparse
-import csv
 import itertools
 import statistics
 from collections.abc import Sequence
@@ -18,13 +17,19 @@ from collections.abc import Sequence
 from app.analysis.patterns import PatternStore, load_pattern_store
 from app.analysis.ranking import RankingConfig
 from app.db import get_driver
-from evaluation.evaluate import METHODS, RESULTS_DIR, evaluate
+from evaluation.evaluate import METHODS, evaluate
+from evaluation.results_io import RESULTS_DIR, write_csv
 
 K_VALUES = (5, 10, 20, 40)
 BETA_VALUES = (0.0, 0.25, 1.0, 4.0)
 PARENT_WEIGHTS = (0.0, 0.5, 1.0)
 TUNING_SEEDS = (0, 1, 2)
 HELDOUT_SEEDS = (100, 101, 102)
+
+
+def _knn(k: int, beta: float, parent_weight: float) -> RankingConfig:
+    # Model named explicitly and no sequence model, as in evaluate.METHODS
+    return RankingConfig(model="knn", k=k, beta=beta, parent_weight=parent_weight, sequence_weight=0.0)
 
 
 def _mean_over_seeds(
@@ -57,17 +62,13 @@ def main() -> None:
     rows = []
     grid = list(itertools.product(K_VALUES, BETA_VALUES, PARENT_WEIGHTS))
     for index, (k, beta, parent_weight) in enumerate(grid, start=1):
-        config = RankingConfig(model="knn", k=k, beta=beta, parent_weight=parent_weight)
+        config = _knn(k, beta, parent_weight)
         metrics = _mean_over_seeds(store, config, TUNING_SEEDS, args)
         rows.append({"k": k, "beta": beta, "parent_weight": parent_weight, **metrics})
         print(f"[{index:2}/{len(grid)}] k={k:<3} beta={beta:<5} parent={parent_weight:<4} {_summary(metrics)}")
 
-    RESULTS_DIR.mkdir(exist_ok=True)
     output = RESULTS_DIR / f"sweep_{args.mode}.csv"
-    with output.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows({key: round(value, 4) for key, value in row.items()} for row in rows)
+    write_csv(output, rows)
 
     rows.sort(key=lambda row: -row["recall@10"])
     print("\nTop 5 on tuning seeds:")
@@ -75,9 +76,7 @@ def main() -> None:
         print(f"  k={row['k']:<3} beta={row['beta']:<5} parent={row['parent_weight']:<4} {_summary(row)}")
 
     best = rows[0]
-    best_config = RankingConfig(
-        model="knn", k=best["k"], beta=best["beta"], parent_weight=best["parent_weight"]
-    )
+    best_config = _knn(best["k"], best["beta"], best["parent_weight"])
     print(f"\nHeld-out seeds {HELDOUT_SEEDS}:")
     for label, config in (
         ("popularity", METHODS["popularity"]),

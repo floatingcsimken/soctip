@@ -6,7 +6,6 @@ export function fromExtracted(technique: ExtractedTechnique): Observed {
     name: technique.name,
     confidence: technique.confidence,
     source: technique.source,
-    reason: technique.reason,
   }
 }
 

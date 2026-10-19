@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
 class ObservedTechnique(BaseModel):
-    technique_id: str
-    confidence: float = Field(default=1.0, gt=0, le=1)
+    technique_id: str = Field(description="ATT&CK technique ID, e.g. T1558.003")
+    confidence: float = Field(default=1.0, gt=0, le=1, description="How sure the observation is")
 
 
 class AnalyzeRequest(BaseModel):
@@ -80,6 +82,14 @@ class ExtractResponse(BaseModel):
     llm_used: bool
     behaviors: list[str]  # English action sentences the search used
     translation: str
+
+
+class ExtractEvent(BaseModel):
+    """One line of /api/extract/stream: a started step, then the result or an error."""
+
+    stage: Literal["decompose", "search", "select"] | None = None
+    result: ExtractResponse | None = None
+    error: str | None = None
 
 
 class TacticOut(BaseModel):

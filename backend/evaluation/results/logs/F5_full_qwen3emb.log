@@ -1,0 +1,149 @@
+=== qwen3emb_hu_decompose ===
+60 cases, 30 in the LLM sample; embedding=qwen3-embedding:0.6b, chat=qwen2.5:7b, procedures=5, decompose=True
+  [1/30]   153s      T1082      -> T1087.001
+  [2/30]   128s  HIT T1140      -> T1140
+  [3/30]   118s      T1070      -> T1553.002
+  [4/30]   149s      T1595.001  -> T1016, T1595
+  [5/30]   124s      T1105      -> T1055.002
+  [6/30]   229s      T1036.005  -> T1027.010, T1059.005, T1559.001
+  [7/30]   136s      T1546.015  -> T1559.001
+  [8/30]   133s      T1105      -> T1055.002
+  [9/30]   118s      T1195.002  -> T1574.001
+  [10/30]   109s      T1059.005  -> T1137
+  [11/30]   167s      T1036.004  -> T1574.001, T1055.001, T1036.005
+  [12/30]   131s  HIT T1112      -> T1620, T1112
+  [13/30]    88s  HIT T1005      -> T1005
+  [14/30]    80s      T1105      -> -
+  [15/30]   111s      T1068      -> T1210, T1587.004
+  [16/30]    87s      T1484.001  -> T1685, T1615
+  [17/30]    81s  HIT T1218.010  -> T1218.010
+  [18/30]   111s  HIT T1070.004  -> T1070.004
+  [19/30]   129s      T1059.001  -> T1055.002, T1027.003
+  [20/30]   115s      T1078.001  -> T1110
+  [21/30]    89s  HIT T1135      -> T1135
+  [22/30]   104s      T1018      -> T1087.002
+  [23/30]    96s      T1071      -> T1057
+  [24/30]    98s      T1105      -> T1496.001
+  [25/30]    98s  HIT T1071.003  -> T1048.003, T1071.003
+  [26/30]   106s  HIT T1105      -> T1105
+  [27/30]    91s      T1570      -> T1036.005
+  [28/30]    97s      T1037.004  -> T1037, T1547
+  [29/30]    75s      T1105      -> T1218.011
+  [30/30]   115s  HIT T1566.002  -> T1048.003, T1566.002, T1598.003
+cases=30, exact_hit=0.300, family_hit=0.400, offered_hit=0.467, mean_selected=1.400, precision_lower_bound=0.244, llm_u
+sed=1.000, median_seconds=110.891, mean_seconds=115.490
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_full_qwen3emb_hu_de
+compose.csv
+took 58 min
+=== qwen3emb_hu_nodecompose ===
+60 cases, 30 in the LLM sample; embedding=qwen3-embedding:0.6b, chat=qwen2.5:7b, procedures=5, decompose=False
+  [1/30]    46s      T1082      -> -
+  [2/30]    43s      T1140      -> -
+  [3/30]    59s      T1070      -> T1587.002, T1649
+  [4/30]    85s      T1595.001  -> T1016, T1018
+  [5/30]    72s      T1105      -> T1055.012
+  [6/30]   142s      T1036.005  -> T1059.005, T1083, T1218.005
+  [7/30]    64s      T1546.015  -> T1559.001
+  [8/30]    58s      T1105      -> T1195
+  [9/30]    56s      T1195.002  -> T1055.001
+  [10/30]    55s      T1059.005  -> T1564.007
+  [11/30]    82s      T1036.004  -> T1574.001, T1036.005, T1543.003
+  [12/30]    76s      T1112      -> T1620, T1027.009
+  [13/30]    56s  HIT T1005      -> T1005, T1592
+  [14/30]    59s      T1105      -> T1570
+  [15/30]    48s      T1068      -> T1587.004
+  [16/30]    57s      T1484.001  -> T1484
+  [17/30]    56s  HIT T1218.010  -> T1218.010
+  [18/30]    54s      T1070.004  -> T1092
+  [19/30]    84s  HIT T1059.001  -> T1055.002, T1059.001, T1564.004
+  [20/30]    44s      T1078.001  -> -
+  [21/30]    54s      T1135      -> T1090
+  [22/30]    52s      T1018      -> T1087.002
+  [23/30]    47s      T1071      -> -
+  [24/30]    54s      T1105      -> -
+  [25/30]    93s  HIT T1071.003  -> T1071.003, T1598.002
+  [26/30]    61s      T1105      -> T1071.002
+  [27/30]    60s      T1570      -> T1080
+  [28/30]    51s  HIT T1037.004  -> T1037.004
+  [29/30]    43s      T1105      -> -
+  [30/30]    54s  HIT T1566.002  -> T1566.002
+cases=30, exact_hit=0.200, family_hit=0.267, offered_hit=0.433, mean_selected=1.167, precision_lower_bound=0.144, llm_u
+sed=1.000, median_seconds=56.178, mean_seconds=62.167
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_full_qwen3emb_hu_no
+decompose.csv
+took 31 min
+=== qwen3emb_en_decompose ===
+745 cases, 30 in the LLM sample; embedding=qwen3-embedding:0.6b, chat=qwen2.5:7b, procedures=5, decompose=True
+  [1/30]    84s      T1082      -> T1007
+  [2/30]    83s      T1140      -> T1027.007
+  [3/30]    90s      T1070      -> T1587.002, T1649
+  [4/30]    78s      T1595.001  -> T1018
+  [5/30]    79s      T1105      -> T1055.002
+  [6/30]   131s  HIT T1036.005  -> T1036.005, T1055.012, T1059.005
+  [7/30]    71s      T1546.015  -> T1559.001
+  [8/30]    84s      T1105      -> T1059.001, T1136.002
+  [9/30]    76s      T1195.002  -> T1195
+  [10/30]    79s  HIT T1059.005  -> T1059.005
+  [11/30]    91s      T1036.004  -> T1055.001
+  [12/30]    92s      T1112      -> T1546.010, T1012
+  [13/30]    87s      T1005      -> T1003, T1039, T1115
+  [14/30]    63s      T1105      -> -
+  [15/30]    94s      T1068      -> T1210, T1587.004
+  [16/30]    73s  HIT T1484.001  -> T1484.001
+  [17/30]    99s  HIT T1218.010  -> T1218.010
+  [18/30]    99s      T1070.004  -> T1059.003
+  [19/30]   118s  HIT T1059.001  -> T1055.002, T1059.001, T1620
+  [20/30]    85s  HIT T1078.001  -> T1078.001
+  [21/30]    76s      T1135      -> T1021.002
+  [22/30]    86s      T1018      -> T1059.003, T1087.002
+  [23/30]    81s      T1071      -> T1018, T1595
+  [24/30]    89s      T1105      -> T1496.001
+  [25/30]   100s  HIT T1071.003  -> T1048.003, T1071.003
+  [26/30]    99s      T1105      -> T1071.002, T1570
+  [27/30]    87s      T1570      -> T1036.005, T1080
+  [28/30]    84s      T1037.004  -> T1037, T1547
+  [29/30]    77s      T1105      -> -
+  [30/30]   106s  HIT T1566.002  -> T1566.002
+cases=30, exact_hit=0.267, family_hit=0.333, offered_hit=0.533, mean_selected=1.467, precision_lower_bound=0.206, llm_u
+sed=1.000, median_seconds=85.541, mean_seconds=87.978
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_full_qwen3emb_en_de
+compose.csv
+took 44 min
+=== qwen3emb_en_nodecompose ===
+745 cases, 30 in the LLM sample; embedding=qwen3-embedding:0.6b, chat=qwen2.5:7b, procedures=5, decompose=False
+  [1/30]    66s  HIT T1082      -> T1082
+  [2/30]    79s      T1140      -> T1027
+  [3/30]    77s      T1070      -> T1649
+  [4/30]    68s      T1595.001  -> T1018, T1595
+  [5/30]    57s      T1105      -> T1055.002
+  [6/30]    97s  HIT T1036.005  -> T1059.005, T1218.012, T1037.001, T1036.005
+  [7/30]    54s      T1546.015  -> T1559.001
+  [8/30]    56s      T1105      -> T1078.002
+  [9/30]    55s      T1195.002  -> T1055.012
+  [10/30]    73s      T1059.005  -> T1137.001, T1059.010, T1218.005
+  [11/30]    70s      T1036.004  -> T1036.005, T1055.001
+  [12/30]    66s      T1112      -> T1546.010, T1012
+  [13/30]    60s  HIT T1005      -> T1005, T1039
+  [14/30]    54s      T1105      -> T1218.011
+  [15/30]    50s      T1068      -> T1587.004
+  [16/30]    47s  HIT T1484.001  -> T1484.001
+  [17/30]    54s  HIT T1218.010  -> T1218.010
+  [18/30]    53s  HIT T1070.004  -> T1070.004
+  [19/30]    95s      T1059.001  -> T1620, T1055.002, T1055.011, T1027.010
+  [20/30]    53s  HIT T1078.001  -> T1078.001
+  [21/30]    57s  HIT T1135      -> T1135, T1018
+  [22/30]    49s      T1018      -> T1087.002
+  [23/30]    69s      T1071      -> T1057, T1033, T1124
+  [24/30]    51s      T1105      -> T1496.001
+  [25/30]    78s  HIT T1071.003  -> T1071.003, T1080, T1048.003
+  [26/30]    74s  HIT T1105      -> T1071.002, T1608.001, T1105
+  [27/30]    54s      T1570      -> T1036.005
+  [28/30]    48s  HIT T1037.004  -> T1037.004
+  [29/30]    63s      T1105      -> T1055.001
+  [30/30]    50s  HIT T1566.002  -> T1566.002
+cases=30, exact_hit=0.400, family_hit=0.500, offered_hit=0.600, mean_selected=1.633, precision_lower_bound=0.297, llm_u
+sed=1.000, median_seconds=56.943, mean_seconds=62.643
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_full_qwen3emb_en_no
+decompose.csv
+took 32 min
+[exited with code 0]

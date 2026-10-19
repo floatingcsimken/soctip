@@ -1,4 +1,4 @@
-"""Mitigation ranking: which defences block the most probable next steps.
+"""Mitigation ranking: which defences block the most probable attacker steps.
 
     coverage(m) = sum of P(t) over all candidates t that m mitigates
 

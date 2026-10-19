@@ -10,13 +10,12 @@ assigned, which gives a labelled dataset for free.
 Each description has exactly one label, although it may describe more behaviour, so
 precision is a lower bound.
 
-Usage: python -m evaluation.extraction_eval --stage retrieval|full [--sample 30]
+Usage: python -m evaluation.extraction_eval --stage retrieval|candidates|full [--cases en|hu|hu-vague]
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import random
 import re
@@ -25,22 +24,15 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.analysis.patterns import load_pattern_store
 from app.config import settings
 from app.db import get_driver
-from app.analysis.patterns import load_pattern_store
-from app.ingest.attack_flow_import import (
-    _properties,
-    _slug,
-    _technique_id,
-    make_resolver,
-    revoked_technique_map,
-)
-from app.ingest.attack_import import load_attack_bundle, parse_bundle
+from app.ingest.attack_flow_import import action_technique, bundle_resolver, properties_of, slug
+from app.ingest.attack_import import load_attack_bundle
 from app.llm import unload_other_models
-from app.service import _build_extractor
+from app.service import build_extractor
 from evaluation.flow_leakage import leaked_patterns
-
-RESULTS_DIR = Path(__file__).parent / "results"
+from evaluation.results_io import RESULTS_DIR, write_csv
 HUNGARIAN_CASES = Path(__file__).parent / "data" / "extraction_hu.json"
 MIN_DESCRIPTION_CHARS = 30
 TECHNIQUE_ID = re.compile(r"\bT\d{4}(?:\.\d{3})?\b", re.IGNORECASE)
@@ -60,11 +52,11 @@ def load_cases(corpus_dir: Path, resolve) -> list[LabelledText]:
         for obj in json.loads(path.read_text(encoding="utf-8"))["objects"]:
             if obj["id"] != "action":
                 continue
-            technique = resolve(_technique_id(obj))
-            text = TECHNIQUE_ID.sub("", _properties(obj).get("description") or "")
+            technique = resolve(action_technique(obj))
+            text = TECHNIQUE_ID.sub("", properties_of(obj).get("description") or "")
             text = re.sub(r"\s+", " ", text).strip()
             if technique and len(text) >= MIN_DESCRIPTION_CHARS:
-                cases.setdefault((text, technique), LabelledText(_slug(path.stem), text, technique))
+                cases.setdefault((text, technique), LabelledText(slug(path.stem), text, technique))
     return list(cases.values())
 
 
@@ -109,8 +101,14 @@ def retrieval_metrics(cases: list[LabelledText], search) -> dict[str, float]:
     }
 
 
-def full_metrics(cases: list[LabelledText], extract) -> dict[str, float]:
-    """extract(case) -> ExtractionResult for the case's text."""
+def full_metrics(
+    cases: list[LabelledText], extract, case_lines: list[str] | None = None
+) -> dict[str, float]:
+    """extract(case) -> ExtractionResult for the case's text.
+
+    One line per case is printed and appended to case_lines, in the format
+    evaluation.compare_runs reads for paired tests.
+    """
     exact, family_hit, offered, selected_counts, precision, llm, seconds = [], [], [], [], [], [], []
     for number, case in enumerate(cases, start=1):
         started = time.perf_counter()
@@ -124,8 +122,11 @@ def full_metrics(cases: list[LabelledText], extract) -> dict[str, float]:
         selected_counts.append(len(selected))
         precision.append(selected.count(case.technique_id) / len(selected) if selected else 0.0)
         llm.append(result.llm_used)
-        print(f"  [{number}/{len(cases)}] {seconds[-1]:5.0f}s  {'HIT ' if exact[-1] else '    '}"
-              f"{case.technique_id:10} -> {', '.join(selected) or '-'}")
+        line = (f"  [{number}/{len(cases)}] {seconds[-1]:5.0f}s  {'HIT ' if exact[-1] else '    '}"
+                f"{case.technique_id:10} -> {', '.join(selected) or '-'}")
+        print(line)
+        if case_lines is not None:
+            case_lines.append(line)
     return {
         "cases": len(cases),
         "exact_hit": statistics.fmean(exact),
@@ -169,10 +170,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.cases == "en":
-        bundle = load_attack_bundle()
-        active = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
-        resolve = make_resolver(active, revoked_technique_map(bundle))
-        cases = load_cases(settings.data_dir / "attack-flow", resolve)
+        cases = load_cases(settings.attack_flow_dir, bundle_resolver(load_attack_bundle()))
         sample = random.Random(args.seed).sample(cases, min(args.sample, len(cases)))
     else:
         cases, sample = load_hungarian_cases(
@@ -186,7 +184,7 @@ def main() -> None:
         print("unloaded from memory:", ", ".join(freed))
 
     with get_driver() as driver:
-        extractor = _build_extractor(
+        extractor = build_extractor(
             driver,
             load_pattern_store(driver),
             args.procedures,
@@ -204,6 +202,7 @@ def main() -> None:
     def raw_search(case: LabelledText):
         return extractor.index.search(case.text, 15, excluded(case))
 
+    metrics: dict[str, float] = {}
     if args.stage == "retrieval":
         metrics = retrieval_metrics(cases, raw_search)
     elif args.stage == "candidates":
@@ -212,17 +211,23 @@ def main() -> None:
             **{f"raw_{k}": v for k, v in retrieval_metrics(sample, raw_search).items()},
             **retrieval_metrics(sample, lambda case: extractor.candidates(case.text, excluded(case))[1]),
         }
-    else:
-        metrics = full_metrics(sample, lambda case: extractor.extract(case.text, excluded(case)))
+    case_lines: list[str] = []
+    if args.stage == "full":
+        metrics = full_metrics(
+            sample, lambda case: extractor.extract(case.text, excluded(case)), case_lines
+        )
 
-    print(", ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in metrics.items()))
-    RESULTS_DIR.mkdir(exist_ok=True)
+    summary = ", ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in metrics.items())
+    print(summary)
     suffix = f"_{args.tag}" if args.tag else ""
+    if case_lines:
+        # Per-case results for paired comparisons: python -m evaluation.compare_runs A B
+        log = RESULTS_DIR / "logs" / f"extraction_{args.stage}{suffix}.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("\n".join([*case_lines, summary]) + "\n", encoding="utf-8", newline="\n")
+        print(f"Per-case results written to {log}")
     output = RESULTS_DIR / f"extraction_{args.stage}{suffix}.csv"
-    with output.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=metrics.keys())
-        writer.writeheader()
-        writer.writerow({k: round(v, 4) if isinstance(v, float) else v for k, v in metrics.items()})
+    write_csv(output, [metrics])
     print(f"Results written to {output}")
 
 

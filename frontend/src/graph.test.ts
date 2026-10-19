@@ -20,7 +20,7 @@ const ANALYSIS: AnalyzeResponse = {
   missed_steps: [candidate('M_STEP', [2, 4], 0.3, 'missed')],
   mitigations: [
     { id: 'M1', name: 'Blocks both', description: '', coverage: 1, covered_techniques: ['N1', 'N2'] },
-    { id: 'M2', name: 'Blocks one', description: '', coverage: 0.4, covered_techniques: ['N2'] },
+    { id: 'M2', name: 'Blocks two', description: '', coverage: 0.7, covered_techniques: ['N2', 'M_STEP'] },
     { id: 'M3', name: 'Blocks hidden', description: '', coverage: 0.1, covered_techniques: ['X'] },
   ],
 }
@@ -48,8 +48,8 @@ describe('buildGraph', () => {
     expect(node('N2').y).toBeGreaterThan(node('N1').y) // stacked in the same column
   })
 
-  it('connects mitigations to the next steps they block and flags the critical ones', () => {
-    expect(edges.map((e) => e.id).sort()).toEqual(['M1->N1', 'M1->N2', 'M2->N2'])
+  it('connects mitigations to the shown steps they block and flags the critical ones', () => {
+    expect(edges.map((e) => e.id).sort()).toEqual(['M1->N1', 'M1->N2', 'M2->M_STEP', 'M2->N2'])
     expect(node('M1').critical).toBe(true)
     expect(node('M2').critical).toBe(false)
     expect(node('M1').y).toBeGreaterThan(node('N2').y)

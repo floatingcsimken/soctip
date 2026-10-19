@@ -14,10 +14,10 @@ Usage: python -m evaluation.evaluate [--mode random|early|flow] [--fractions 0.1
 from __future__ import annotations
 
 import argparse
-import csv
 import math
 import random
 import statistics
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -34,6 +34,7 @@ from evaluation.flow_leakage import (
     leaked_patterns,
     related_flows,
 )
+from evaluation.results_io import RESULTS_DIR, write_csv
 
 KS = (5, 10, 20)
 # The most common techniques are "trivial" predictions: guessing them needs no
@@ -77,8 +78,9 @@ METHODS.update(
     }
 )
 BOOTSTRAP_SAMPLES = 10_000
-
-RESULTS_DIR = Path(__file__).parent / "results"
+# Experiment 9: an incident's platforms are those that at least half of its observed
+# techniques run on
+PLATFORM_SHARE = 0.5
 
 
 def recall_at_k(ranked: Sequence[str], relevant: set[str], k: int) -> float:
@@ -158,7 +160,9 @@ def evaluate(
 def _sequence_model(
     config: RankingConfig, training: Sequence[Flow], store: PatternStore
 ) -> SequenceModel | None:
-    return SequenceModel(training, store.techniques) if config.sequence_weight > 0 else None
+    if config.sequence_weight <= 0 or not training:
+        return None
+    return SequenceModel(training, store.techniques)
 
 
 def split_flow(flow: Flow, store: PatternStore, ratio: float) -> tuple[set[str], set[str]]:
@@ -170,6 +174,12 @@ def split_flow(flow: Flow, store: PatternStore, ratio: float) -> tuple[set[str],
     return observed, hidden
 
 
+def inferred_platforms(observed: set[str], store: PatternStore) -> set[str]:
+    """Platforms that at least PLATFORM_SHARE of the observed techniques run on."""
+    counts: Counter[str] = Counter(p for t in observed for p in store.techniques[t].platforms)
+    return {p for p, n in counts.items() if n >= PLATFORM_SHARE * len(observed)}
+
+
 def evaluate_flows(
     store: PatternStore,
     flows: Sequence[Flow],
@@ -178,8 +188,11 @@ def evaluate_flows(
     ratio: float,
     seed: int,
     remove_leaks: bool = True,
+    filter_platforms: bool = False,
 ) -> dict[str, float]:
-    return _average(flow_cases(store, flows, config, fraction, ratio, seed, remove_leaks))
+    return _average(
+        flow_cases(store, flows, config, fraction, ratio, seed, remove_leaks, filter_platforms)
+    )
 
 
 def flow_cases(
@@ -190,13 +203,16 @@ def flow_cases(
     ratio: float,
     seed: int,
     remove_leaks: bool = True,
+    filter_platforms: bool = False,
 ) -> dict[str, list[float]]:
     """Leave-one-flow-out on real incidents, in their true execution order.
 
     Patterns describing the same incident (evaluation/flow_leakage.py) are
     removed from the background store, and related flows from the sequence
-    model's training data, while a flow is tested. Returns per-flow metric values
-    (aligned by flow for precision@k and mrr) for paired comparisons.
+    model's training data, while a flow is tested. filter_platforms applies the
+    platform filter with the platforms inferred from the observed steps
+    (experiment 9). Returns per-flow metric values (aligned by flow for
+    precision@k and mrr) for paired comparisons.
     """
     background = subsample(store, fraction, random.Random(seed))
     metrics = _new_metrics()
@@ -207,7 +223,9 @@ def flow_cases(
         leaks = leaked_patterns(flow.id) if remove_leaks else ()
         related = related_flows(flow.id)
         sequence = _sequence_model(config, [f for f in flows if f.id not in related], store)
-        _score_case(metrics, Ranker(background.without(*leaks), config, sequence), observed, hidden)
+        platforms = inferred_platforms(observed, store) if filter_platforms else None
+        ranker = Ranker(background.without(*leaks), config, sequence)
+        _score_case(metrics, ranker, observed, hidden, platforms)
     return metrics
 
 
@@ -256,9 +274,14 @@ def _new_metrics() -> dict[str, list[float]]:
 
 
 def _score_case(
-    metrics: dict[str, list[float]], ranker: Ranker, observed: set[str], hidden: set[str]
+    metrics: dict[str, list[float]],
+    ranker: Ranker,
+    observed: set[str],
+    hidden: set[str],
+    platforms: set[str] | None = None,
 ) -> None:
-    ranked = [c.technique_id for c in ranker.rank({t: 1.0 for t in observed}).candidates]
+    result = ranker.rank({t: 1.0 for t in observed}, platforms)
+    ranked = [c.technique_id for c in result.candidates]
     metrics["mrr"].append(reciprocal_rank(ranked, hidden))
     for k in KS:
         metrics[f"recall@{k}"].append(recall_at_k(ranked, hidden, k))
@@ -283,6 +306,11 @@ def main() -> None:
         action="store_true",
         help="flow mode: keep patterns of the same incident in the store (to measure leakage)",
     )
+    parser.add_argument(
+        "--filter-platforms",
+        action="store_true",
+        help="flow mode: filter by the platforms inferred from the observed steps (experiment 9)",
+    )
     parser.add_argument("--ratio", type=float, default=0.3, help="observed share of techniques")
     parser.add_argument("--fractions", type=float, nargs="+", default=[0.1, 0.25, 0.5, 1.0])
     parser.add_argument("--seeds", type=int, default=3)
@@ -302,7 +330,14 @@ def main() -> None:
     def run(config: RankingConfig, fraction: float, seed: int) -> dict[str, float]:
         if args.mode == "flow":
             return evaluate_flows(
-                store, flows, config, fraction, args.ratio, seed, remove_leaks=not args.keep_leaks
+                store,
+                flows,
+                config,
+                fraction,
+                args.ratio,
+                seed,
+                remove_leaks=not args.keep_leaks,
+                filter_platforms=args.filter_platforms,
             )
         return evaluate(
             store, config, fraction, args.ratio, args.mode, seed, args.min_techniques, flows
@@ -333,16 +368,9 @@ def main() -> None:
                 f"  nP@10={averaged['novel_precision@10']:.3f}±{spread['novel_precision@10_std']:.3f}"
             )
 
-    RESULTS_DIR.mkdir(exist_ok=True)
     suffix = f"_{args.tag}" if args.tag else ""
     output = RESULTS_DIR / f"ranking_{args.mode}{suffix}.csv"
-    with output.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows(
-            {key: round(value, 4) if isinstance(value, float) else value for key, value in row.items()}
-            for row in rows
-        )
+    write_csv(output, rows)
     print(f"Results written to {output}")
 
     if args.mode == "flow" and "popularity" in args.methods:
@@ -355,7 +383,14 @@ def _report_confidence_intervals(
     """Paired bootstrap CIs against popularity on the full store (flow mode only)."""
     def cases(method: str) -> dict[str, list[float]]:
         return flow_cases(
-            store, flows, METHODS[method], 1.0, args.ratio, args.first_seed, not args.keep_leaks
+            store,
+            flows,
+            METHODS[method],
+            1.0,
+            args.ratio,
+            args.first_seed,
+            not args.keep_leaks,
+            args.filter_platforms,
         )
 
     baseline = cases("popularity")
@@ -386,13 +421,7 @@ def _report_confidence_intervals(
             f"{row['precision@10_high']:+.3f}]  dMRR={row['mrr']:+.3f} [{row['mrr_low']:+.3f}, "
             f"{row['mrr_high']:+.3f}]"
         )
-    with output.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows(
-            {key: round(value, 4) if isinstance(value, float) else value for key, value in row.items()}
-            for row in rows
-        )
+    write_csv(output, rows)
     print(f"Confidence intervals written to {output}")
 
 

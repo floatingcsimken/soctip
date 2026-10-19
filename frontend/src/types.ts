@@ -29,6 +29,15 @@ export interface ExtractResponse {
   translation: string
 }
 
+export type ExtractStage = 'decompose' | 'search' | 'select'
+
+/** One line of /api/extract/stream. */
+export interface ExtractEvent {
+  stage?: ExtractStage
+  result?: ExtractResponse
+  error?: string
+}
+
 export interface Candidate {
   technique_id: string
   name: string
@@ -75,5 +84,4 @@ export interface Observed {
   name: string
   confidence: number
   source: 'llm' | 'search' | 'manual'
-  reason?: string
 }

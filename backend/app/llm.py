@@ -58,7 +58,7 @@ class LLMError(RuntimeError):
 
 
 class ChatClient(Protocol):
-    def complete(self, system: str, user: str) -> str: ...
+    """Structured output only: the model never writes free text for the user (F8)."""
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]: ...
 
@@ -77,31 +77,24 @@ class OllamaChatClient:
     ) -> None:
         self.base_url, self.model, self.timeout, self.keep_alive = base_url, model, timeout, keep_alive
 
-    def _chat(self, system: str, user: str, response_format: dict[str, Any] | None = None) -> str:
+    def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": self.model,
             "stream": False,
             "keep_alive": self.keep_alive,
             "options": {"temperature": 0, "seed": SEED},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "format": schema,  # Ollama structured output (JSON schema)
         }
-        if response_format is not None:
-            payload["format"] = response_format  # Ollama structured output (JSON schema)
         if _family(self.model) in THINKING_MODELS:
             payload["think"] = False
         try:
             with _OLLAMA_LOCK:
                 response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
             response.raise_for_status()
-            return response.json()["message"]["content"]
+            content = response.json()["message"]["content"]
         except (httpx.HTTPError, KeyError, ValueError) as error:
             raise LLMError(f"chat request to {self.model} failed: {error}") from error
-
-    def complete(self, system: str, user: str) -> str:
-        return self._chat(system, user)
-
-    def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
-        content = self._chat(system, user, schema)
         try:
             return json.loads(content)
         except json.JSONDecodeError as error:

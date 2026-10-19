@@ -423,3 +423,37 @@ details summary {
   color: var(--muted);
   margin-bottom: 0.4rem;
 }
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.6rem;
+  margin: 0;
+}
+
+.summary dt {
+  margin: 0;
+}
+
+.summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--muted);
+}
+
+.stages .active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stages .done {
+  color: var(--good);
+}

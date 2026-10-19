@@ -11,21 +11,23 @@ Many techniques have no ATT&CK mitigation at all, so the ceiling (hidden techniq
 mitigated by *any* mitigation) is reported too.
 
 Methods (mitigation score = sum of P(t) over the counted candidates it mitigates):
-    ranking:                    our ranking, next-phase candidates, top 20 (the app so far)
+    ranking:                    our ranking, next-phase candidates, top 20 (first version)
     ranking_all_phases:         all candidates: the phase split rests on ATT&CK tactic
                                 order, which is not a timeline (experiment 6)
     ranking_full_distribution:  all next-phase candidates: the expected number of blocked
                                 steps is a sum over the whole distribution, not the top 20
-    ranking_all_phases_full:    both
+    ranking_all_phases_full:    both; what the application uses (experiment 10)
     popularity:                 incident-independent popularity ranking, all candidates
     static:                     the mitigations covering the most ATT&CK techniques
+
+Every method is compared with static, and the application's method with popularity
+(paired bootstrap over the incidents).
 
 Usage: python -m evaluation.mitigation_eval
 """
 
 from __future__ import annotations
 
-import csv
 import random
 import statistics
 from collections.abc import Sequence
@@ -33,14 +35,16 @@ from collections.abc import Sequence
 from app.analysis.flows import Flow, load_flows
 from app.analysis.mitigation import Mitigation, load_mitigations, rank_mitigations
 from app.analysis.patterns import PatternStore, load_pattern_store
-from app.analysis.ranking import Ranker, RankingConfig
+from app.analysis.ranking import Ranker, RankingConfig, RankingResult
 from app.analysis.sequence import SequenceModel
 from app.db import get_driver
-from evaluation.evaluate import RESULTS_DIR, paired_bootstrap, split_flow
+from evaluation.evaluate import paired_bootstrap, split_flow
 from evaluation.flow_leakage import leaked_patterns, related_flows
+from evaluation.results_io import RESULTS_DIR, write_csv
 
 KS = (1, 3, 5)
 RATIO = 0.3
+APP_METHOD = "ranking_all_phases_full"
 
 
 def coverage(mitigations: Sequence[Mitigation], hidden: set[str]) -> float:
@@ -61,10 +65,10 @@ def evaluate(
     # (ranking config, which candidates count, how many) per method
     everything = len(store.techniques)
     methods = {
-        "ranking": (RankingConfig(), "next", 20),  # the app's first version
+        "ranking": (RankingConfig(), "next", 20),
         "ranking_all_phases": (RankingConfig(), "all", 20),
         "ranking_full_distribution": (RankingConfig(), "next", everything),
-        "ranking_all_phases_full": (RankingConfig(), "all", everything),
+        APP_METHOD: (RankingConfig(), "all", everything),
         "popularity": (RankingConfig(model="knn", k=0, sequence_weight=0.0), "all", everything),
     }
     results: dict[str, dict[str, list[float]]] = {
@@ -79,11 +83,12 @@ def evaluate(
         background = store.without(*leaked_patterns(flow.id))
         related = related_flows(flow.id)
         sequence = SequenceModel([f for f in flows if f.id not in related], store.techniques)
-        rankers: dict[RankingConfig, object] = {}
+        ranked_by_config: dict[RankingConfig, RankingResult] = {}
         for name, (config, phases, top_n) in methods.items():
-            if config not in rankers:
-                rankers[config] = Ranker(background, config, sequence).rank({t: 1.0 for t in observed})
-            result = rankers[config]
+            if config not in ranked_by_config:
+                ranker = Ranker(background, config, sequence)
+                ranked_by_config[config] = ranker.rank({t: 1.0 for t in observed})
+            result = ranked_by_config[config]
             candidates = result.next_steps if phases == "next" else result.candidates
             ranked = [s.mitigation for s in rank_mitigations(candidates, mitigations, top_n=top_n)]
             for k in KS:
@@ -92,6 +97,15 @@ def evaluate(
             results["static"][f"coverage@{k}"].append(coverage(static[:k], hidden))
         results["ceiling"]["coverage"].append(len(hidden & any_mitigation) / len(hidden))
     return results
+
+
+def _compare(
+    row: dict, values: dict[str, list[float]], baseline: dict[str, list[float]], prefix: str,
+    rng: random.Random,
+) -> None:
+    for k in KS:
+        mean, low, high = paired_bootstrap(values[f"coverage@{k}"], baseline[f"coverage@{k}"], rng)
+        row.update({f"{prefix}@{k}": mean, f"{prefix}@{k}_low": low, f"{prefix}@{k}_high": high})
 
 
 def main() -> None:
@@ -109,13 +123,9 @@ def main() -> None:
     rng = random.Random(0)
     rows = []
     for name in [n for n in results if n != "ceiling"]:
-        row = {"method": name}
-        for k in KS:
-            values = results[name][f"coverage@{k}"]
-            row[f"coverage@{k}"] = statistics.fmean(values)
-            if name != "static":
-                mean, low, high = paired_bootstrap(values, results["static"][f"coverage@{k}"], rng)
-                row.update({f"delta@{k}": mean, f"delta@{k}_low": low, f"delta@{k}_high": high})
+        row = {"method": name, **{f"coverage@{k}": statistics.fmean(results[name][f"coverage@{k}"]) for k in KS}}
+        if name != "static":
+            _compare(row, results[name], results["static"], "delta", rng)
         rows.append(row)
         print(
             f"{name:26} "
@@ -127,15 +137,17 @@ def main() -> None:
             )
         )
 
-    RESULTS_DIR.mkdir(exist_ok=True)
+    # Is the incident-specific ranking better than popularity here? (experiment 10)
+    app_row = next(row for row in rows if row["method"] == APP_METHOD)
+    _compare(app_row, results[APP_METHOD], results["popularity"], "vs_popularity", random.Random(0))
+    print(f"{APP_METHOD} vs popularity: " + "  ".join(
+        f"cov@{k} {app_row[f'vs_popularity@{k}']:+.3f} [{app_row[f'vs_popularity@{k}_low']:+.3f}, "
+        f"{app_row[f'vs_popularity@{k}_high']:+.3f}]"
+        for k in KS
+    ))
+
     output = RESULTS_DIR / "mitigation_flow.csv"
-    fields = sorted({key for row in rows for key in row}, key=lambda f: (f != "method", f))
-    with output.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(
-            {k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()} for row in rows
-        )
+    write_csv(output, rows)
     print(f"Results written to {output}")
 
 

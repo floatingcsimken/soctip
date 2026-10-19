@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
+import { DEFAULT_LIMITS } from '../graph'
+import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, Tactic } from '../types'
 import { GraphView } from './GraphView'
 
@@ -23,6 +25,17 @@ export function Results({ result, tactics, loading, error }: Props) {
 
   return (
     <div className={`results ${loading ? 'stale' : ''}`} aria-busy={loading}>
+      <dl className="summary card">
+        {summarize(result, tactics).map((item) => (
+          <div key={item.label}>
+            <dt className="muted small">{item.label}</dt>
+            <dd>
+              {item.id && <span className="tid">{item.id}</span>} {item.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
       <GraphView analysis={result} tactics={tactics} />
 
       <CandidateTable
@@ -34,15 +47,15 @@ export function Results({ result, tactics, loading, error }: Props) {
       <section className="card">
         <h2>Kritikus védekezési pontok</h2>
         <p className="muted small">
-          Mitigációk aszerint, hogy várhatóan hány lépést blokkolnak a támadás folytatásából (a legvalószínűbbek
-          elöl).
+          Mitigációk aszerint, hogy a valószínű lépések közül (következők és nem látottak) várhatóan hányat
+          blokkolnak. A lefedettség ez a várható lépésszám.
         </p>
         {result.mitigations.length === 0 ? (
-          <p className="muted">Nincs a következő lépésekhez kapcsolódó mitigáció.</p>
+          <p className="muted">Nincs a valószínű lépésekhez kapcsolódó mitigáció.</p>
         ) : (
           <ol className="mitigations">
             {result.mitigations.map((m, index) => (
-              <li key={m.id} className={index < 3 ? 'critical' : ''}>
+              <li key={m.id} className={index < DEFAULT_LIMITS.critical ? 'critical' : ''}>
                 <div>
                   <span className="tid">{m.id}</span> <strong>{m.name}</strong>
                   <span className="muted small"> – lefedettség {formatCoverage(m.coverage)}</span>

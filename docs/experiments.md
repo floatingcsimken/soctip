@@ -294,6 +294,11 @@ platformok, amelyeken a megfigyelt technikák legalább fele fut.
 | Szűrés nélkül | 0,161 | 0,472 |
 | Szűréssel | 0,161 | 0,472 |
 
+(Alkalmazott modell: hibrid + sorrend-modell, γ = 0,5. Parancs: `evaluate --mode flow --fractions
+1.0 --seeds 1 --methods hybrid hybrid_sequence_0.5 [--filter-platforms]`. Kiegészítő ellenőrzés a
+mérés beépítésekor: sorrend-modell nélkül, a sima hibriden a szűrés kissé javít, P@10 0,129 →
+0,134, MRR 0,374 → 0,396; 38 incidensen ez nem tekinthető kimutatott különbségnek.)
+
 **Megfigyelés:** nincs hatás – a technikák többsége több platformon fut, így a kikövetkeztetett
 platformhalmaz 38-ból 19 esetben „Linux + Windows + macOS”, a többiben még tágabb.
 
@@ -319,7 +324,8 @@ minden incidenshez ugyanaz. ([mitigation_eval.py](../backend/evaluation/mitigati
 | Statikus | 0,189 | 0,378 | 0,456 | – |
 
 cov@5 vs. statikus: saját +0,121 [+0,073; +0,168]. Saját vs. popularitás (páros): cov@1
-−0,011 [−0,035; +0,009], cov@3 −0,008 [−0,045; +0,024], cov@5 +0,029 [+0,000; +0,065].
+−0,011 [−0,035; +0,009], cov@3 −0,008 [−0,045; +0,024], cov@5 +0,029 [+0,000; +0,065]. (Mindkét
+összevetést a szkript számolja; a CSV `delta@k` és `vs_popularity@k` oszlopai.)
 
 **Megfigyelések:**
 

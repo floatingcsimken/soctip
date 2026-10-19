@@ -32,6 +32,24 @@ def test_hungarian_set_matches_english_sample():
     assert all(c.text and c.technique_id.startswith("T") for c in cases + vague)
 
 
+def test_full_metrics_writes_case_lines_readable_by_compare_runs(tmp_path):
+    from evaluation.compare_runs import load_run
+    from evaluation.extraction_eval import LabelledText, full_metrics
+    from app.extraction.extractor import ExtractedTechnique, ExtractionResult
+
+    def extract(case):
+        picked = [ExtractedTechnique("T1059.001", "PowerShell", 0.9, "", "llm")] if "power" in case.text else []
+        return ExtractionResult(picked, [], True)
+
+    cases = [LabelledText("f", "powershell used", "T1059.001"), LabelledText("f", "rdp login", "T1021.001")]
+    lines: list[str] = []
+    metrics = full_metrics(cases, extract, lines)
+    assert metrics["exact_hit"] == 0.5
+    log = tmp_path / "run.log"
+    log.write_text("\n".join(lines), encoding="utf-8")
+    assert [c.hit() for c in load_run(str(log))] == [True, False]
+
+
 def test_rank_of():
     assert rank_of("b", ["a", "b"]) == 2
     assert rank_of("x", ["a"]) is None

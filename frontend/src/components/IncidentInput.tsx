@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { ApiError, api } from '../api'
-import type { ExtractResponse } from '../types'
+import type { ExtractResponse, ExtractStage } from '../types'
 
 interface Props {
   onExtracted: (result: ExtractResponse) => void
 }
 
+const STAGES: { stage: ExtractStage; label: string }[] = [
+  { stage: 'decompose', label: 'Fordítás, lépésekre bontás' },
+  { stage: 'search', label: 'Keresés a technikák között' },
+  { stage: 'select', label: 'Kiválasztás' },
+]
+
 export function IncidentInput({ onExtracted }: Props) {
   const [text, setText] = useState('')
   const [running, setRunning] = useState(false)
+  const [stage, setStage] = useState<ExtractStage | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const controller = useRef<AbortController | null>(null)
 
-  // The local model runs on CPU and takes about a minute: show that it is working
+  // The local model runs on CPU and takes 30-70 s: show that it is working, and where
   useEffect(() => {
     if (!running) return
     const started = Date.now()
@@ -25,16 +32,19 @@ export function IncidentInput({ onExtracted }: Props) {
   async function extract() {
     controller.current = new AbortController()
     setRunning(true)
+    setStage(null)
     setElapsed(0)
     setError(null)
     try {
-      onExtracted(await api.extract(text, controller.current.signal))
+      onExtracted(await api.extractWithProgress(text, setStage, controller.current.signal))
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) setError(describeError(e))
     } finally {
       setRunning(false)
     }
   }
+
+  const current = STAGES.findIndex((s) => s.stage === stage)
 
   return (
     <section className="card">
@@ -56,7 +66,7 @@ export function IncidentInput({ onExtracted }: Props) {
         {running && (
           <>
             <span className="muted small" role="status">
-              Felismerés folyamatban… {elapsed} s (lokális modell, kb. 1 perc)
+              Felismerés folyamatban… {elapsed} s (lokális modell, általában 30–70 s)
             </span>
             <button type="button" className="secondary" onClick={() => controller.current?.abort()}>
               Mégse
@@ -64,6 +74,15 @@ export function IncidentInput({ onExtracted }: Props) {
           </>
         )}
       </div>
+      {running && (
+        <ol className="stages small" aria-label="A felismerés lépései">
+          {STAGES.map((s, index) => (
+            <li key={s.stage} className={index < current ? 'done' : index === current ? 'active' : ''}>
+              {s.label}
+            </li>
+          ))}
+        </ol>
+      )}
       {error && <p className="error">{error}</p>}
     </section>
   )

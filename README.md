@@ -94,13 +94,17 @@ MCP-klienshez (pl. asszisztens vagy IDE az analyst gépén) stdio-n csatlakozik.
 npm test
 ```
 
-A kiértékelés módjait és eredményeit a [kísérleti napló](docs/experiments.md) írja le.
+A kiértékelés módjait és eredményeit a [kísérleti napló](docs/experiments.md) írja le; azt, hogy
+melyik kísérlet melyik commiton és paranccsal reprodukálható, a [meresek.md](docs/meresek.md).
 
 ## Megjegyzések
 
 - Windowson mindenhol `127.0.0.1`-et használunk: a `localhost` először IPv6-on próbálkozik, ami
   kérésenként ~2 s késést okoz.
-- A helyi modell CPU-n lassú (egy technika-felismerés kb. 1 perc); az elemzés ~60 ms.
+- A helyi modell CPU-n lassú (egy technika-felismerés 30–70 s), ezért a felület lépésenként
+  mutatja, hol tart (`/api/extract/stream`); az elemzés ~60 ms.
+- A Neo4j portjai csak a helyi gépen (`127.0.0.1`) nyílnak meg. A `docker-compose.yml` változása
+  után a konténert újra kell indítani: `docker compose up -d`.
 - Adatforrások: [MITRE ATT&CK](https://attack.mitre.org) és a
   [MITRE CTID Attack Flow](https://github.com/center-for-threat-informed-defense/attack-flow) korpusz
   (rögzített commit, lásd `backend/app/config.py`).

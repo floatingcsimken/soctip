@@ -3,6 +3,7 @@ import random
 import pytest
 
 from evaluation.evaluate import (
+    inferred_platforms,
     nested_selection,
     paired_bootstrap,
     precision_at_k,
@@ -109,3 +110,17 @@ def test_related_flows_and_patterns():
 def test_subsample_keeps_requested_share(store):
     assert len(subsample(store, 0.5, random.Random(0)).patterns) == 2
     assert subsample(store, 1.0, random.Random(0)) is store
+
+
+def test_inferred_platforms_need_half_of_the_observed_techniques(store):
+    # T2: Windows, T3: Windows + Linux, T4: Linux
+    assert inferred_platforms({"T2", "T3"}, store) == {"Windows", "Linux"}
+    assert inferred_platforms({"T2", "T3", "T1"}, store) == {"Windows"}  # Linux: 1 of 3
+
+
+def test_write_csv_rounds_and_unions_columns(tmp_path):
+    from evaluation.results_io import write_csv
+
+    path = tmp_path / "out" / "r.csv"
+    write_csv(path, [{"method": "a", "p": 0.123456}, {"method": "b", "q": 1}])
+    assert path.read_text(encoding="utf-8").splitlines() == ["method,p,q", "a,0.1235,", "b,,1"]

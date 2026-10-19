@@ -12,7 +12,7 @@ from typing import Any
 
 from neo4j import Driver
 
-from app.ingest.attack_import import _attack_id
+from app.ingest.attack_import import attack_id_of
 from app.llm import EmbeddingClient
 
 # Asymmetric search: some embedding models expect a task prefix or instruction
@@ -164,7 +164,7 @@ def procedure_examples(bundle: dict[str, Any], per_technique: int) -> dict[str, 
     ids: dict[str, tuple[str, int]] = {}
     for obj in bundle["objects"]:
         if obj["type"] in kinds and not obj.get("revoked") and not obj.get("x_mitre_deprecated"):
-            attack_id = _attack_id(obj)
+            attack_id = attack_id_of(obj)
             if attack_id:
                 ids[obj["id"]] = (attack_id, kinds[obj["type"]])
 

@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, ExtractResponse, Tactic, Technique } from './types'
+import type { AnalyzeResponse, ExtractEvent, ExtractResponse, ExtractStage, Tactic, Technique } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
@@ -20,16 +20,50 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await response.json().catch(() => null)
     throw new ApiError(response.status, body?.detail)
   }
-  return response.json() as Promise<T>
+  return response
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>
+}
+
+/** Complete lines of newline-delimited JSON in buffer, and the unfinished rest. */
+export function splitLines(buffer: string): { lines: string[]; rest: string } {
+  const parts = buffer.split('\n')
+  const rest = parts.pop() ?? ''
+  return { lines: parts.filter((line) => line.trim()), rest }
+}
+
+/** Follows /api/extract/stream: onStage for every started step, then the result. */
+async function extractWithProgress(
+  text: string,
+  onStage: (stage: ExtractStage) => void,
+  signal?: AbortSignal,
+): Promise<ExtractResponse> {
+  const response = await send('/api/extract/stream', {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+    signal,
+  })
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    const { lines, rest } = splitLines(buffer + value)
+    buffer = rest
+    for (const line of lines) {
+      const event = JSON.parse(line) as ExtractEvent
+      if (event.stage) onStage(event.stage)
+      if (event.error) throw new ApiError(503, event.error)
+      if (event.result) return event.result
+    }
+  }
+  throw new ApiError(500, 'A felismerés váratlanul megszakadt.')
 }
 
 export const api = {
-  extract: (text: string, signal?: AbortSignal) =>
-    request<ExtractResponse>('/api/extract', {
-      method: 'POST',
-      body: JSON.stringify({ text }),
-      signal,
-    }),
+  extractWithProgress,
 
   analyze: (
     observed: { technique_id: string; confidence: number }[],

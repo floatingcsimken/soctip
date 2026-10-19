@@ -7,7 +7,8 @@ class Settings(BaseSettings):
     # .env is looked up both in backend/ and in the repository root
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
-    neo4j_uri: str = "bolt://localhost:7687"
+    # 127.0.0.1, not localhost: on Windows localhost tries IPv6 first (~2 s per connection)
+    neo4j_uri: str = "bolt://127.0.0.1:7687"
     neo4j_user: str = "neo4j"
     neo4j_password: str = "socpassword"
 
@@ -22,13 +23,19 @@ class Settings(BaseSettings):
 
     # Local LLM via Ollama (ADR 0003); 127.0.0.1 avoids the IPv6 localhost delay on Windows
     ollama_url: str = "http://127.0.0.1:11434"
-    # Only used for technique extraction (structured output); docs/experiments.md, F6-F8
+    # Only used for technique extraction (structured output); docs/experiments.md, F6, F7, F9
     chat_model: str = "qwen3:4b-instruct-2507-q4_K_M"
     # Multilingual; best retrieval in English and Hungarian (docs/experiments.md, F4-F5)
     embedding_model: str = "qwen3-embedding:0.6b"
     llm_timeout_seconds: float = 300.0
     ollama_keep_alive: str = "30m"  # keep the model loaded between requests
     embedding_cache_dir: Path = Path("data/cache")  # one file per embedding model
+    # ATT&CK procedure examples added to the search index per technique (0 = off);
+    # docs/experiments.md, F3: needed by the plain-language decomposition
+    procedure_examples_per_technique: int = 5
+    # Step 1 of the extraction (translate + split into actions); off = one LLM call less,
+    # but then Hungarian input does worse than English (docs/experiments.md, F5)
+    extraction_decompose: bool = True
 
     @property
     def attack_stix_url(self) -> str:
@@ -40,12 +47,10 @@ class Settings(BaseSettings):
     @property
     def attack_bundle_path(self) -> Path:
         return self.data_dir / f"enterprise-attack-{self.attack_version}.json"
-    # ATT&CK procedure examples added to the search index per technique (0 = off);
-    # docs/experiments.md, F3: needed by the plain-language decomposition
-    procedure_examples_per_technique: int = 5
-    # Step 1 of the extraction (translate + split into actions); off = one LLM call less,
-    # but then Hungarian input does worse than English (docs/experiments.md, F5)
-    extraction_decompose: bool = True
+
+    @property
+    def attack_flow_dir(self) -> Path:
+        return self.data_dir / "attack-flow"
 
 
 settings = Settings()

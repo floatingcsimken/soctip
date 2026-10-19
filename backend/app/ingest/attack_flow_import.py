@@ -27,7 +27,7 @@ from neo4j import Driver
 
 from app.config import settings
 from app.db import get_driver
-from app.ingest.attack_import import _attack_id, load_attack_bundle, parse_bundle
+from app.ingest.attack_import import attack_id_of, load_attack_bundle, parse_bundle
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ class ParsedFlow:
 def revoked_technique_map(bundle: dict[str, Any]) -> dict[str, str]:
     """Map revoked technique IDs to their replacement, following revoked-by chains."""
     attack_ids = {
-        obj["id"]: _attack_id(obj) for obj in bundle["objects"] if obj["type"] == "attack-pattern"
+        obj["id"]: attack_id_of(obj) for obj in bundle["objects"] if obj["type"] == "attack-pattern"
     }
     revoked_by = {
         obj["source_ref"]: obj["target_ref"]
@@ -73,13 +73,19 @@ def make_resolver(active_ids: set[str], revoked: dict[str, str]) -> Resolver:
     return resolve
 
 
-def _properties(obj: dict[str, Any]) -> dict[str, Any]:
+def bundle_resolver(bundle: dict[str, Any]) -> Resolver:
+    """Resolver to the active techniques of an ATT&CK bundle, following revocations."""
+    active_ids = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
+    return make_resolver(active_ids, revoked_technique_map(bundle))
+
+
+def properties_of(obj: dict[str, Any]) -> dict[str, Any]:
     return dict(obj.get("properties", []))
 
 
-def _technique_id(action: dict[str, Any]) -> str:
+def action_technique(action: dict[str, Any]) -> str:
     """Older files use "technique_id", newer ones a "ttp" list of [key, value] pairs."""
-    props = _properties(action)
+    props = properties_of(action)
     return props.get("technique_id") or dict(props.get("ttp") or []).get("technique") or ""
 
 
@@ -123,7 +129,7 @@ def parse_flow(data: dict[str, Any], flow_id: str, resolve: Resolver) -> ParsedF
     technique: dict[str, str] = {}
     for obj in objects:
         if obj["id"] == "action":
-            resolved = resolve(_technique_id(obj))
+            resolved = resolve(action_technique(obj))
             if resolved:
                 technique[obj["instance"]] = resolved
 
@@ -145,7 +151,7 @@ def parse_flow(data: dict[str, Any], flow_id: str, resolve: Resolver) -> ParsedF
     position = {a: tuple(reversed(layout.get(a, (0, 0)))) for a in technique}  # (y, x)
     order = _order(list(technique), action_edges, position)
 
-    meta = next((_properties(o) for o in objects if o["id"] == "flow"), {})
+    meta = next((properties_of(o) for o in objects if o["id"] == "flow"), {})
     return ParsedFlow(
         id=flow_id,
         name=meta.get("name") or flow_id,
@@ -160,7 +166,7 @@ def parse_flow(data: dict[str, Any], flow_id: str, resolve: Resolver) -> ParsedF
     )
 
 
-def _slug(name: str) -> str:
+def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
@@ -221,16 +227,13 @@ def load(driver: Driver, flows: list[ParsedFlow]) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    bundle = load_attack_bundle()
-    active_ids = {t["id"] for t in parse_bundle(bundle).nodes["Technique"]}
-    resolve = make_resolver(active_ids, revoked_technique_map(bundle))
-
+    resolve = bundle_resolver(load_attack_bundle())
     paths = fetch_corpus(
-        settings.data_dir / "attack-flow", settings.attack_flow_contents_api, settings.attack_flow_ref
+        settings.attack_flow_dir, settings.attack_flow_contents_api, settings.attack_flow_ref
     )
     flows = []
     for path in paths:
-        flow = parse_flow(json.loads(path.read_text(encoding="utf-8")), _slug(path.stem), resolve)
+        flow = parse_flow(json.loads(path.read_text(encoding="utf-8")), slug(path.stem), resolve)
         if flow.steps:
             flows.append(flow)
         else:

@@ -11,11 +11,10 @@ from collections.abc import Callable
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import BaseModel, Field
 
-from app.api.convert import analysis_response, extract_response, technique_out
+from app.api.convert import analysis_response, extract_response, observed_confidences, technique_out
 from app.api.main import load_from_neo4j
-from app.api.schemas import AnalyzeResponse, ExtractResponse, TechniqueOut
+from app.api.schemas import AnalyzeResponse, ExtractResponse, ObservedTechnique, TechniqueOut
 from app.service import AnalysisService, ExtractionUnavailableError, UnknownTechniquesError
 
 INSTRUCTIONS = (
@@ -25,13 +24,8 @@ INSTRUCTIONS = (
     "probably happened unnoticed, and the most effective mitigations, each with its evidence "
     "(probability, how many times more likely than average, similar known attackers). The ranking "
     "is a deterministic algorithm over ATT&CK and real incident sequences; only extraction uses a "
-    "local language model, which takes about a minute on CPU."
+    "local language model, which takes 30-70 seconds on CPU."
 )
-
-
-class ObservedTechnique(BaseModel):
-    technique_id: str = Field(description="ATT&CK technique ID, e.g. T1558.003")
-    confidence: float = Field(1.0, gt=0, le=1, description="How sure the observation is")
 
 
 def create_server(load_service: Callable[[], AnalysisService] = load_from_neo4j) -> MCPServer:
@@ -43,9 +37,6 @@ def create_server(load_service: Callable[[], AnalysisService] = load_from_neo4j)
         if not loaded:
             loaded.append(load_service())
         return loaded[0]
-
-    def observed_of(techniques: list[ObservedTechnique]) -> dict[str, float]:
-        return {t.technique_id.strip().upper(): t.confidence for t in techniques}
 
     @server.tool()
     def search_techniques(query: str, limit: int = 10) -> list[TechniqueOut]:
@@ -59,7 +50,7 @@ def create_server(load_service: Callable[[], AnalysisService] = load_from_neo4j)
         """Rank likely next attacker steps, probably missed steps, critical mitigations and
         similar known attackers for the observed techniques. Fast and deterministic.
         platforms (e.g. ["Windows"]) drops techniques of other platforms."""
-        svc, observed = service(), observed_of(techniques)
+        svc, observed = service(), observed_confidences(techniques)
         try:
             return analysis_response(svc, observed, svc.analyze(observed, platforms or None))
         except UnknownTechniquesError as error:
@@ -68,8 +59,8 @@ def create_server(load_service: Callable[[], AnalysisService] = load_from_neo4j)
     @server.tool()
     def extract_techniques(text: str) -> ExtractResponse:
         """Map free text (alert, log excerpt, analyst's note; Hungarian or English) to ATT&CK
-        techniques with confidence and reason, plus close suggestions. Uses the local language
-        model: about a minute on CPU. Results should be confirmed before analyze_incident."""
+        techniques with confidence and a short reason, plus close suggestions. Uses the local
+        language model: 30-70 seconds on CPU. Results should be confirmed before analyze_incident."""
         try:
             return extract_response(service().extract(text))
         except ExtractionUnavailableError as error:

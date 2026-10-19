@@ -5,15 +5,19 @@ Run: uvicorn app.api.main:app --reload   (from backend/, Neo4j running)
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import queue
+import threading
+from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 
-from app.api.convert import analysis_response, extract_response, technique_out
+from app.api.convert import analysis_response, extract_response, observed_confidences, technique_out
 from app.api.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
+    ExtractEvent,
     ExtractRequest,
     ExtractResponse,
     TacticOut,
@@ -38,9 +42,6 @@ def create_app(load_service: Callable[[], AnalysisService] = load_from_neo4j) ->
 
     def service(request: Request) -> AnalysisService:
         return request.app.state.service
-
-    def observed_of(body: AnalyzeRequest) -> dict[str, float]:
-        return {o.technique_id.strip().upper(): o.confidence for o in body.observed}
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -67,9 +68,35 @@ def create_app(load_service: Callable[[], AnalysisService] = load_from_neo4j) ->
         except ExtractionUnavailableError as error:
             raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
 
+    @app.post("/api/extract/stream")
+    def extract_stream(request: Request, body: ExtractRequest) -> StreamingResponse:
+        """The same as /api/extract, as newline-delimited JSON: one {"stage": ...} line
+        when each step starts (the extraction takes 30-70 s on CPU), then {"result": ...}
+        or {"error": ...}."""
+        svc = service(request)
+        if svc.extractor is None:
+            raise HTTPException(503, "Technique extraction unavailable: no embedding model")
+        events: queue.Queue[ExtractEvent | None] = queue.Queue()
+
+        def run() -> None:
+            try:
+                result = svc.extract(body.text, lambda stage: events.put(ExtractEvent(stage=stage)))
+                events.put(ExtractEvent(result=extract_response(result)))
+            except ExtractionUnavailableError as error:
+                events.put(ExtractEvent(error=f"Technique extraction unavailable: {error}"))
+            finally:
+                events.put(None)
+
+        def lines() -> Iterator[str]:
+            while (event := events.get()) is not None:
+                yield event.model_dump_json(exclude_none=True) + "\n"
+
+        threading.Thread(target=run, daemon=True).start()
+        return StreamingResponse(lines(), media_type="application/x-ndjson")
+
     @app.post("/api/analyze")
     def analyze(request: Request, body: AnalyzeRequest) -> AnalyzeResponse:
-        svc, observed = service(request), observed_of(body)
+        svc, observed = service(request), observed_confidences(body.observed)
         try:
             result = svc.analyze(observed, body.platforms or None)
         except UnknownTechniquesError as error:

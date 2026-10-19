@@ -1,0 +1,3 @@
+raw_cases=30, raw_hit@1=0.233, raw_hit@5=0.267, raw_recall@15=0.367, raw_family_recall@15=0.433, cases=30, hit@1=0.133, hit@5=0.400, recall@15=0.467, family_recall@15=0.533
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_candidates_decomposed.csv
+[exited with code 0]

@@ -1,6 +1,7 @@
 # ADR 0003 – Lokális LLM: Ollama + Qwen 2.5
 
-**Státusz:** elfogadva
+**Státusz:** elfogadva, módosítva (F4–F7, F9. kísérlet: jelenleg `qwen3:4b-instruct-2507` és
+`qwen3-embedding:0.6b`)
 
 ## Kontextus
 
@@ -29,7 +30,7 @@ Négy modell összevetése a technika-felismerésen (magyar készlet, 60 eset): 
 Foundation-Sec-8B szignifikánsan jobb a `qwen2.5:7b`-nél, egymástól nem különböznek; a
 **`qwen3:4b-instruct-2507`** ezektől nem mutathatóan rosszabb, de 1,7-szer gyorsabb. Mivel a
 modell a magyarázó szerep elvetése után csak felismerést végez (ADR 0002), a generatív modell a
-`qwen3:4b-instruct-2507`.
+`qwen3:4b-instruct-2507`. Egy többnyelvű alternatíva (`gemma3:4b`) sem volt jobb (F9).
 
 ## Alternatívák
 

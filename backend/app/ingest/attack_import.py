@@ -60,11 +60,11 @@ class ParsedAttack:
     relationships: list[Relationship] = field(default_factory=list)
 
 
-def _is_active(obj: dict[str, Any]) -> bool:
+def is_active(obj: dict[str, Any]) -> bool:
     return not obj.get("revoked", False) and not obj.get("x_mitre_deprecated", False)
 
 
-def _attack_id(obj: dict[str, Any]) -> str | None:
+def attack_id_of(obj: dict[str, Any]) -> str | None:
     """Return the ATT&CK ID (e.g. T1558.003, G0016) of a STIX object."""
     for ref in obj.get("external_references", []):
         if ref.get("source_name") == "mitre-attack":
@@ -99,7 +99,7 @@ def parse_bundle(bundle: dict[str, Any]) -> ParsedAttack:
     Revoked and deprecated objects are skipped, together with every
     relationship pointing to them.
     """
-    objects = [obj for obj in bundle.get("objects", []) if _is_active(obj)]
+    objects = [obj for obj in bundle.get("objects", []) if is_active(obj)]
     parsed = ParsedAttack()
     stix_to_node: dict[str, tuple[str, str]] = {}  # STIX id -> (label, ATT&CK id)
     tactic_by_shortname: dict[str, str] = {}
@@ -112,7 +112,7 @@ def parse_bundle(bundle: dict[str, Any]) -> ParsedAttack:
                 tactic_order[tactic_ref] = index
             continue
         label = LABELS.get(obj["type"])
-        attack_id = _attack_id(obj)
+        attack_id = attack_id_of(obj)
         if label is None or attack_id is None:
             continue
         props = _node_properties(obj, attack_id)

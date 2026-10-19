@@ -13,7 +13,8 @@ tapasztalt. Szükség van LLM-, embedding- és gráfkezelésre, illetve később
 - **Backend:** Python + FastAPI – az AI/ML, Neo4j és MCP ökoszisztéma itt a legérettebb.
 - **Frontend:** React + TypeScript (Vite), gráf-vizualizáció Cytoscape.js-szel.
 - **Felépítés:** egyetlen központi mag (import, felismerés, rangsor, magyarázat),
-  amelyet vékony rétegek használnak: REST API (web UI) és később MCP szerver.
+  amelyet vékony rétegek használnak: REST API (web UI) és később MCP szerver. (A magyarázat
+  később kikerült, lásd ADR 0002.)
 
 ## Alternatívák
 

@@ -9,8 +9,13 @@ from dataclasses import dataclass
 from neo4j import Driver
 
 from app.analysis.flows import Flow, load_flows
+from app.analysis.mitigation import Mitigation, MitigationScore, load_mitigations, rank_mitigations
+from app.analysis.patterns import PatternStore, TechniqueInfo, load_pattern_store
+from app.analysis.ranking import Candidate, Ranker, RankingConfig
+from app.analysis.sequence import SequenceModel
+from app.analysis.similarity import Match
 from app.config import settings
-from app.extraction.extractor import ExtractionResult, TechniqueExtractor
+from app.extraction.extractor import ExtractionResult, Progress, TechniqueExtractor, no_progress
 from app.extraction.index import (
     TechniqueIndex,
     cache_file,
@@ -21,15 +26,10 @@ from app.extraction.index import (
 )
 from app.ingest.attack_import import load_attack_bundle
 from app.llm import LLMError, OllamaChatClient, OllamaEmbeddingClient
-from app.analysis.mitigation import Mitigation, MitigationScore, load_mitigations, rank_mitigations
-from app.analysis.patterns import PatternStore, TechniqueInfo, load_pattern_store
-from app.analysis.ranking import Candidate, Ranker, RankingConfig
-from app.analysis.sequence import SequenceModel
-from app.analysis.similarity import Match
 
 log = logging.getLogger(__name__)
 
-TACTICS_QUERY ="MATCH (t:Tactic) RETURN t.id AS id, t.name AS name, t.order AS order ORDER BY order"
+TACTICS_QUERY = "MATCH (t:Tactic) RETURN t.id AS id, t.name AS name, t.order AS order ORDER BY order"
 
 
 @dataclass(frozen=True)
@@ -83,14 +83,14 @@ class AnalysisService:
             flows=load_flows(driver),
             mitigations=load_mitigations(driver),
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
-            extractor=_build_extractor(driver, store),
+            extractor=build_extractor(driver, store),
         )
 
-    def extract(self, text: str) -> ExtractionResult:
+    def extract(self, text: str, progress: Progress = no_progress) -> ExtractionResult:
         if self.extractor is None:
             raise ExtractionUnavailableError("the embedding model was not reachable at startup")
         try:
-            return self.extractor.extract(text)
+            return self.extractor.extract(text, progress=progress)
         except LLMError as error:  # the search itself needs the embedding model
             raise ExtractionUnavailableError(str(error)) from error
 
@@ -128,7 +128,7 @@ class AnalysisService:
         return sorted({p for info in self.store.techniques.values() for p in info.platforms})
 
 
-def _build_extractor(
+def build_extractor(
     driver: Driver,
     store: PatternStore,
     procedures_per_technique: int = settings.procedure_examples_per_technique,

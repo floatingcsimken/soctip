@@ -52,9 +52,6 @@ class FakeChat:
         self.schemas: list[dict] = []
         self.queries: list[str] = []
 
-    def complete(self, system: str, user: str) -> str:
-        raise AssertionError("the extractor only uses structured output")
-
     def complete_json(self, system: str, user: str, schema: dict) -> dict:
         self.schemas.append(schema)
         if self.fail:
@@ -210,3 +207,18 @@ def test_falls_back_when_llm_answer_is_malformed(index):
 def test_empty_text_gives_empty_result(index):
     result = _extractor(index, FakeChat()).extract("   ")
     assert result.techniques == [] and not result.llm_used
+
+
+def test_progress_reports_only_the_steps_that_run(index):
+    def stages(extractor) -> list[str]:
+        seen: list[str] = []
+        extractor.extract("powershell scripts", progress=seen.append)
+        return seen
+
+    selection = {"techniques": [{"id": "T1059.001", "confidence": 0.9, "reason": "r"}]}
+    assert stages(_extractor(index, FakeChat(behaviors=["powershell"], selection=selection))) == [
+        "decompose", "search", "select"
+    ]
+    assert stages(_extractor(index, FakeChat(fail=True))) == ["decompose", "search"]  # LLM down
+    plain = TechniqueExtractor(index, FakeChat(selection=selection), NAMES, TEXTS, decompose=False)
+    assert stages(plain) == ["search", "select"]

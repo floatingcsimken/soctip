@@ -1,6 +1,6 @@
 # ADR 0002 – A rangsort saját algoritmus adja, az LLM kinyer és magyaráz
 
-**Státusz:** elfogadva
+**Státusz:** elfogadva, módosítva (F8. kísérlet: az LLM már nem magyaráz)
 
 ## Kontextus
 
@@ -29,4 +29,4 @@ marad meg.
 ## Következmények
 
 A rangsor offline kiértékelhető (recall@k) LLM nélkül is; az LLM minősége csak a
-felismerést és a magyarázatot befolyásolja.
+felismerést befolyásolja (a magyarázó szerep elvetése óta).

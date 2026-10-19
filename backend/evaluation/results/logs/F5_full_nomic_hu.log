@@ -1,0 +1,38 @@
+=== nomic_hu_decompose ===
+60 cases, 30 in the LLM sample; embedding=nomic-embed-text, chat=qwen2.5:7b, procedures=5, decompose=True
+  [1/30]   100s  HIT T1082      -> T1082
+  [2/30]    99s      T1140      -> T1688, T1548
+  [3/30]    78s      T1070      -> T1554
+  [4/30]    86s      T1595.001  -> T1595
+  [5/30]    75s      T1105      -> T1055.002
+  [6/30]   129s      T1036.005  -> T1036.003, T1546.012
+  [7/30]   115s      T1546.015  -> T1559.001, T1546.008, T1558.003
+  [8/30]   109s      T1105      -> T1564.006
+  [9/30]   146s      T1195.002  -> T1546.010, T1550.003, T1055.012
+  [10/30]   124s  HIT T1059.005  -> T1059.005, T1137.001, T1564.007
+  [11/30]   153s      T1036.004  -> T1055.001, T1556.007
+  [12/30]   119s      T1112      -> T1547, T1546.012, T1037.001
+  [13/30]    69s      T1005      -> -
+  [14/30]    93s      T1105      -> T1090.004
+  [15/30]    99s      T1068      -> T1210, T1587.004
+  [16/30]    69s      T1484.001  -> T1484
+  [17/30]    71s  HIT T1218.010  -> T1218.010
+  [18/30]    95s  HIT T1070.004  -> T1070.004
+  [19/30]   102s      T1059.001  -> T1055.002, T1620
+  [20/30]    98s  HIT T1078.001  -> T1078.001, T1210, T1584.008
+  [21/30]    64s  HIT T1135      -> T1135
+  [22/30]    86s      T1018      -> T1087.002, T1055
+  [23/30]    79s      T1071      -> T1055
+  [24/30]    94s      T1105      -> T1567.002
+  [25/30]   109s  HIT T1071.003  -> T1020, T1080, T1071.003
+  [26/30]   113s      T1105      -> T1570
+  [27/30]   101s      T1570      -> T1036.003, T1003.001
+  [28/30]    93s  HIT T1037.004  -> T1037.004, T1547
+  [29/30]    80s      T1105      -> T1036.003
+  [30/30]   114s  HIT T1566.002  -> T1566.002, T1608.005
+cases=30, exact_hit=0.300, family_hit=0.433, offered_hit=0.400, mean_selected=1.667, precision_lower_bound=0.200, llm_u
+sed=1.000, median_seconds=98.590, mean_seconds=98.753
+Results written to C:\Users\bbnltp\Documents\diplomamunka\kód\backend\evaluation\results\extraction_full_nomic_hu_decom
+pose.csv
+took 49 min
+[exited with code 0]
