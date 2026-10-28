@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { ApiError, api } from '../api'
-import type { ExtractResponse, ExtractStage } from '../types'
+import { type AlertTag, tagsText } from '../tagPicker'
+import type { ExtractResponse, ExtractStage, Tactic } from '../types'
+import { TagPicker } from './TagPicker'
 
 interface Props {
+  tactics: Tactic[]
   onExtracted: (result: ExtractResponse) => void
 }
 
@@ -13,9 +16,9 @@ const STAGES: { stage: ExtractStage; label: string }[] = [
   { stage: 'select', label: 'Kiválasztás' },
 ]
 
-export function IncidentInput({ onExtracted }: Props) {
+export function IncidentInput({ tactics, onExtracted }: Props) {
   const [text, setText] = useState('')
-  const [tags, setTags] = useState('')
+  const [tags, setTags] = useState<AlertTag[]>([])
   const [running, setRunning] = useState(false)
   const [stage, setStage] = useState<ExtractStage | null>(null)
   const [elapsed, setElapsed] = useState(0)
@@ -37,7 +40,7 @@ export function IncidentInput({ onExtracted }: Props) {
     setElapsed(0)
     setError(null)
     try {
-      onExtracted(await api.extractWithProgress({ text, tags }, setStage, controller.current.signal))
+      onExtracted(await api.extractWithProgress({ text, tags: tagsText(tags) }, setStage, controller.current.signal))
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) setError(describeError(e))
     } finally {
@@ -61,22 +64,15 @@ export function IncidentInput({ onExtracted }: Props) {
         rows={6}
         placeholder="Pl.: Egy nem adminisztrátori fiók SPN információkat kérdezett le az Active Directoryból…"
       />
-      <label className="field small">
-        A riasztás ATT&amp;CK tagjei (ha vannak)
-        <input
-          type="text"
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          placeholder="Pl.: attack.t1558.003, attack.credential_access"
-          spellCheck={false}
-        />
-      </label>
+      <h3>A riasztás ATT&amp;CK tagjei (ha vannak)</h3>
       <p className="muted small">
         A detekciós szabályok (pl. Sigma, SIEM, EDR) tagjeiből a technikák modell nélkül, teljes
-        megbízhatósággal kerülnek be; a taktika-tagek a felismerést segítik.
+        megbízhatósággal kerülnek be; a taktika-tagek a felismerést segítik. A legördülő listában
+        egy betű leütésével az első ilyen nevű elemre ugorhatsz.
       </p>
+      <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
       <div className="row">
-        <button type="button" disabled={(!usesModel && !tags.trim()) || running} onClick={extract}>
+        <button type="button" disabled={(!usesModel && tags.length === 0) || running} onClick={extract}>
           {usesModel ? 'Technikák felismerése' : 'Tagek felvétele'}
         </button>
         {running && usesModel && (

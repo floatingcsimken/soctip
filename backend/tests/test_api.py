@@ -40,6 +40,13 @@ def test_technique_search_by_id_and_name(client):
     assert client.get("/api/techniques", params={"q": ""}).status_code == 422
 
 
+def test_technique_catalog_lists_every_technique_without_descriptions(client, store):
+    catalog = client.get("/api/techniques/catalog").json()
+    assert [t["id"] for t in catalog] == sorted(store.techniques)
+    assert {t["id"]: t["parent"] for t in catalog}["T5.001"] == "T5"
+    assert all(t["description"] == "" for t in catalog)
+
+
 def test_analyze_returns_ranked_steps_and_mitigations(client):
     response = client.post(
         "/api/analyze", json={"observed": [{"technique_id": "t1", "confidence": 0.9}]}

@@ -79,6 +79,8 @@ export const api = {
   searchTechniques: (query: string, signal?: AbortSignal) =>
     request<Technique[]>(`/api/techniques?q=${encodeURIComponent(query)}&limit=12`, { signal }),
 
+  techniqueCatalog: () => request<Technique[]>('/api/techniques/catalog'),
+
   platforms: () => request<string[]>('/api/platforms'),
 
   tactics: () => request<Tactic[]>('/api/tactics'),

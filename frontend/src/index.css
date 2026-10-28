@@ -480,6 +480,40 @@ details summary {
   color: var(--text);
 }
 
+.field select {
+  font: inherit;
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  max-width: 100%;
+}
+
+.row.tight {
+  margin-top: 0;
+  gap: 0.5rem;
+}
+
+.row.tight select {
+  flex: 1;
+  min-width: 0;
+}
+
+.selected-tags {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+}
+
+.selected-tags .chip {
+  cursor: default;
+}
+
+.selected-tags button.icon {
+  margin-left: 0;
+}
+
 button.link {
   background: none;
   border: none;

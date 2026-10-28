@@ -69,6 +69,12 @@ def create_app(
         svc = service(request)
         return [technique_out(info, svc.descriptions.get(info.id, "")) for info in svc.search_techniques(q, limit)]
 
+    @app.get("/api/techniques/catalog")
+    def technique_catalog(request: Request) -> list[TechniqueOut]:
+        """Every technique without its description: the tag picker loads it once."""
+        store = service(request).store
+        return [technique_out(store.techniques[t]) for t in sorted(store.techniques)]
+
     @app.post("/api/extract")
     def extract(request: Request, body: ExtractRequest) -> ExtractResponse:
         try:

@@ -78,7 +78,7 @@ export default function App() {
       </header>
       <main className="layout">
         <div className="column">
-          <IncidentInput onExtracted={handleExtracted} />
+          <IncidentInput tactics={tactics} onExtracted={handleExtracted} />
           <ObservedList
             observed={observed}
             suggestions={suggestions}
