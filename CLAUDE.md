@@ -28,3 +28,12 @@ lépésekről, mitigációk, interaktív gráf-vizualizáció.
 - A rangsort determinisztikus algoritmus adja; az LLM csak technikát ismer fel, strukturált
   kimenettel – szabad szöveget nem generál a felhasználónak (ADR 0002, F8. kísérlet).
 - LLM/embedding hívások csak a cserélhető interfészen keresztül (ADR 0003).
+
+## Szakdolgozat terjedelme
+
+- A dolgozat (`dokumentum/`) összesen kb. **50 oldal**.
+- Ennek **60–70%-a** (kb. 30–35 oldal) a saját munkáról szól: adatok, tervezés,
+  implementáció, mérések és eredmények.
+- A fennmaradó kb. 15–20 oldalon osztozik a bevezetés, az irodalmi áttekintés és az
+  összegzés. Az irodalmi áttekintés tömör marad: csak azt tárgyalja, amire a rendszer
+  épül, vagy ami a döntéseit indokolja.
