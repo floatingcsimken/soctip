@@ -135,9 +135,3 @@ function missedOrder(c: Candidate, current: number): number {
   const earlier = c.tactic_orders.filter((o) => o < current)
   return earlier.length ? Math.max(...earlier) : Math.min(...c.tactic_orders, 99)
 }
-
-/** Link to the official ATT&CK page of a technique (T1059.001) or mitigation (M1026). */
-export function attackUrl(id: string): string {
-  if (id.startsWith('M')) return `https://attack.mitre.org/mitigations/${id}/`
-  return `https://attack.mitre.org/techniques/${id.replace('.', '/')}/`
-}

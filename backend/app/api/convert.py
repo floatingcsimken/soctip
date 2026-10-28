@@ -18,7 +18,9 @@ from app.api.schemas import (
     SimilarPatternOut,
     TechniqueOut,
 )
+from app.explain import explain_extracted
 from app.extraction.extractor import ExtractedTechnique, ExtractionResult
+from app.extraction.index import display_description
 from app.service import AnalysisResult, AnalysisService
 
 
@@ -27,13 +29,14 @@ def observed_confidences(techniques: Iterable[ObservedTechnique]) -> dict[str, f
     return {t.technique_id.strip().upper(): t.confidence for t in techniques}
 
 
-def technique_out(info: TechniqueInfo) -> TechniqueOut:
+def technique_out(info: TechniqueInfo, description: str = "") -> TechniqueOut:
     return TechniqueOut(
         id=info.id,
         name=info.name,
         parent=info.parent,
         tactic_orders=list(info.tactic_orders),
         platforms=list(info.platforms),
+        description=description,
     )
 
 
@@ -51,10 +54,14 @@ def analysis_response(
             supporting_patterns=[
                 PatternRef(id=p, name=service.pattern_names.get(p, p)) for p in c.supporting_patterns
             ],
+            description=service.descriptions.get(c.technique_id, ""),
+            explanation=result.explanations.get(c.technique_id, []),
         )
 
     return AnalyzeResponse(
-        observed=[technique_out(service.store.techniques[t]) for t in observed],
+        observed=[
+            technique_out(service.store.techniques[t], service.descriptions.get(t, "")) for t in observed
+        ],
         similar_patterns=[
             SimilarPatternOut(
                 id=m.pattern.id,
@@ -71,7 +78,7 @@ def analysis_response(
             MitigationOut(
                 id=s.mitigation.id,
                 name=s.mitigation.name,
-                description=s.mitigation.description,
+                description=display_description(s.mitigation.description),
                 coverage=s.coverage,
                 covered_techniques=list(s.covered_techniques),
             )
@@ -81,19 +88,23 @@ def analysis_response(
 
 
 def extract_response(result: ExtractionResult) -> ExtractResponse:
-    def out(e: ExtractedTechnique) -> ExtractedTechniqueOut:
+    def out(e: ExtractedTechnique, chosen: bool) -> ExtractedTechniqueOut:
         return ExtractedTechniqueOut(
             technique_id=e.technique_id,
             name=e.name,
             confidence=e.confidence,
             reason=e.reason,
             source=e.source,
+            explanation=explain_extracted(e, chosen, result.llm_used),
         )
 
     return ExtractResponse(
-        techniques=[out(e) for e in result.techniques],
-        suggestions=[out(e) for e in result.suggestions],
+        techniques=[out(e, True) for e in result.techniques],
+        suggestions=[out(e, False) for e in result.suggestions],
         llm_used=result.llm_used,
         behaviors=result.behaviors,
         translation=result.translation,
+        truncated=result.truncated,
+        tactic_tags=result.tactic_tags,
+        unknown_tags=result.unknown_tags,
     )

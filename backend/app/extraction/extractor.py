@@ -12,6 +12,10 @@
    so no action is crowded out by another with higher similarity scores.
 3. Select: the LLM picks only candidates the text gives evidence for, with a
    confidence and a short English reason; the JSON schema only allows candidate IDs.
+   ATT&CK tactics the alert is tagged with (app.extraction.tags) are passed as a hint.
+
+Every result keeps its search evidence (the search that matched it best), so the
+analyst can see why it was found (app.explain).
 
 If the LLM is unavailable or answers badly, the best search hits are returned
 instead and marked as such, so the analyst always gets a starting point.
@@ -19,14 +23,14 @@ instead and marked as such, so the analyst always gets a starting point.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from app.config import settings
 from app.extraction.index import TechniqueIndex
 from app.llm import ChatClient, LLMError
 
-MAX_TEXT_CHARS = 4000
 MAX_BEHAVIORS = 5
 CANDIDATE_COUNT = 15
 FALLBACK_COUNT = 3
@@ -54,7 +58,10 @@ BEHAVIOR_SCHEMA: dict[str, Any] = {
     "required": ["translation", "behaviors"],
 }
 
-Source = Literal["llm", "search"]
+# "llm": chosen by the model; "search": closest description only; "tag": alert tag
+Source = Literal["llm", "search", "tag"]
+# Which search found a technique best: an action sentence, the translation or the text
+MatchKind = Literal["action", "translation", "text", "tag"]
 # Called when a step starts, so a slow (CPU) extraction can show where it is
 Stage = Literal["decompose", "search", "select"]
 Progress = Callable[[Stage], None]
@@ -71,15 +78,28 @@ class ExtractedTechnique:
     confidence: float
     reason: str
     source: Source
+    match_kind: MatchKind = "text"
+    matched: str = ""  # the search query (action sentence, ...) or the tag that found it
+    similarity: float = 0.0  # of the best search hit
 
 
 @dataclass(frozen=True)
 class ExtractionResult:
     techniques: list[ExtractedTechnique] = field(default_factory=list)
     suggestions: list[ExtractedTechnique] = field(default_factory=list)  # close, not chosen
-    llm_used: bool = False
+    llm_used: bool | None = False  # None: no text to read, only tags
     behaviors: list[str] = field(default_factory=list)  # English sentences used for the search
     translation: str = ""
+    truncated: bool = False  # longer than max_chars: only the start of the text was read
+    tactic_tags: list[str] = field(default_factory=list)
+    unknown_tags: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _Hit:
+    score: float  # in the merged candidate list (from the search that found it first)
+    best: float  # best score over all searches
+    query: str  # the search with the best score
 
 
 def _selection_schema(candidate_ids: list[str]) -> dict[str, Any]:
@@ -111,18 +131,26 @@ class TechniqueExtractor:
         names: Mapping[str, str],
         descriptions: Mapping[str, str],
         decompose: bool = True,
+        max_chars: int = settings.extraction_max_chars,
     ) -> None:
         """decompose=False skips step 1 (one LLM call instead of two): the search then
         runs on the original text only, which needs a multilingual embedding model."""
         self.index, self.chat = index, chat
         self.names, self.descriptions = names, descriptions
-        self.decompose = decompose
+        self.decompose, self.max_chars = decompose, max_chars
 
     def extract(
-        self, text: str, exclude_sources: Collection[str] = (), progress: Progress = no_progress
+        self,
+        text: str,
+        exclude_sources: Collection[str] = (),
+        progress: Progress = no_progress,
+        tactic_hints: Sequence[str] = (),
     ) -> ExtractionResult:
-        """exclude_sources: procedure-example sources to ignore (evaluation only)."""
-        text = text.strip()[:MAX_TEXT_CHARS]
+        """exclude_sources: procedure-example sources to ignore (evaluation only);
+        tactic_hints: names of the tactics the alert is tagged with."""
+        text = text.strip()
+        truncated = len(text) > self.max_chars
+        text = text[: self.max_chars]
         if not text:
             return ExtractionResult()
 
@@ -130,26 +158,29 @@ class TechniqueExtractor:
             progress("decompose")
         translation, behaviors, llm_available = self._decompose(text)
         progress("search")
-        hits = self._search(text, [*behaviors, translation], exclude_sources)
+        hits = self._merge(text, [*behaviors, translation], exclude_sources)
         selected: list[ExtractedTechnique] = []
         if llm_available:
             progress("select")
             try:
-                selected = self._select(text, behaviors, [t for t, _ in hits])
+                selected = self._select(text, behaviors, hits, tactic_hints)
             except (LLMError, KeyError, TypeError, ValueError):
                 llm_available = False
         if not llm_available:
-            selected = [self._from_search(t, score) for t, score in hits[:FALLBACK_COUNT]]
+            fallback = list(hits.items())[:FALLBACK_COUNT]
+            selected = [self._from_search(t, hit, text, behaviors) for t, hit in fallback]
 
         chosen = {s.technique_id for s in selected}
-        suggestions = [self._from_search(t, s) for t, s in hits if t not in chosen][:SUGGESTION_COUNT]
-        return ExtractionResult(selected, suggestions, llm_available, behaviors, translation)
+        suggestions = [self._from_search(t, h, text, behaviors) for t, h in hits.items() if t not in chosen]
+        return ExtractionResult(
+            selected, suggestions[:SUGGESTION_COUNT], llm_available, behaviors, translation, truncated
+        )
 
     def candidates(
         self, text: str, exclude_sources: Collection[str] = ()
     ) -> tuple[list[str], list[tuple[str, float]]]:
         """Behaviours and search candidates only, without the selection step (evaluation)."""
-        text = text.strip()[:MAX_TEXT_CHARS]
+        text = text.strip()[: self.max_chars]
         translation, behaviors, _ = self._decompose(text)
         return behaviors, self._search(text, [*behaviors, translation], exclude_sources)
 
@@ -168,25 +199,46 @@ class TechniqueExtractor:
     def _search(
         self, text: str, queries: list[str], exclude_sources: Collection[str] = ()
     ) -> list[tuple[str, float]]:
+        return [(t, hit.score) for t, hit in self._merge(text, queries, exclude_sources).items()]
+
+    def _merge(
+        self, text: str, queries: list[str], exclude_sources: Collection[str] = ()
+    ) -> dict[str, _Hit]:
         """Round-robin over one search per query (actions, translation) and the original text."""
         unique = list(dict.fromkeys(q for q in [*queries, text] if q))
         result_lists = [self.index.search(query, CANDIDATE_COUNT, exclude_sources) for query in unique]
-        merged: dict[str, float] = {}
+        best: dict[str, tuple[float, str]] = {}
+        for query, hits in zip(unique, result_lists):
+            for technique, score in hits:
+                if technique not in best or score > best[technique][0]:
+                    best[technique] = (score, query)
+        merged: dict[str, _Hit] = {}
         for rank in range(CANDIDATE_COUNT):
             for hits in result_lists:
                 if rank < len(hits) and hits[rank][0] not in merged:
-                    merged[hits[rank][0]] = hits[rank][1]
+                    technique, score = hits[rank]
+                    merged[technique] = _Hit(score, *best[technique])
                 if len(merged) == CANDIDATE_COUNT:
-                    return list(merged.items())
-        return list(merged.items())
+                    return merged
+        return merged
 
-    def _select(self, text: str, behaviors: list[str], candidates: list[str]) -> list[ExtractedTechnique]:
+    def _select(
+        self,
+        text: str,
+        behaviors: list[str],
+        hits: Mapping[str, _Hit],
+        tactic_hints: Sequence[str] = (),
+    ) -> list[ExtractedTechnique]:
+        candidates = list(hits)
         lines = "\n".join(
             f"{t} | {self.names[t]} | {self.descriptions.get(t, '')[:CANDIDATE_DESCRIPTION_CHARS]}"
             for t in candidates
         )
         listed = "\n".join(f"- {b}" for b in behaviors)
-        prompt = f"Incident text:\n{text}\n\nActions:\n{listed}\n\nCandidates:\n{lines}"
+        prompt = f"Incident text:\n{text}\n\nActions:\n{listed}\n\n"
+        if tactic_hints:
+            prompt += f"The alert is tagged with these ATT&CK tactics: {', '.join(tactic_hints)}\n\n"
+        prompt += f"Candidates:\n{lines}"
         answer = self.chat.complete_json(SELECT_PROMPT, prompt, _selection_schema(candidates))
 
         allowed = set(candidates)
@@ -197,16 +249,34 @@ class TechniqueExtractor:
                 continue  # the schema should prevent this; never trust it
             confidence = min(1.0, max(0.05, float(item["confidence"])))
             if technique not in best or confidence > best[technique].confidence:
+                hit = hits[technique]
                 best[technique] = ExtractedTechnique(
-                    technique, self.names[technique], confidence, str(item["reason"])[:200], "llm"
+                    technique,
+                    self.names[technique],
+                    confidence,
+                    str(item["reason"])[:200],
+                    "llm",
+                    _kind(hit.query, text, behaviors),
+                    hit.query,
+                    hit.best,
                 )
         return sorted(best.values(), key=lambda e: (-e.confidence, e.technique_id))
 
-    def _from_search(self, technique: str, score: float) -> ExtractedTechnique:
+    def _from_search(self, technique: str, hit: _Hit, text: str, behaviors: list[str]) -> ExtractedTechnique:
         return ExtractedTechnique(
             technique,
             self.names[technique],
-            round(min(1.0, max(0.05, score)), 2),
+            round(min(1.0, max(0.05, hit.score)), 2),
             "closest technique description",
             "search",
+            _kind(hit.query, text, behaviors),
+            hit.query,
+            hit.best,
         )
+
+
+def _kind(query: str, text: str, behaviors: list[str]) -> MatchKind:
+    """Which search a query was; an action sentence wins if it equals the text."""
+    if query in behaviors:
+        return "action"
+    return "text" if query == text else "translation"

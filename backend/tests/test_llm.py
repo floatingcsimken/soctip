@@ -31,7 +31,7 @@ def test_chat_requests_are_reproducible_and_serialized(monkeypatch):
         return _Response('{"ok": true}')
 
     monkeypatch.setattr(httpx, "post", fake_post)
-    client = OllamaChatClient(model="qwen2.5:7b")
+    client = OllamaChatClient(model="qwen2.5:7b", num_ctx=8192)
     threads = [threading.Thread(target=client.complete_json, args=("s", "u", {})) for _ in range(3)]
     for thread in threads:
         thread.start()
@@ -39,7 +39,7 @@ def test_chat_requests_are_reproducible_and_serialized(monkeypatch):
         thread.join()
 
     assert overlaps[0] == 1  # never two requests at the same time
-    assert all(p["options"] == {"temperature": 0, "seed": llm.SEED} for p in payloads)
+    assert all(p["options"] == {"temperature": 0, "seed": llm.SEED, "num_ctx": 8192} for p in payloads)
     assert all("think" not in p for p in payloads)  # qwen2.5 has no thinking mode
 
 

@@ -156,6 +156,12 @@ def main() -> None:
     parser.add_argument("--embedding-model", default=settings.embedding_model)
     parser.add_argument("--chat-model", default=settings.chat_model)
     parser.add_argument(
+        "--chat-provider",
+        choices=("ollama", "anthropic", "openrouter"),
+        default="ollama",
+        help="where the chat model runs (requirement B3); the search stays local",
+    )
+    parser.add_argument(
         "--no-decompose", action="store_true", help="skip the translate/split LLM step"
     )
     parser.add_argument(
@@ -177,9 +183,11 @@ def main() -> None:
             HUNGARIAN_CASES, vague=args.cases == "hu-vague", all_in_sample=args.hu_all
         )
     print(f"{len(cases)} cases, {len(sample)} in the LLM sample; embedding={args.embedding_model}, "
-          f"chat={args.chat_model}, procedures={args.procedures}, decompose={not args.no_decompose}")
+          f"chat={args.chat_provider}:{args.chat_model}, procedures={args.procedures}, "
+          f"decompose={not args.no_decompose}")
 
-    freed = unload_other_models({args.chat_model, args.embedding_model})
+    local = {args.embedding_model} | ({args.chat_model} if args.chat_provider == "ollama" else set())
+    freed = unload_other_models(local)
     if freed:
         print("unloaded from memory:", ", ".join(freed))
 
@@ -191,6 +199,7 @@ def main() -> None:
             args.embedding_model,
             args.chat_model,
             decompose=not args.no_decompose,
+            chat_provider=args.chat_provider,
         )
     if extractor is None:
         raise SystemExit("Ollama is not reachable")
@@ -217,6 +226,14 @@ def main() -> None:
             sample, lambda case: extractor.extract(case.text, excluded(case)), case_lines
         )
 
+    usage = getattr(extractor.chat, "usage", None)  # billed tokens of a cloud model
+    if usage is not None:
+        metrics |= {
+            "requests": usage.requests,
+            "input_tokens": usage.input_tokens,
+            "output_tokens": usage.output_tokens,
+            "reasoning_tokens": usage.reasoning_tokens,
+        }
     summary = ", ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in metrics.items())
     print(summary)
     suffix = f"_{args.tag}" if args.tag else ""

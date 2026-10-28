@@ -86,6 +86,12 @@ class SequenceModel:
         # A technique in several tactics can collect mass from each; keep it a probability
         return {t: min(1.0, p / weight_sum) for t, p in total.items()}
 
+    def followed(self, before: str, technique: str) -> tuple[int, int]:
+        """(incidents where technique came after before, incidents with any step after
+        before): the exact-technique evidence, for explanations."""
+        level = self._levels[0]
+        return level.after.get(before, {}).get(technique, 0), level.occurrences.get(before, 0)
+
     def _after(self, technique: str, prior: Mapping[str, float]) -> dict[str, float]:
         result: defaultdict[str, float] = defaultdict(float)
         remaining = 1.0

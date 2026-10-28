@@ -1,5 +1,8 @@
 from pathlib import Path
 
+from typing import Literal
+
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,11 +35,24 @@ class Settings(BaseSettings):
     # Multilingual; best retrieval in English and Hungarian (docs/experiments.md, F4-F5)
     embedding_model: str = "qwen3-embedding:0.6b"
     llm_timeout_seconds: float = 300.0
+    # Context window of the chat model in tokens. Ollama's default (4096) cut long logs;
+    # the model supports 262k, but on CPU with 16 GB RAM the KV cache (~150 KB per token
+    # for qwen3:4b) and the prompt processing time grow with it (docs/megfontolasok.md)
+    ollama_num_ctx: int = 8192
+    # Longer input is cut: the decomposition repeats the text as a translation, so input
+    # and answer together must fit into ollama_num_ctx (~3 characters per token in Hungarian)
+    extraction_max_chars: int = 8000
     ollama_keep_alive: str = "30m"  # keep the model loaded between requests
     embedding_cache_dir: Path = Path("data/cache")  # one file per embedding model
     # ATT&CK procedure examples added to the search index per technique (0 = off);
     # docs/experiments.md, F3: needed by the plain-language decomposition
     procedure_examples_per_technique: int = 5
+    # Cloud chat models, for the local-vs-cloud comparison (requirement B3). The app stays
+    # local by default: a cloud provider would receive the analyst's incident text.
+    # The keys belong in .env only (git-ignored): ANTHROPIC_API_KEY, OPENROUTER_API_KEY
+    chat_provider: Literal["ollama", "anthropic", "openrouter"] = "ollama"
+    anthropic_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
     # Step 1 of the extraction (translate + split into actions); off = one LLM call less,
     # but then Hungarian input does worse than English (docs/experiments.md, F5)
     extraction_decompose: bool = True

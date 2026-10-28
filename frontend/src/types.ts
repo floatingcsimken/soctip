@@ -11,6 +11,8 @@ export interface Technique {
   parent: string | null
   tactic_orders: number[]
   platforms: string[]
+  /** The ATT&CK text, paragraphs separated by blank lines. */
+  description: string
 }
 
 export interface ExtractedTechnique {
@@ -18,15 +20,21 @@ export interface ExtractedTechnique {
   name: string
   confidence: number
   reason: string
-  source: 'llm' | 'search'
+  source: 'llm' | 'search' | 'tag'
+  /** English sentences: why it was recognised or suggested. */
+  explanation: string[]
 }
 
 export interface ExtractResponse {
   techniques: ExtractedTechnique[]
   suggestions: ExtractedTechnique[]
-  llm_used: boolean
+  /** null: there was no text, only tags. */
+  llm_used: boolean | null
   behaviors: string[]
   translation: string
+  truncated: boolean
+  tactic_tags: string[]
+  unknown_tags: string[]
 }
 
 export type ExtractStage = 'decompose' | 'search' | 'select'
@@ -46,6 +54,9 @@ export interface Candidate {
   phase: 'next' | 'missed'
   tactic_orders: number[]
   supporting_patterns: PatternRef[]
+  description: string
+  /** English sentences: why this probability and this phase. */
+  explanation: string[]
 }
 
 export interface SimilarPattern {
@@ -83,5 +94,6 @@ export interface Observed {
   technique_id: string
   name: string
   confidence: number
-  source: 'llm' | 'search' | 'manual'
+  source: 'llm' | 'search' | 'tag' | 'manual'
+  explanation?: string[]
 }

@@ -1,24 +1,34 @@
 import { formatProbability } from '../format'
 import { addObserved, fromExtracted, removeObserved, setConfidence } from '../observed'
 import type { ExtractedTechnique, Observed } from '../types'
+import { Explanation } from './AttackText'
 import { TechniqueSearch } from './TechniqueSearch'
+
+/** What the last extraction says about its own input. */
+export interface ExtractionNotes {
+  truncated: boolean
+  tacticTags: string[]
+  unknownTags: string[]
+}
 
 interface Props {
   observed: Observed[]
   suggestions: ExtractedTechnique[]
   behaviors: string[]
   translation: string
-  llmUsed: boolean | null // null: no extraction yet
+  llmUsed: boolean | null // null: no extraction yet, or tags only
+  notes: ExtractionNotes
   onChange: (observed: Observed[]) => void
 }
 
 const SOURCE_LABELS: Record<Observed['source'], string> = {
   llm: 'modell',
   search: 'keresés',
+  tag: 'tag',
   manual: 'kézi',
 }
 
-export function ObservedList({ observed, suggestions, behaviors, translation, llmUsed, onChange }: Props) {
+export function ObservedList({ observed, suggestions, behaviors, translation, llmUsed, notes, onChange }: Props) {
   const present = new Set(observed.map((o) => o.technique_id))
   const open = suggestions.filter((s) => !present.has(s.technique_id))
 
@@ -29,6 +39,18 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
         <p className="warning small">
           A nyelvi modell nem volt elérhető, ezek csak a legközelebbi keresési találatok – ellenőrizd őket.
         </p>
+      )}
+      {notes.truncated && (
+        <p className="warning small">A leírás hosszú volt: a modell csak az elejét olvasta el.</p>
+      )}
+      {notes.unknownTags.length > 0 && (
+        <p className="warning small">
+          Nem technika vagy taktika az ATT&amp;CK v20.0-ban: {notes.unknownTags.join(', ')} (lehet egy régebbi
+          kiadás azonosítója, vagy csoport-, szoftvertag).
+        </p>
+      )}
+      {notes.tacticTags.length > 0 && (
+        <p className="muted small">Taktika-tagek (a felismerés ezt tippként kapta): {notes.tacticTags.join(', ')}</p>
       )}
       {(behaviors.length > 0 || translation) && (
         <details className="small">
@@ -77,6 +99,12 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
                 />
                 <span>{formatProbability(o.confidence)}</span>
               </label>
+              {o.explanation && o.explanation.length > 0 && (
+                <details className="small">
+                  <summary>Miért?</summary>
+                  <Explanation lines={o.explanation} />
+                </details>
+              )}
             </li>
           ))}
         </ul>
@@ -85,13 +113,16 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
       {open.length > 0 && (
         <div>
           <h3>Javaslatok</h3>
-          <p className="muted small">Közeli technikák, amelyeket a modell nem választott ki.</p>
+          <p className="muted small">
+            Közeli technikák, amelyeket a modell nem választott ki. Vidd fölé az egeret az indoklásért.
+          </p>
           <div className="chips">
             {open.map((s) => (
               <button
                 type="button"
                 key={s.technique_id}
                 className="chip"
+                title={s.explanation.join('\n')}
                 onClick={() => onChange(addObserved(observed, [fromExtracted(s)]))}
               >
                 + <span className="tid">{s.technique_id}</span> {s.name}

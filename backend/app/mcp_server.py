@@ -41,7 +41,11 @@ def create_server(load_service: Callable[[], AnalysisService] = load_from_neo4j)
     @server.tool()
     def search_techniques(query: str, limit: int = 10) -> list[TechniqueOut]:
         """Find ATT&CK techniques by ID prefix (e.g. "T1021") or by name (e.g. "kerberos")."""
-        return [technique_out(info) for info in service().search_techniques(query, min(limit, 50))]
+        svc = service()
+        return [
+            technique_out(info, svc.descriptions.get(info.id, ""))
+            for info in svc.search_techniques(query, min(limit, 50))
+        ]
 
     @server.tool()
     def analyze_incident(
@@ -57,12 +61,16 @@ def create_server(load_service: Callable[[], AnalysisService] = load_from_neo4j)
             raise ToolError(f"Unknown technique IDs: {', '.join(error.technique_ids)}") from error
 
     @server.tool()
-    def extract_techniques(text: str) -> ExtractResponse:
+    def extract_techniques(text: str = "", tags: str = "") -> ExtractResponse:
         """Map free text (alert, log excerpt, analyst's note; Hungarian or English) to ATT&CK
-        techniques with confidence and a short reason, plus close suggestions. Uses the local
-        language model: 30-70 seconds on CPU. Results should be confirmed before analyze_incident."""
+        techniques with confidence and an explanation, plus close suggestions. Uses the local
+        language model: 30-70 seconds on CPU. tags: the alert's ATT&CK tags (e.g.
+        "attack.t1059.001 attack.execution"); tagged techniques are taken as they are, without
+        the model. Results should be confirmed before analyze_incident."""
+        if not text.strip() and not tags.strip():
+            raise ToolError("Give a text, tags or both")
         try:
-            return extract_response(service().extract(text))
+            return extract_response(service().extract(text, tags))
         except ExtractionUnavailableError as error:
             raise ToolError(f"Technique extraction unavailable: {error}") from error
 

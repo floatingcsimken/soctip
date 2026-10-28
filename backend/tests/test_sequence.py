@@ -57,3 +57,10 @@ def test_ranker_blends_sequence_probability(store):
     plain = Ranker(store, RankingConfig()).rank(observed)
     unused = Ranker(store, RankingConfig(sequence_weight=0.0), model).rank(observed)
     assert [c.probability for c in unused.candidates] == [c.probability for c in plain.candidates]
+
+
+def test_followed_counts_exact_technique_evidence(store):
+    model = SequenceModel([Flow("a", "A", ("T1", "T2", "T3")), Flow("b", "B", ("T1", "T3"))], store.techniques)
+    assert model.followed("T1", "T3") == (2, 2)
+    assert model.followed("T1", "T2") == (1, 2)
+    assert model.followed("T3", "T1") == (0, 0)  # nothing came after T3

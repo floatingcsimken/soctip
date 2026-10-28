@@ -7,6 +7,7 @@ import { PlatformFilter } from './components/PlatformFilter'
 import { Results } from './components/Results'
 import { addObserved, fromExtracted } from './observed'
 import type { AnalyzeResponse, ExtractResponse, ExtractedTechnique, Observed, Tactic } from './types'
+import type { ExtractionNotes } from './components/ObservedList'
 
 const ANALYZE_DEBOUNCE_MS = 300
 
@@ -16,6 +17,7 @@ export default function App() {
   const [behaviors, setBehaviors] = useState<string[]>([])
   const [llmUsed, setLlmUsed] = useState<boolean | null>(null)
   const [translation, setTranslation] = useState('')
+  const [notes, setNotes] = useState<ExtractionNotes>({ truncated: false, tacticTags: [], unknownTags: [] })
   const [platforms, setPlatforms] = useState<string[]>([])
   const [tactics, setTactics] = useState<Tactic[]>([])
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([])
@@ -63,6 +65,7 @@ export default function App() {
     setBehaviors(result.behaviors)
     setTranslation(result.translation)
     setLlmUsed(result.llm_used)
+    setNotes({ truncated: result.truncated, tacticTags: result.tactic_tags, unknownTags: result.unknown_tags })
   }
 
   return (
@@ -82,6 +85,7 @@ export default function App() {
             behaviors={behaviors}
             translation={translation}
             llmUsed={llmUsed}
+            notes={notes}
             onChange={setObserved}
           />
           <PlatformFilter platforms={platforms} selected={selectedPlatforms} onChange={setSelectedPlatforms} />

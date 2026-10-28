@@ -625,3 +625,78 @@ felismerés: azonosítók és megbízhatóság), így a gyenge magyar szövegalk
 felhasználó előtt; a felismerés szöveges indoklását a felület ezért nem mutatja. A GraphRAG-ból a
 visszakeresés (a releváns részgráf kiválasztása) marad meg. A magyarázó modul kódja a
 `8d13a47` commitban hivatkozható.
+
+## F10. kísérlet – Lokális és felhős nyelvi modellek összevetése
+
+Mennyit veszít a rendszer azzal, hogy a felismerés lokálisan, egy kis modellen fut? A kérdés a
+B3 követelményből fakad. A folyamat ugyanaz, mint az F7-ben: felbontással, `qwen3-embedding:0.6b`
+(a keresés lokális marad), eljárás-példák, magyar készlet, mind a 60 eset. Csak a nyelvi modell
+cserélődik; a felhős modellek az OpenRouteren keresztül futnak, JSON-sémás kimenettel (csak
+olyan szolgáltatóhoz kerül a kérés, amely a sémát támogatja).
+
+**Lokális viszonyítás, nagyobb kontextusablakkal.** A lokális modell kontextusablaka ebben a
+körben 4096-ról 8192 tokenre nőtt (hosszabb riasztások, logok miatt). Az F7 legjobb változatát
+ezért újra lefuttattuk: pontos 26 vs. 27 (F7), első választás 23 vs. 24, mindkettő p = 1,0; a
+medián idő 68 s. A két futás egyetlen esetben tér el; a mérés esetei rövidek, mind belefértek a
+régi ablakba is, az eltérés a megváltozott memóriafoglalás miatti apró numerikus különbség. A
+nagyobb ablak tehát nem ront és nem lassít; az alábbi összevetés viszonyítási pontja ez a futás.
+
+| Modell | Pontos | Első választás | Család | Látható | Átl. kiválasztott | Pontosság | Medián idő / eset | Tokenek (be / ki) | Költség (60 eset) |
+|---|---|---|---|---|---|---|---|---|---|
+| `qwen3:4b-instruct-2507` (lokális, 8192) | 26/60 | 23/60 | 0,52 | 0,63 | 2,0 | 0,25 | 68 s | – | – |
+| Qwen3 30B-A3B Instruct 2507 | 34/60 | 31/60 | 0,63 | 0,67 | 2,8 | 0,26 | 9 s | 49k / 12k | 0,009 USD |
+| Qwen3 235B-A22B 2507 | 30/60 | 23/60 | 0,60 | 0,55 | 2,1 | 0,29 | 19 s | 42k / 53k | 0,033 USD |
+| Claude Haiku 5.5 | **36/60** | 30/60 | 0,65 | 0,67 | 1,6 | 0,37 | 15 s | 110k / 11k | 0,017 USD |
+| Claude Sonnet 5.5 | 34/60 | **32/60** | 0,65 | 0,65 | 1,5 | 0,40 | 14 s | 108k / 10k | 0,32 USD |
+| Gemini 3.8 Flash | 33/60 | 30/60 | 0,62 | **0,68** | 1,2 | **0,44** | 12 s | 46k / 9k | 0,076 USD |
+
+A költség az OpenRouter 2026. október 28-i listaáraiból és a ténylegesen kiszámlázott tokenekből
+számolt érték.
+
+Páros összevetések a lokális modellel szemben (egzakt McNemar):
+
+| Modell | Bármelyik kiválasztott helyes | Az első választás helyes |
+|---|---|---|
+| Qwen3 30B-A3B | 26 vs. 34, p = 0,039 | 23 vs. 31, p = 0,039 |
+| Qwen3 235B-A22B | 26 vs. 30, p = 0,39 | 23 vs. 23, p = 1,0 |
+| Claude Haiku 5.5 | 26 vs. 36, p = 0,021 | 23 vs. 30, p = 0,14 |
+| Claude Sonnet 5.5 | 26 vs. 34, p = 0,077 | 23 vs. 32, p = 0,049 |
+| Gemini 3.8 Flash | 26 vs. 33, p = 0,12 | 23 vs. 30, p = 0,12 |
+
+**Megfigyelések:**
+
+- A felhős modellek **7–10 esettel** (12–17 százalékponttal) többször választják ki a helyes
+  technikát, mint a lokális 4B-s modell; kivétel a Qwen3 235B (+4, lásd lent). Három modellnél van
+  0,05 alatti p-érték, de öt modellt
+  hasonlítottunk össze: többszörös összehasonlításra korrigálva (Bonferroni, α = 0,01) egyik sem
+  szignifikáns. A tendencia egyirányú és következetes, 60 eseten a hatás mégsem bizonyított.
+- A felhős modellek között nincs számottevő különbség: a legdrágább (Sonnet) és a legolcsóbb
+  (Qwen3 30B-A3B) modell ugyanannyit talál. A felhős előny nagy része tehát már egy
+  közepes modellel elérhető; a „látható” arány (a helyes technika a jelöltek között volt) mindenütt
+  0,55–0,68, vagyis a felső korlátot a lokális keresés szabja meg, nem a nyelvi modell.
+- A Claude- és a Gemini-modellek **kevesebb, de pontosabb** technikát választanak (1,2–1,6 tétel,
+  pontosság 0,37–0,44 a lokális 0,25-tel szemben): az elemzőnek kevesebb téves tételt kell
+  kigyomlálnia.
+- A Qwen3 235B **11 esetben nem adott használható választ**, ezekben a rendszer a keresési
+  találatokra esett vissza (`llm_used` = 0,82). A kimeneti tokenek száma (53k, a többi modell
+  9–12k-ja helyett) arra utal, hogy ezekben a válasz a 4096 tokenes korlátig ismétlődött, és a
+  JSON csonka maradt. Ezt a mérés nem naplózta, ezért valószínű magyarázat, nem ellenőrzött tény.
+  A Sonnet egy esetben szintén nem adott választ.
+- A felhős futás esetenként **4–8-szor gyorsabb** (9–19 s a 68 s helyett). Az idők azonban a
+  hálózattól és attól függenek, hogy az OpenRouter melyik szolgáltatóhoz irányítja a kérést; a
+  235B-s futásban kilenc eset 200–370 s-ig tartott a szolgáltatói túlterhelés és az újrapróbálások
+  miatt.
+- A teljes 60 esetes mérés modellenként 1 cent és 32 cent közötti költség; egy elemzés költsége
+  így legfeljebb fél cent.
+
+**Reprodukálhatóság:** a felhős futások nem teljesen determinisztikusak. A Claude 5.5-modellek a
+`temperature` és a `seed` paramétert nem fogadják el; a Gemini 3.8 Flash gondolkodó módja nem
+kapcsolható ki (csak „minimal” szintre), és a Qwen-modelleket is több szolgáltató szolgálja ki.
+Ugyanarra a kérésre így egy ismételt futás kissé eltérhet.
+
+**Döntés:** a rendszer alapértelmezésben **lokális marad**. A felhős modell a mért
+pontosságtöbbletet (ami 60 eseten nem szignifikáns) azon az áron adná, hogy az incidensleírás –
+belső hostnevekkel, felhasználónevekkel – egy külső szolgáltatóhoz kerül, ami egy SOC-ban
+adatvédelmi és szerződéses kérdés. A felhős szolgáltató a `.env`-ben (`CHAT_PROVIDER`, `CHAT_MODEL`) kapcsolható
+be ott, ahol ez megengedett; ilyenkor a legjobb ár–érték arányú választás egy közepes modell
+(Qwen3 30B-A3B vagy Claude Haiku 5.5).

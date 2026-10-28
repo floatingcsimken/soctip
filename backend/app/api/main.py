@@ -66,12 +66,13 @@ def create_app(
     def techniques(
         request: Request, q: str = Query(min_length=1), limit: int = Query(20, ge=1, le=100)
     ) -> list[TechniqueOut]:
-        return [technique_out(info) for info in service(request).search_techniques(q, limit)]
+        svc = service(request)
+        return [technique_out(info, svc.descriptions.get(info.id, "")) for info in svc.search_techniques(q, limit)]
 
     @app.post("/api/extract")
     def extract(request: Request, body: ExtractRequest) -> ExtractResponse:
         try:
-            return extract_response(service(request).extract(body.text))
+            return extract_response(service(request).extract(body.text, body.tags))
         except ExtractionUnavailableError as error:
             raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
 
@@ -81,13 +82,13 @@ def create_app(
         when each step starts (the extraction takes 30-70 s on CPU), then {"result": ...}
         or {"error": ...}."""
         svc = service(request)
-        if svc.extractor is None:
+        if svc.extractor is None and body.text.strip():  # tags alone need no model
             raise HTTPException(503, "Technique extraction unavailable: no embedding model")
         events: queue.Queue[ExtractEvent | None] = queue.Queue()
 
         def run() -> None:
             try:
-                result = svc.extract(body.text, lambda stage: events.put(ExtractEvent(stage=stage)))
+                result = svc.extract(body.text, body.tags, lambda stage: events.put(ExtractEvent(stage=stage)))
                 events.put(ExtractEvent(result=extract_response(result)))
             except ExtractionUnavailableError as error:
                 events.put(ExtractEvent(error=f"Technique extraction unavailable: {error}"))

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class ObservedTechnique(BaseModel):
@@ -28,6 +28,7 @@ class TechniqueOut(BaseModel):
     parent: str | None
     tactic_orders: list[int]
     platforms: list[str]
+    description: str = ""  # the ATT&CK text, paragraphs separated by blank lines
 
 
 class SimilarPatternOut(BaseModel):
@@ -46,6 +47,8 @@ class CandidateOut(BaseModel):
     phase: str
     tactic_orders: list[int]
     supporting_patterns: list[PatternRef]
+    description: str
+    explanation: list[str]  # English sentences: why this probability and this phase
 
 
 class MitigationOut(BaseModel):
@@ -65,7 +68,15 @@ class AnalyzeResponse(BaseModel):
 
 
 class ExtractRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=20_000)
+    text: str = Field(default="", max_length=20_000)
+    # ATT&CK tags of the alert, e.g. "attack.t1059.001, attack.execution" (Sigma) or T1059.001
+    tags: str = Field(default="", max_length=2_000)
+
+    @model_validator(mode="after")
+    def text_or_tags(self) -> ExtractRequest:
+        if not self.text.strip() and not self.tags.strip():
+            raise ValueError("give a text, tags or both")
+        return self
 
 
 class ExtractedTechniqueOut(BaseModel):
@@ -73,15 +84,20 @@ class ExtractedTechniqueOut(BaseModel):
     name: str
     confidence: float
     reason: str
-    source: str  # "llm": chosen by the model; "search": closest description only
+    # "llm": chosen by the model; "search": closest description only; "tag": alert tag
+    source: str
+    explanation: list[str]  # English sentences: why it was recognised or suggested
 
 
 class ExtractResponse(BaseModel):
     techniques: list[ExtractedTechniqueOut]
     suggestions: list[ExtractedTechniqueOut]
-    llm_used: bool
+    llm_used: bool | None  # None: there was no text, only tags
     behaviors: list[str]  # English action sentences the search used
     translation: str
+    truncated: bool  # only the start of a long text was read
+    tactic_tags: list[str]  # tactics named by the tags (a hint for the selection step)
+    unknown_tags: list[str]  # tags that are no technique or tactic of the ATT&CK release
 
 
 class ExtractEvent(BaseModel):

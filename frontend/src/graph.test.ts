@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { attackUrl, buildGraph } from './graph'
+import { buildGraph } from './graph'
 import type { AnalyzeResponse, Candidate } from './types'
 
 const candidate = (id: string, orders: number[], probability: number, phase: 'next' | 'missed'): Candidate => ({
@@ -11,10 +11,12 @@ const candidate = (id: string, orders: number[], probability: number, phase: 'ne
   phase,
   tactic_orders: orders,
   supporting_patterns: [],
+  description: '',
+  explanation: [],
 })
 
 const ANALYSIS: AnalyzeResponse = {
-  observed: [{ id: 'T1', name: 'Observed', parent: null, tactic_orders: [8], platforms: [] }],
+  observed: [{ id: 'T1', name: 'Observed', parent: null, tactic_orders: [8], platforms: [], description: '' }],
   similar_patterns: [],
   next_steps: [candidate('N1', [6, 10], 0.6, 'next'), candidate('N2', [10], 0.4, 'next')],
   missed_steps: [candidate('M_STEP', [2, 4], 0.3, 'missed')],
@@ -58,13 +60,5 @@ describe('buildGraph', () => {
   it('keeps mitigation labels apart', () => {
     const xs = nodes.filter((n) => n.kind === 'mitigation').map((n) => n.x)
     for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(170)
-  })
-})
-
-describe('attackUrl', () => {
-  it('links techniques, sub-techniques and mitigations', () => {
-    expect(attackUrl('T1059.001')).toBe('https://attack.mitre.org/techniques/T1059/001/')
-    expect(attackUrl('T1105')).toBe('https://attack.mitre.org/techniques/T1105/')
-    expect(attackUrl('M1026')).toBe('https://attack.mitre.org/mitigations/M1026/')
   })
 })

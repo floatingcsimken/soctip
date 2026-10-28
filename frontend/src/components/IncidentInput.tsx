@@ -15,6 +15,7 @@ const STAGES: { stage: ExtractStage; label: string }[] = [
 
 export function IncidentInput({ onExtracted }: Props) {
   const [text, setText] = useState('')
+  const [tags, setTags] = useState('')
   const [running, setRunning] = useState(false)
   const [stage, setStage] = useState<ExtractStage | null>(null)
   const [elapsed, setElapsed] = useState(0)
@@ -36,7 +37,7 @@ export function IncidentInput({ onExtracted }: Props) {
     setElapsed(0)
     setError(null)
     try {
-      onExtracted(await api.extractWithProgress(text, setStage, controller.current.signal))
+      onExtracted(await api.extractWithProgress({ text, tags }, setStage, controller.current.signal))
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) setError(describeError(e))
     } finally {
@@ -45,6 +46,7 @@ export function IncidentInput({ onExtracted }: Props) {
   }
 
   const current = STAGES.findIndex((s) => s.stage === stage)
+  const usesModel = text.trim() !== ''
 
   return (
     <section className="card">
@@ -59,11 +61,25 @@ export function IncidentInput({ onExtracted }: Props) {
         rows={6}
         placeholder="Pl.: Egy nem adminisztrátori fiók SPN információkat kérdezett le az Active Directoryból…"
       />
+      <label className="field small">
+        A riasztás ATT&amp;CK tagjei (ha vannak)
+        <input
+          type="text"
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+          placeholder="Pl.: attack.t1558.003, attack.credential_access"
+          spellCheck={false}
+        />
+      </label>
+      <p className="muted small">
+        A detekciós szabályok (pl. Sigma, SIEM, EDR) tagjeiből a technikák modell nélkül, teljes
+        megbízhatósággal kerülnek be; a taktika-tagek a felismerést segítik.
+      </p>
       <div className="row">
-        <button type="button" disabled={!text.trim() || running} onClick={extract}>
-          Technikák felismerése
+        <button type="button" disabled={(!usesModel && !tags.trim()) || running} onClick={extract}>
+          {usesModel ? 'Technikák felismerése' : 'Tagek felvétele'}
         </button>
-        {running && (
+        {running && usesModel && (
           <>
             <span className="muted small" role="status">
               Felismerés folyamatban… {elapsed} s (lokális modell, általában 30–70 s)
@@ -74,7 +90,7 @@ export function IncidentInput({ onExtracted }: Props) {
           </>
         )}
       </div>
-      {running && (
+      {running && usesModel && (
         <ol className="stages small" aria-label="A felismerés lépései">
           {STAGES.map((s, index) => (
             <li key={s.stage} className={index < current ? 'done' : index === current ? 'active' : ''}>

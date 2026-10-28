@@ -10,11 +10,11 @@ describe('summarize', () => {
     const analysis: AnalyzeResponse = {
       ...EMPTY,
       observed: [
-        { id: 'T1', name: 'One', parent: null, tactic_orders: [2], platforms: [] },
-        { id: 'T2', name: 'Two', parent: null, tactic_orders: [8, 4], platforms: [] },
+        { id: 'T1', name: 'One', parent: null, tactic_orders: [2], platforms: [], description: '' },
+        { id: 'T2', name: 'Two', parent: null, tactic_orders: [8, 4], platforms: [], description: '' },
       ],
       next_steps: [
-        { technique_id: 'T3', name: 'RDP', probability: 0.43, lift: 2, phase: 'next', tactic_orders: [10], supporting_patterns: [] },
+        { technique_id: 'T3', name: 'RDP', probability: 0.43, lift: 2, phase: 'next', tactic_orders: [10], supporting_patterns: [], description: '', explanation: [] },
       ],
       mitigations: [{ id: 'M1026', name: 'Privileged Account Management', description: '', coverage: 1, covered_techniques: [] }],
     }

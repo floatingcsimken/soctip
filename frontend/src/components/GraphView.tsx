@@ -2,8 +2,9 @@ import cytoscape from 'cytoscape'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
-import { attackUrl, buildGraph } from '../graph'
+import { buildGraph } from '../graph'
 import type { AnalyzeResponse, Tactic } from '../types'
+import { AttackText, CandidateDetails } from './AttackText'
 
 interface Props {
   analysis: AnalyzeResponse
@@ -155,6 +156,7 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
               Alátámasztja: {formatSupport(candidate.supporting_patterns.map((p) => p.name), 6)}
             </p>
           )}
+          <CandidateDetails candidate={candidate} />
         </>
       )}
       {mitigation && (
@@ -165,17 +167,17 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
           <p className="small">
             Lefedettség {formatCoverage(mitigation.coverage)} · blokkolja: {formatSupport(mitigation.covered_techniques, 8)}
           </p>
-          <p className="small muted">{mitigation.description.slice(0, 400)}</p>
+          <AttackText text={mitigation.description} />
         </>
       )}
       {observed && !candidate && (
-        <h3>
-          <span className="tid">{observed.id}</span> {observed.name} <span className="muted small">(megfigyelt)</span>
-        </h3>
+        <>
+          <h3>
+            <span className="tid">{observed.id}</span> {observed.name} <span className="muted small">(megfigyelt)</span>
+          </h3>
+          <AttackText text={observed.description} />
+        </>
       )}
-      <a className="small" href={attackUrl(id)} target="_blank" rel="noreferrer">
-        Megnyitás a MITRE ATT&amp;CK oldalán ↗
-      </a>
     </div>
   )
 }

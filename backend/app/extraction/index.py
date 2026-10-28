@@ -41,9 +41,17 @@ def clean_description(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def load_technique_descriptions(driver: Driver) -> dict[str, str]:
+def display_description(text: str) -> str:
+    """The ATT&CK text for reading: markup dropped as above, paragraphs kept."""
+    paragraphs = (clean_description(p) for p in re.split(r"\n\s*\n", text or ""))
+    return "\n\n".join(p for p in paragraphs if p)
+
+
+def load_technique_descriptions(driver: Driver, display: bool = False) -> dict[str, str]:
+    """Cleaned descriptions: one line each for the search, with paragraphs to display."""
+    clean = display_description if display else clean_description
     rows, _, _ = driver.execute_query(TEXTS_QUERY)
-    return {row["id"]: clean_description(row["description"]) for row in rows}
+    return {row["id"]: clean(row["description"]) for row in rows}
 
 
 def technique_text(name: str, description: str) -> str:

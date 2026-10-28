@@ -36,13 +36,13 @@ export function splitLines(buffer: string): { lines: string[]; rest: string } {
 
 /** Follows /api/extract/stream: onStage for every started step, then the result. */
 async function extractWithProgress(
-  text: string,
+  input: { text: string; tags: string },
   onStage: (stage: ExtractStage) => void,
   signal?: AbortSignal,
 ): Promise<ExtractResponse> {
   const response = await send('/api/extract/stream', {
     method: 'POST',
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(input),
     signal,
   })
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()

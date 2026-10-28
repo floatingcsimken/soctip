@@ -102,7 +102,13 @@ melyik kísérlet melyik commiton és paranccsal reprodukálható, a [meresek.md
 - Windowson mindenhol `127.0.0.1`-et használunk: a `localhost` először IPv6-on próbálkozik, ami
   kérésenként ~2 s késést okoz.
 - A helyi modell CPU-n lassú (egy technika-felismerés 30–70 s), ezért a felület lépésenként
-  mutatja, hol tart (`/api/extract/stream`); az elemzés ~60 ms.
+  mutatja, hol tart (`/api/extract/stream`); az elemzés ~60 ms. A riasztás ATT&CK-tagjeiből
+  (pl. `attack.t1558.003`) a technikák modell nélkül, azonnal bekerülnek.
+- A modell kontextusablaka 8192 token (`OLLAMA_NUM_CTX`), a bemenet legfeljebb 8000 karakter
+  (`EXTRACTION_MAX_CHARS`); mindkettő `.env`-ben állítható.
+- Felhős nyelvi modell (opcionális, F10. kísérlet): `.env`-ben `CHAT_PROVIDER=openrouter` (vagy
+  `anthropic`), `CHAT_MODEL=<modell>` és `OPENROUTER_API_KEY` (ill. `ANTHROPIC_API_KEY`). Ekkor az
+  incidensleírás a szolgáltatóhoz kerül; a keresés lokális marad. Alapértelmezés: lokális Ollama.
 - A Neo4j portjai csak a helyi gépen (`127.0.0.1`) nyílnak meg. A `docker-compose.yml` változása
   után a konténert újra kell indítani: `docker compose up -d`.
 - Adatforrások: [MITRE ATT&CK](https://attack.mitre.org) és a

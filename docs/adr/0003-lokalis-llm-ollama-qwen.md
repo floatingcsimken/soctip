@@ -32,7 +32,18 @@ Foundation-Sec-8B szignifikánsan jobb a `qwen2.5:7b`-nél, egymástól nem kül
 modell a magyarázó szerep elvetése után csak felismerést végez (ADR 0002), a generatív modell a
 `qwen3:4b-instruct-2507`. Egy többnyelvű alternatíva (`gemma3:4b`) sem volt jobb (F9).
 
+## Kiegészítés – felhős összevetés (F10. kísérlet)
+
+A cserélhető interfész mögé két felhős kliens került (Anthropic Messages API, OpenRouter), a
+szolgáltató a `CHAT_PROVIDER` beállítással választható. Öt felhős modell a lokális 4B-s modellnél
+7–10 esettel (60-ból) többször találta el a helyes technikát, és 4–8-szor gyorsabb volt; ez a
+tendencia következetes, de többszörös összehasonlításra korrigálva 60 eseten nem szignifikáns, a
+költség pedig elhanyagolható (legfeljebb fél cent elemzésenként). A döntés nem változik: az
+alapértelmezés lokális, mert a felhős mód az incidensleírást külső szolgáltatóhoz küldené; a
+felhős mód ott kapcsolható be, ahol ez megengedett.
+
 ## Alternatívák
 
-- Felhős modell (pl. Claude, GPT): pontosabb, de ellentmond a problémafelvetésnek.
+- Felhős modell (pl. Claude, GPT): pontosabb, de ellentmond a problémafelvetésnek; az F10 óta
+  opcionálisan bekapcsolható.
 - `llama3.2` (3B, már telepítve): gyorsabb, de gyengébb strukturált kimenetben.

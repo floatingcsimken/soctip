@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from neo4j import Driver
 
@@ -15,7 +15,14 @@ from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
 from app.config import settings
-from app.extraction.extractor import ExtractionResult, Progress, TechniqueExtractor, no_progress
+from app.explain import CandidateEvidence, explain_candidate
+from app.extraction.extractor import (
+    ExtractedTechnique,
+    ExtractionResult,
+    Progress,
+    TechniqueExtractor,
+    no_progress,
+)
 from app.extraction.index import (
     TechniqueIndex,
     cache_file,
@@ -24,8 +31,9 @@ from app.extraction.index import (
     technique_of,
     technique_text,
 )
+from app.extraction.tags import parse_tags
 from app.ingest.attack_import import load_attack_bundle
-from app.llm import LLMError, OllamaChatClient, OllamaEmbeddingClient
+from app.llm import LLMError, OllamaEmbeddingClient, Provider, chat_client
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +53,7 @@ class AnalysisResult:
     next_steps: list[Candidate]
     missed_steps: list[Candidate]
     mitigations: list[MitigationScore]
+    explanations: dict[str, list[str]] = field(default_factory=dict)  # candidate ID -> sentences
 
 
 class UnknownTechniquesError(ValueError):
@@ -66,6 +75,7 @@ class AnalysisService:
         tactics: Iterable[Tactic],
         config: RankingConfig = RankingConfig(),
         extractor: TechniqueExtractor | None = None,
+        descriptions: Mapping[str, str] | None = None,
     ) -> None:
         self.store = store
         self.mitigations = list(mitigations)
@@ -73,6 +83,9 @@ class AnalysisService:
         self.ranker = Ranker(store, config, SequenceModel(flows, store.techniques))
         self.pattern_names = {p.id: p.name for p in store.patterns}
         self.extractor = extractor
+        # ATT&CK descriptions of the techniques, with paragraphs, for display
+        self.descriptions = dict(descriptions or {})
+        self._tactic_names = {t.order: t.name for t in self.tactics}
 
     @classmethod
     def from_neo4j(cls, driver: Driver) -> AnalysisService:
@@ -84,15 +97,36 @@ class AnalysisService:
             mitigations=load_mitigations(driver),
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
             extractor=build_extractor(driver, store),
+            descriptions=load_technique_descriptions(driver, display=True),
         )
 
-    def extract(self, text: str, progress: Progress = no_progress) -> ExtractionResult:
-        if self.extractor is None:
-            raise ExtractionUnavailableError("the embedding model was not reachable at startup")
-        try:
-            return self.extractor.extract(text, progress=progress)
-        except LLMError as error:  # the search itself needs the embedding model
-            raise ExtractionUnavailableError(str(error)) from error
+    def extract(self, text: str, tags: str = "", progress: Progress = no_progress) -> ExtractionResult:
+        """Techniques from the text (language model) and from the alert's ATT&CK tags.
+
+        Tagged techniques come first with full confidence; without text no model runs."""
+        alert = parse_tags(tags, self.store.techniques, [(t.id, t.name) for t in self.tactics])
+        tagged = [
+            ExtractedTechnique(
+                technique, self.store.techniques[technique].name, 1.0, "alert tag", "tag", "tag", tag, 1.0
+            )
+            for technique, tag in alert.techniques.items()
+        ]
+        if text.strip():
+            if self.extractor is None:
+                raise ExtractionUnavailableError("the embedding model was not reachable at startup")
+            try:
+                result = self.extractor.extract(text, progress=progress, tactic_hints=alert.tactics)
+            except LLMError as error:  # the search itself needs the embedding model
+                raise ExtractionUnavailableError(str(error)) from error
+        else:
+            result = ExtractionResult(llm_used=None)
+        return replace(
+            result,
+            techniques=tagged + [e for e in result.techniques if e.technique_id not in alert.techniques],
+            suggestions=[e for e in result.suggestions if e.technique_id not in alert.techniques],
+            tactic_tags=alert.tactics,
+            unknown_tags=alert.unknown,
+        )
 
     def analyze(
         self,
@@ -104,13 +138,50 @@ class AnalysisService:
         if unknown:
             raise UnknownTechniquesError(unknown)
         result = self.ranker.rank(observed, platforms)
+        next_steps, missed_steps = result.next_steps[:top_n], result.missed_steps[:top_n]
         return AnalysisResult(
             similar_patterns=result.similar_patterns[:10],
-            next_steps=result.next_steps[:top_n],
-            missed_steps=result.missed_steps[:top_n],
+            next_steps=next_steps,
+            missed_steps=missed_steps,
             # Critical defence points: expected number of blocked steps over all candidates
             mitigations=rank_mitigations(result.candidates, self.mitigations)[:10],
+            explanations={
+                c.technique_id: explain_candidate(c, self._evidence(c, observed, result.similar_patterns))
+                for c in [*next_steps, *missed_steps]
+            },
         )
+
+    def _evidence(
+        self, candidate: Candidate, observed: Mapping[str, float], neighbours: list[Match]
+    ) -> CandidateEvidence:
+        technique = candidate.technique_id
+        profiles = self.ranker.index.profiles
+        having = [m for m in neighbours if technique in profiles[m.pattern.id]]  # most similar first
+        together = self.ranker.used_together(technique, observed)
+        followed = None
+        if self.ranker.sequence is not None:
+            counts = [(o, *self.ranker.sequence.followed(o, technique)) for o in observed]
+            # Most cases first: a share of 1 in 3 incidents says less than 5 in 13
+            best = max(counts, key=lambda c: (c[1], c[1] / c[2] if c[2] else 0.0, c[0]), default=None)
+            if best and best[1] > 0:
+                followed = (self._label(best[0]), best[1], best[2])
+        current = self.ranker.latest_tactic(observed)
+        return CandidateEvidence(
+            neighbours=len(having),
+            k=len(neighbours),
+            closest=(having[0].pattern.name, having[0].similarity) if having else None,
+            together=(self._label(together[0]), together[1]) if together else None,
+            followed=followed,
+            tactics=[
+                self._tactic_names[o]
+                for o in self.store.techniques[technique].tactic_orders
+                if o in self._tactic_names
+            ],
+            current_tactic=self._tactic_names.get(current) if current is not None else None,
+        )
+
+    def _label(self, technique: str) -> str:
+        return f"{technique} ({self.store.techniques[technique].name})"
 
     def search_techniques(self, query: str, limit: int = 20) -> list[TechniqueInfo]:
         """Techniques whose ID starts with, or whose name contains, the query."""
@@ -135,6 +206,7 @@ def build_extractor(
     embedding_model: str = settings.embedding_model,
     chat_model: str = settings.chat_model,
     decompose: bool = settings.extraction_decompose,
+    chat_provider: Provider = settings.chat_provider,
 ) -> TechniqueExtractor | None:
     """Embed technique descriptions and procedure examples (cached); None if Ollama is down."""
     descriptions = load_technique_descriptions(driver)
@@ -154,4 +226,5 @@ def build_extractor(
     except LLMError as error:
         log.warning("Technique extraction disabled: %s", error)
         return None
-    return TechniqueExtractor(index, OllamaChatClient(model=chat_model), names, descriptions, decompose)
+    chat = chat_client(chat_provider, chat_model)
+    return TechniqueExtractor(index, chat, names, descriptions, decompose)

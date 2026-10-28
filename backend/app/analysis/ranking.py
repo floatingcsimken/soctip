@@ -33,6 +33,9 @@ where d(t) is the distance between t's tactics and the latest observed tactic.
 
 tells how many times more likely t is in this incident than on average, which
 separates distinctive predictions from techniques that almost everyone uses.
+
+Each candidate also carries how much of P(t) came from which model (Contributions),
+the basis of its explanation (app.explain).
 """
 
 from __future__ import annotations
@@ -74,6 +77,15 @@ class RankingConfig:
 
 
 @dataclass(frozen=True)
+class Contributions:
+    """The terms of P(t) by model; together they give the probability."""
+
+    similar: float = 0.0  # kNN: the most similar known attackers
+    cooccurrence: float = 0.0  # attackers who used the observed techniques
+    sequence: float = 0.0  # what followed the observed techniques in real incidents
+
+
+@dataclass(frozen=True)
 class Candidate:
     technique_id: str
     name: str
@@ -85,6 +97,7 @@ class Candidate:
     # "missed": earlier tactic, likely happened but was not observed
     phase: Phase
     supporting_patterns: tuple[str, ...]
+    contributions: Contributions = Contributions()
 
 
 @dataclass(frozen=True)
@@ -137,28 +150,40 @@ class Ranker:
                 raise ValueError(f"confidence of {technique} must be in (0, 1], got {confidence}")
 
         neighbours = self.index.similarities(observed)[: self.config.k]
-        if self.config.model == "knn":
-            scores = self._knn_scores(neighbours)
-        elif self.config.model == "cooccurrence":
-            scores = self._cooccurrence_scores(observed)
+        model = self.config.model
+        knn = self._knn_scores(neighbours) if model != "cooccurrence" else {}
+        cooccurrence = self._cooccurrence_scores(observed) if model != "knn" else {}
+        if model == "knn":
+            scores = knn
+        elif model == "cooccurrence":
+            scores = cooccurrence
         else:
-            scores = _blend(
-                self._knn_scores(neighbours),
-                self._cooccurrence_scores(observed),
-                self.config.hybrid_alpha,
-            )
+            scores = _blend(knn, cooccurrence, self.config.hybrid_alpha)
+        # Weights of the terms, for the contributions only: P(t) itself is computed as
+        # before, so the evaluated rankings stay bit for bit the same
+        alpha = self.config.hybrid_alpha if knn and cooccurrence else float(bool(knn))
         gamma = self.config.sequence_weight
+        after: dict[str, float] = {}
         if self.sequence is not None and gamma > 0 and scores:
             after = self.sequence.predict(observed, self.prior)
             scores = {
                 t: ((1 - gamma) * p + gamma * after.get(t, 0.0), support)
                 for t, (p, support) in scores.items()
             }
+        else:
+            gamma = 0.0
+
+        def contributions(t: str) -> Contributions:
+            return Contributions(
+                similar=(1 - gamma) * alpha * knn[t][0] if t in knn else 0.0,
+                cooccurrence=(1 - gamma) * (1 - alpha) * cooccurrence[t][0] if t in cooccurrence else 0.0,
+                sequence=gamma * after.get(t, 0.0),
+            )
 
         excluded = set(observed) | {
             self.store.techniques[t].parent for t in observed if t in self.store.techniques
         }
-        current_tactic = self._latest_tactic(observed)
+        current_tactic = self.latest_tactic(observed)
         allowed_platforms = set(platforms) if platforms else None
 
         candidates = []
@@ -180,12 +205,20 @@ class Ranker:
                     tactic_distance=distance,
                     phase=_phase(info, current_tactic),
                     supporting_patterns=tuple(support[:MAX_SUPPORTING_PATTERNS]),
+                    contributions=contributions(technique),
                 )
             )
         # Ordering by lift was evaluated and rejected: it amplifies noise from
         # rare techniques (docs/experiments.md, experiment 3)
         candidates.sort(key=lambda c: (-c.score, c.technique_id))
         return RankingResult(neighbours, candidates)
+
+    def used_together(self, technique: str, observed: Iterable[str]) -> tuple[str, int] | None:
+        """The observed technique most patterns share with technique, and how many."""
+        having = set(self._containing.get(technique, ()))
+        counts = [(o, len(having & set(self._containing.get(o, ())))) for o in observed if o != technique]
+        best = max(counts, key=lambda c: (c[1], c[0]), default=None)
+        return best if best and best[1] > 0 else None
 
     def _knn_scores(self, neighbours: list[Match]) -> Scores:
         denominator = sum(m.similarity for m in neighbours) + self.config.beta
@@ -235,7 +268,7 @@ class Ranker:
             for t in self.store.techniques
         }
 
-    def _latest_tactic(self, observed: Mapping[str, float]) -> int | None:
+    def latest_tactic(self, observed: Mapping[str, float]) -> int | None:
         orders = [
             max(self.store.techniques[t].tactic_orders)
             for t in observed

@@ -7,6 +7,7 @@ from app.extraction.index import (
     TechniqueIndex,
     cache_file,
     clean_description,
+    display_description,
     document_id,
     prefixes_for,
     procedure_examples,
@@ -50,10 +51,11 @@ class FakeChat:
         self.behaviors, self.selection, self.fail = behaviors or [], selection, fail
         self.translation = translation
         self.schemas: list[dict] = []
-        self.queries: list[str] = []
+        self.prompts: list[str] = []
 
     def complete_json(self, system: str, user: str, schema: dict) -> dict:
         self.schemas.append(schema)
+        self.prompts.append(user)
         if self.fail:
             raise LLMError("down")
         if "behaviors" in schema["properties"]:
@@ -222,3 +224,33 @@ def test_progress_reports_only_the_steps_that_run(index):
     assert stages(_extractor(index, FakeChat(fail=True))) == ["decompose", "search"]  # LLM down
     plain = TechniqueExtractor(index, FakeChat(selection=selection), NAMES, TEXTS, decompose=False)
     assert stages(plain) == ["search", "select"]
+
+
+def test_display_description_keeps_paragraphs():
+    text = "First [Brute Force](https://x).(Citation: A)  \n\n Second   line\n\n\n"
+    assert display_description(text) == "First Brute Force.\n\nSecond line"
+
+
+def test_results_keep_their_search_evidence(index):
+    chat = FakeChat(
+        behaviors=["remote desktop login"],
+        selection={"techniques": [{"id": "T1021.001", "confidence": 0.7, "reason": "RDP"}]},
+    )
+    result = _extractor(index, chat).extract("éjjel belépett")
+    chosen = result.techniques[0]
+    assert (chosen.match_kind, chosen.matched) == ("action", "remote desktop login")
+    assert 0 < chosen.similarity <= 1
+    assert all(s.match_kind in ("action", "text") for s in result.suggestions)
+
+
+def test_long_text_is_cut_and_reported(index):
+    extractor = TechniqueExtractor(index, FakeChat(fail=True), NAMES, TEXTS, max_chars=10)
+    assert extractor.extract("powershell scripts").truncated
+    assert not extractor.extract("powershell").truncated
+
+
+def test_tactic_tags_are_passed_to_the_selection(index):
+    chat = FakeChat(behaviors=["powershell"], selection={"techniques": []})
+    _extractor(index, chat).extract("powershell", tactic_hints=["Execution"])
+    assert "tagged with these ATT&CK tactics: Execution" in chat.prompts[-1]
+    assert "tagged with" not in chat.prompts[0]  # the decomposition reads the text only

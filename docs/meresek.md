@@ -66,6 +66,11 @@ a második futást választja. Az új futások esetenkénti eredményét a mér�
 | F7 | `c1b8e1f` | `--stage full --chat-model qwen3:4b-instruct-2507-q4_K_M --cases hu --hu-all [--no-decompose]`; `--chat-model qwen3:8b --cases hu --hu-all --no-decompose` | `F7_speed_variants.log` |
 | F8 | – | lásd a megjegyzést | `explanations_blind.md`, `explanations_key.json` |
 | F9 | `e10829f` | `--stage full --chat-model gemma3:4b --cases hu --hu-all` | `F9_gemma3.log` |
+| F10 lokális (8192 token) | jelenlegi | `--stage full --cases hu --hu-all --tag ctx8192_hu60` (alapbeállítás: `qwen3:4b`, `OLLAMA_NUM_CTX=8192`) | `extraction_full_ctx8192_hu60.log` |
+| F10 felhős | jelenlegi | `--stage full --chat-provider openrouter --chat-model <modell> --cases hu --hu-all --tag f10_<modell>_hu60`; modellek: `qwen/qwen3-30b-a3b-instruct-2507`, `qwen/qwen3-235b-a22b-2507`, `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5`, `google/gemini-3.8-flash` | `extraction_full_f10_<modell>_hu60.log` |
+
+Az F10 felhős futásaihoz `OPENROUTER_API_KEY` kell a gyökérkönyvtári `.env`-ben (git-ignorált). A
+páros összevetés: `evaluation.compare_runs evaluation\results\logs\extraction_full_ctx8192_hu60.log evaluation\results\logs\extraction_full_f10_<modell>_hu60.log`.
 
 ## Amit nem lehet pontosan reprodukálni
 
@@ -78,5 +83,9 @@ a második futást választja. Az új futások esetenkénti eredményét a mér�
   esetenkénti eredmény a naplóban megvan, így a páros összevetés (F1 vs. F2) ellenőrizhető.
 - **F8 vak összevetés:** a magyarázó modul a `8d13a47` commitban van, az összevető szkript
   nem került verziókövetésbe; a kimenet és a kulcs a repóban van.
+- **F10 felhős futások:** nem teljesen determinisztikusak. A Claude 5.5-modellek nem fogadják el
+  a `temperature`/`seed` paramétert, a Gemini 3.8 Flash gondolkodó módja nem kapcsolható ki, és
+  az OpenRouter kérésenként más-más szolgáltatóhoz irányíthat; ismételt futás kissé eltérhet. A
+  modellek idővel le is kerülhetnek a kínálatból.
 - **Időadatok:** a gépet a mérések egy része alatt más feladatok is terhelték, egyszer alvó
   állapotba is került (F2); a mediánt jelentjük, de az idők csak tájékoztató jellegűek.

@@ -156,3 +156,19 @@ def test_platform_filter_drops_techniques_of_other_platforms(store):
 def test_invalid_confidence_is_rejected(store, confidence):
     with pytest.raises(ValueError):
         Ranker(store).rank({"T1": confidence})
+
+
+@pytest.mark.parametrize("model", ["knn", "cooccurrence", "hybrid"])
+def test_contributions_add_up_to_the_probability(store, model):
+    candidates = Ranker(store, RankingConfig(model=model)).rank({"T1": 1.0, "T2": 0.5}).candidates
+    for c in candidates:
+        parts = c.contributions
+        assert math.isclose(parts.similar + parts.cooccurrence + parts.sequence, c.probability)
+    assert any(c.contributions.similar for c in candidates) == (model != "cooccurrence")
+    assert any(c.contributions.cooccurrence for c in candidates) == (model != "knn")
+
+
+def test_used_together_counts_patterns_with_both(store):
+    ranker = Ranker(store)
+    assert ranker.used_together("T3", ["T1", "T2"]) == ("T2", 2)  # G1 and C1; T1 only in G1
+    assert ranker.used_together("T5", ["T1"]) is None

@@ -1,9 +1,10 @@
-import type { CSSProperties } from 'react'
+import { Fragment, useState, type CSSProperties } from 'react'
 
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
 import { DEFAULT_LIMITS } from '../graph'
 import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, Tactic } from '../types'
+import { AttackText, CandidateDetails } from './AttackText'
 import { GraphView } from './GraphView'
 
 interface Props {
@@ -61,6 +62,10 @@ export function Results({ result, tactics, loading, error }: Props) {
                   <span className="muted small"> – lefedettség {formatCoverage(m.coverage)}</span>
                 </div>
                 <div className="muted small">Blokkolja: {formatSupport(m.covered_techniques, 6)}</div>
+                <details className="small">
+                  <summary>ATT&amp;CK leírás</summary>
+                  <AttackText text={m.description} />
+                </details>
               </li>
             ))}
           </ol>
@@ -92,10 +97,12 @@ export function Results({ result, tactics, loading, error }: Props) {
 }
 
 function CandidateTable({ title, hint, candidates }: { title: string; hint: string; candidates: Candidate[] }) {
+  const [open, setOpen] = useState<string | null>(null)
+
   return (
     <section className="card">
       <h2>{title}</h2>
-      <p className="muted small">{hint}</p>
+      <p className="muted small">{hint} Kattints egy technikára az indoklásért és az ATT&amp;CK leírásért.</p>
       {candidates.length === 0 ? (
         <p className="muted">Nincs jelölt.</p>
       ) : (
@@ -111,9 +118,17 @@ function CandidateTable({ title, hint, candidates }: { title: string; hint: stri
             </thead>
             <tbody>
               {candidates.map((c) => (
-                <tr key={c.technique_id}>
+                <Fragment key={c.technique_id}>
+                <tr>
                   <td>
-                    <span className="tid">{c.technique_id}</span> {c.name}
+                    <button
+                      type="button"
+                      className="link"
+                      aria-expanded={open === c.technique_id}
+                      onClick={() => setOpen(open === c.technique_id ? null : c.technique_id)}
+                    >
+                      <span className="tid">{c.technique_id}</span> {c.name}
+                    </button>
                   </td>
                   <td>
                     <div className="bar" style={{ '--value': c.probability } as CSSProperties}>
@@ -123,6 +138,14 @@ function CandidateTable({ title, hint, candidates }: { title: string; hint: stri
                   <td className={c.lift >= 1.5 ? 'distinctive' : ''}>{formatLift(c.lift)}</td>
                   <td className="small">{formatSupport(c.supporting_patterns.map((p) => p.name))}</td>
                 </tr>
+                {open === c.technique_id && (
+                  <tr className="expanded">
+                    <td colSpan={4}>
+                      <CandidateDetails candidate={c} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

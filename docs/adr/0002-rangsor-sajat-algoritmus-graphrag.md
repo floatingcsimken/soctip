@@ -26,6 +26,18 @@ felület az algoritmus saját adataiból mutatja (valószínűség, lift, alát�
 technikák, gráf). A GraphRAG-ból a visszakeresés – a releváns részgráf algoritmikus kiválasztása –
 marad meg.
 
+## Kiegészítés – sablonos angol indoklás
+
+Az elemző kérésére minden jelölt és felismert technika kap egy rövid **angol** indoklást. Ezt
+nem a modell írja: rögzített mondatsablonokba a kód tölti be az algoritmus számait (hány hasonló
+támadó használja, melyik megfigyelt technikával fordul elő együtt, az Attack Flow-ban hányszor
+következett utána, a valószínűség modellenkénti megoszlása, miért került a „következő” vagy a
+„kimaradt” listába; [explain.py](../../backend/app/explain.py)). Így determinisztikus, és nem
+állíthat többet a bizonyítéknál. Egyetlen kivétel: a felismerésnél a modell legfeljebb 12 szavas,
+strukturált mezőben adott indoklása – idézőjelben, „The model's note” jelöléssel, a keresési
+bizonyíték mellett. Ez nem az F8-ban elvetett magyar nyelvű szabad szöveg: angol, egy mondatnyi,
+és a forrása látható.
+
 ## Következmények
 
 A rangsor offline kiértékelhető (recall@k) LLM nélkül is; az LLM minősége csak a

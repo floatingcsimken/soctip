@@ -16,6 +16,7 @@ def client(store):
         flows=[Flow("f1", "F1", ("T1", "T2", "T3")), Flow("f2", "F2", ("T1", "T3"))],
         mitigations=[Mitigation("M1", "Mitigate three", "desc", frozenset({"T3"}))],
         tactics=[Tactic("TA0001", "Initial Access", 0), Tactic("TA0002", "Execution", 2)],
+        descriptions={"T1": "Technique one.\n\nSecond paragraph.", "T3": "Technique three."},
     )
     with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         yield test_client
@@ -51,8 +52,19 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     assert probabilities == sorted(probabilities, reverse=True)
     assert body["mitigations"][0]["id"] == "M1"
     assert body["observed"] == [
-        {"id": "T1", "name": "One", "parent": None, "tactic_orders": [0], "platforms": []}
+        {
+            "id": "T1",
+            "name": "One",
+            "parent": None,
+            "tactic_orders": [0],
+            "platforms": [],
+            "description": "Technique one.\n\nSecond paragraph.",
+        }
     ]
+    first = body["next_steps"][0]
+    assert first["description"] == "Technique three."
+    assert first["explanation"][0].startswith("Probability")
+    assert any("Attack Flow" in line for line in first["explanation"])  # T3 followed T1 twice
     # Both groups using T1; cosine ranks the smaller profile (G2) first
     assert [p["id"] for p in body["similar_patterns"][:2]] == ["G2", "G1"]
     assert body["similar_patterns"][0]["shared_techniques"] == ["T1"]
@@ -71,6 +83,22 @@ def test_extract_unavailable_without_extractor(client):
     assert response.status_code == 503
 
 
+def test_tags_alone_need_no_model(client):
+    body = client.post("/api/extract", json={"tags": "attack.t3, attack.execution T9999"}).json()
+    assert [(t["technique_id"], t["source"], t["confidence"]) for t in body["techniques"]] == [
+        ("T3", "tag", 1.0)
+    ]
+    assert body["techniques"][0]["explanation"][0].startswith("Taken directly from the alert tag")
+    assert body["llm_used"] is None
+    assert body["tactic_tags"] == ["Execution"] and body["unknown_tags"] == ["T9999"]
+    stream = client.post("/api/extract/stream", json={"tags": "T3"})
+    assert stream.status_code == 200 and '"T3"' in stream.text
+
+
+def test_extract_needs_text_or_tags(client):
+    assert client.post("/api/extract", json={"text": " ", "tags": ""}).status_code == 422
+
+
 def test_extract_returns_selected_techniques(store):
     from tests.test_extraction import FakeChat, FakeEmbedding
 
@@ -87,9 +115,14 @@ def test_extract_returns_selected_techniques(store):
     service = AnalysisService(store, [], [], [], extractor=extractor)
     with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         body = test_client.post("/api/extract", json={"text": "three"}).json()
+        tagged = test_client.post("/api/extract", json={"text": "three", "tags": "T3 attack.t1"}).json()
     assert body["llm_used"] is True
     assert body["behaviors"] == ["three"]
     assert [(t["technique_id"], t["source"]) for t in body["techniques"]] == [("T3", "llm")]
+    assert body["techniques"][0]["explanation"][1] == 'The model\'s note: "r"'
+    # A tag wins over the model's choice of the same technique, and comes first
+    assert [(t["technique_id"], t["source"]) for t in tagged["techniques"]] == [("T3", "tag"), ("T1", "tag")]
+    assert "T1" not in {s["technique_id"] for s in tagged["suggestions"]}
 
 
 def test_analyze_rejects_unknown_techniques_and_bad_confidence(client):
