@@ -19,5 +19,26 @@ neo4j-data/
 .vscode/
 .idea/
 
-# Thesis manuscript (kept locally, not versioned with the code)
-dokumentum/
+# Thesis: sources are versioned, LaTeX build output is not
+dokumentum/**/*.aux
+dokumentum/**/*.bbl
+dokumentum/**/*.bbl-SAVE-ERROR
+dokumentum/**/*.bcf
+dokumentum/**/*.blg
+dokumentum/**/*.dvi
+dokumentum/**/*.fdb_latexmk
+dokumentum/**/*.fls
+dokumentum/**/*.idx
+dokumentum/**/*.ilg
+dokumentum/**/*.ind
+dokumentum/**/*.lo[aflt]
+dokumentum/**/*.log
+dokumentum/**/*.nlo
+dokumentum/**/*.out
+dokumentum/**/*.out.ps
+dokumentum/**/*.run.xml
+dokumentum/**/*.synctex.gz
+dokumentum/**/*.toc
+dokumentum/**/*-eps-converted-to.pdf
+dokumentum/**/_minted*/
+dokumentum/elteikthesis_hu.pdf

@@ -1,0 +1,244 @@
+\chapter{Irodalmi áttekintés}
+\label{ch:literature}
+
+
+A kibervédelem egyik alapvető jellemzője az, hogy a támadónak elég egyszer 
+sikerrel járnia, míg a védekező félnek minden lehetséges támadási pontot 
+kell védenie. Ezt nevezik a védekező dilemmájának (\emph{defender's dilemma}). 
+A támadók a mesterséges intelligencia segítségével nagy előnyhöz jutottak a 
+védekezőkkel szemben. Több támadást tudnak indítani 
+olcsóbban\todo{forrás}, ezáltal megnehezítve a reaktív, incidensek utáni védekezést. 
+A sok olcsó próbálkozás miatt a védekező fél még kevésbé tud mindent egyformán védeni, 
+ezért priorizálnia kell. 
+
+Ehhez a támadás menetét érdemes vizsgálni, amely lépések láncolatából áll. 
+A támadónak minden lépésnél sikerrel kell járnia, 
+míg a védekező félnek elég egyetlen lépésnél megszakítania ezt a láncot. 
+Ezt nevezik a betolakodó dilemmájának (\emph{intruder's dilemma})\todo{forrás}. 
+A védekező félnek tudnia kell, merre halad a lánc, hogy fel tudjon lépni ellene.
+A lánc előrejelzéséhez szükséges a támadók viselkedésének és mintázatainak ismerete.
+Ezt a tudást a CTI (\emph{Cyber Threat Intelligence}) folyamat segít megszerezni.
+
+Ebben a fejezetben ismertetem a CTI fogalmát, majd a keretrendszereket, amelyek 
+a CTI-adatok feldolgozásában és értelmezésében segítenek. 
+Ezek után bemutatom a már létező előrejelző és szövegfeldolgozó módszereket, illetve 
+a tudásgráfokat, majd megmutatom, hol hiányos a meglévő irodalom.
+
+
+% =====================================================================
+\section{Kiberfenyegetettségi hírszerzés}
+\label{sec:lit:cti}
+
+A CTI két dolgot jelent: egyrészt kiberfenyegetettségi hírszerzési (\emph{Cyber Threat Intelligence}) 
+folyamatot, amelynek során különböző kiberfenyegetésekkel, 
+támadókkal vagy módszerekkel kapcsolatos adatokat gyűjtünk össze és 
+bizonyítékon alapuló, cselekvésre váltható tudássá alakítunk\todo{forrás definícióhoz}, 
+másrészt magát az eredményt is jelenti, amelyet a folyamat során állítunk elő\todo{forrás}. 
+A CTI kiindulópontja a nyers \emph{adat}, egy megfigyelés, például egy naplóbejegyzés. 
+Az adat feldolgozás után \emph{információvá} válik, amely leírja a történést, 
+összevetve a kontextussal, a támadókkal kapcsolatos információnkkal, akkor \todo{fix}
+\emph{hírszerzésnek} nevezhetjük, amely döntéseket tesz lehetővé
+(\ref{tab:lit:cti:levels}.~táblázat). A hírszerzés során nem az információ mennyisége a
+fontos, hanem az, hogy döntéseket tesz lehetővé.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Az adat, az információ és a hírszerzés különbsége egy példán (Kerberoasting)}
+	\label{tab:lit:cti:levels}
+	\small
+	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{8.0cm}|>{\raggedright\arraybackslash}p{2.4cm}|}
+		\hline
+		\textbf{Szint} & \textbf{Példa} & \textbf{Mire felel?} \\
+		\hline
+		Adat & Egy nem rendszergazdai fiók rövid idő alatt sok szolgáltatás\-azonosítót (SPN) kérdezett le a címtárból, majd sok szolgáltatásjegyet kért, gyenge (RC4) titkosítással. & Mi látszik? \\
+		\hline
+		Információ & Ez a Kerberoasting technika (T1558.003): a támadó a szolgáltatásjegyekből offline próbálja feltörni a szolgáltatásfiókok jelszavát. & Mi történt? \\
+		\hline
+		Hírszerzés & Ezt a technikát használó csoportoknál (pl.\ FIN7, Wizard Spider) ezután jellemzően oldalirányú mozgás következik a megszerzett fiókkal. Ezért a szolgáltatásfiókok jelszavát le kell cserélni, és figyelni kell a bejelentkezéseiket. & Mit tegyünk? \\
+		\hline
+	\end{tabular}
+\end{table}
+\todo[inline]{A táblázathoz forrás: az ATT\&CK T1558.003 oldala (a technika leírása, az azt használó csoportok, az észlelés és a mitigációk). Olvasd el, és a feliratba vagy a szövegbe tedd a hivatkozást.}
+
+A CTI egy ismétlődő folyamat, amelynek a lépései: tervezés, gyűjtés, feldolgozás, 
+elemzés, terjesztés, visszacsatolás (\ref{fig:lit:cti:cycle}.~ábra). A visszajelzéssel 
+pedig újrakezdődik a folyamat finomított tervezéssel. A rendszerem a
+feldolgozás és elemzés lépésében támogatja a hírszerzést.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		phase/.style={draw, rounded corners, minimum width=2.9cm, minimum height=0.9cm, align=center, fill=white},
+		own/.style={phase, fill=gray!25, very thick},
+		arr/.style={->, >=latex, thick},
+	]
+		% Six steps on a circle, clockwise from the top
+		\foreach \id/\txt/\angle/\sty in {
+			plan/Tervezés/90/phase,
+			collect/Gyűjtés/30/phase,
+			process/Feldolgozás/-30/own,
+			analyse/Elemzés/-90/own,
+			share/Terjesztés/-150/phase,
+			feedback/Visszacsatolás/150/phase%
+		} {
+			\node[\sty] (\id) at (\angle:2.9cm) {\txt};
+		}
+		\draw[arr] (plan) to[bend left=18] (collect);
+		\draw[arr] (collect) to[bend left=18] (process);
+		\draw[arr] (process) to[bend left=18] (analyse);
+		\draw[arr] (analyse) to[bend left=18] (share);
+		\draw[arr] (share) to[bend left=18] (feedback);
+		\draw[arr] (feedback) to[bend left=18] (plan);
+		\node[align=center, font=\bfseries] at (0,0) {CTI\\életciklus};
+	\end{tikzpicture}
+	\caption{A CTI életciklusa. Szürkével a rendszerem által támogatott lépések.}
+	\label{fig:lit:cti:cycle}
+\end{figure}
+\todo[inline]{Az ábrához is kell forrás a feliratban, ha egy konkrét forrás felosztását követi (pl.\ ,,\ldots{} alapján'').}
+
+Az adatokat belső és külső forrásokból lehet beszerezni. Külső forrásnak számítanak az 
+állami szervek, megosztó közösségek (\emph{Information Sharing and Analysis Center}, ISAC), 
+nyílt tudásbázisok (MITRE ATT\&CK) és kereskedelmi biztonsági 
+cégek, míg a szervezet saját adatai (pl. logok, korábbi incidensek) 
+adják a belső forrásokat. 
+
+A hírszerzés lehetőséget nyújt a vállalatoknak, kormányzati szerveknek 
+vagy más szervezeteknek, hogy jobban átlássák a számukra releváns támadási 
+mintázatokat és hatékonyabban védekezzenek ellenük. A vezetőségnek másfajta 
+adat kell, mint a biztonsági műveleti központ 
+(\emph{Security Operations Center}, SOC) elemzőjének, vagy incidenskezelőnek, 
+ezért a CTI-t típusokra szokás bontani (lásd a \ref{sec:lit:cti:types}. alfejezet).
+
+
+\subsection{A CTI szintjei}
+\label{sec:lit:cti:types}
+
+Különböző források máshogy csoportosítják a CTI-t, az általam választott forrás
+\todo{forrás} a következő négy csoportba osztja az adatokat: stratégiai, 
+operatív, taktikai és technikai.
+
+\begin{table}[htbp]
+	\centering
+	\caption{A CTI szintjei egy kitalált zsarolóvírusos csoport példáján}
+	\label{tab:lit:cti:tiers}
+	\small
+	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.1cm}|}
+		\hline
+		\textbf{Szint} & \textbf{Mit tudunk a csoportról?} & \textbf{Célközönség} & \textbf{Felhasználás} & \textbf{Élettartam} \\
+		\hline
+		Stratégiai & ,,Egyre több hazai egészségügyi intézményt támadnak, anyagi haszonért.'' & vezetés, CISO & kockázatértékelés, biztonsági beruházások & hónapok, évek \\
+		\hline
+		Operatív & ,,Jövő héten kampányt indítanak kórházak ellen, adathalász e-mailekkel.'' & incidenskezelők & felkészülés egy konkrét támadásra & napok, hetek \\
+		\hline
+		Taktikai & ,,Jelszót Kerberoastinggal szereznek, majd RDP-vel mozognak tovább.'' & SOC, detekciós mérnökök & viselkedésalapú detekciós szabályok & hónapok, évek \\
+		\hline
+		Technikai & ,,Erről az IP-címről támadnak, ez a kártevő hash-e.'' & gépek (SIEM, tűzfal) & automatikus blokkolás, riasztás & órák, napok \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Ahogy az a \ref{tab:lit:cti:tiers} táblázatban is látszik, lefelé haladva 
+konkrétabb információk lesznek, rövidebb élettartammal, ám ez alól kivételt 
+képez a taktikai szint, amely konkrétabb és mégis tartós.
+
+Az IoC (\emph{Indicator of Compromise}) \todo{forrás a definícióhoz} 
+egy technikai nyom, amelyből kompromittálódásra, támadásra lehet 
+következtetni, erre példa lehet egy újra megjelenő IP-cím vagy egy domain. 
+A technikai információk automatikusan felhasználhatók védekezéshez 
+emberi beavatkozás nélkül, viszont mivel a támadó számára 
+könnyű lecserélni (elég például egy új IP-címet használni), 
+hosszú távú védelmet nem ad az ismeretük.
+
+A TTP (\emph{Tactics, Techniques and Procedures}), a taktikai adat a támadó 
+viselkedését ismerteti, amelyet nehezebb lecserélnie, mivel új módszert 
+kell hozzá megtanulni, vagy új eszközt kell fejleszteni. Ezek ismerete 
+hosszabb távon nyújt segítséget potenciális támadások kivédésében. 
+
+A fájdalom piramisa (\emph{Pyramid of Pain}, \ref{fig:lit:cti:pyramid}. ábra) 
+\todo{forrás} jól körülírja ezt a helyzetet: minél 
+magasabb szinten észleli a védekező a támadót, annál nagyobb ,,fájdalmat'' 
+okozhat neki. Ezért érdemesebb a TTP-k ismeretére 
+építeni a védekezést, és nem csupán az IoC-re figyelni. 
+
+Ráadásul az IoC-k jellemzően egy kampányhoz tartoznak, 
+míg a TTP-k visszatérnek különböző támadásoknál, támadói csoportoknál, 
+ami lehetőséget nyújt a mintázatok keresésére.
+A rendszerem is erre épít. A hasonló támadók mintázataiból 
+ad előrejelzést. 
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+		\def\halfbase{4.3}
+		\def\levelheight{0.75}
+		\def\apex{6.8} % in levels; > 6 keeps a flat top wide enough for the label
+		% Bottom to top: indicator, attacker's cost of changing it, style
+		\foreach \i/\txt/\cost/\sty in {
+			0/Hash-értékek/triviális/white,
+			1/IP-címek/könnyű/white,
+			2/Domainnevek/egyszerű/white,
+			3/Hálózati és gépi nyomok/bosszantó/white,
+			4/Eszközök/kihívást jelentő/white,
+			5/TTP-k/nehéz/gray!25%
+		} {
+			\pgfmathsetmacro{\ya}{\i*\levelheight}
+			\pgfmathsetmacro{\yb}{(\i+1)*\levelheight}
+			\pgfmathsetmacro{\wa}{\halfbase*(1-\i/\apex)}
+			\pgfmathsetmacro{\wb}{\halfbase*(1-(\i+1)/\apex)}
+			\draw[fill=\sty] (-\wa,\ya) -- (\wa,\ya) -- (\wb,\yb) -- (-\wb,\yb) -- cycle;
+			\node[font=\small] at (0,{(\ya+\yb)/2}) {\txt};
+			\node[font=\small\itshape, anchor=west] at (\halfbase+0.3,{(\ya+\yb)/2}) {\cost};
+		}
+		\draw[->, >=latex, thick] (-\halfbase-0.4,0) -- (-\halfbase-0.4,{6*\levelheight})
+			node[midway, left, align=right, font=\small] {a támadónak\\okozott\\,,fájdalom''};
+	\end{tikzpicture}
+	\caption{A fájdalom piramisa (\emph{Pyramid of Pain}) D.~Bianco (2013) alapján. Jobbra: mennyire nehéz a támadónak az adott jelet lecserélnie. Szürkével a szint, amelyen a rendszerem dolgozik.}
+	\label{fig:lit:cti:pyramid}
+\end{figure}
+
+
+% =====================================================================
+\section{Kiberbiztonsági keretrendszerek és tudásbázisok}
+\label{sec:lit:frameworks}
+
+Az adatok a feldolgozás elején strukturálatlannak számítanak. Különböző blogposztokból, fórumokról vagy kiberbiztonsági jelentésekből lehet összegyűjteni őket, és ezeknek nincs közös formátuma. Egy történetet mesélnek el, kontextussal kiegészítve. Ezek emberi feldolgozásra alkalmasak, gépi automatizálásra viszont nem.
+
+Annak érdekében, hogy ezeket az adatokat hatékony és automatizált módon lehessen kezelni, szabványosítani és strukturálni kell őket, például a STIX és a MITRE ATT\&CK segítségével. Ezáltal a strukturált adatok már gép által olvashatók és felhasználhatók, viszont önmagukban nem alkalmasak a teljes körű megértéshez.
+
+A két formátum nem áll hierarchiában egymással, hanem kiegészítik egymást, és együtt adják a legnagyobb segítséget.
+
+A kiberbiztonságban keletkező nagy mennyiségű adat kezeléséhez fontos, hogy egységesen és érthetően lehessen feldolgozni őket, és kommunikálni róluk.
+
+\subsection{A Cyber Kill Chain}
+\label{sec:lit:killchain}
+
+\subsection{MITRE ATT\&CK}
+\label{sec:lit:attack}
+
+A MITRE ATT\&CK egy ingyenes, globálisan elérhető tudásbázis, amely segít rendszerezni a támadók taktikáit, technikáit és eljárásait (tactics, techniques, procedures, TTP). A taktikák a támadók céljait reprezentálják, a technikák és altechnikák azok a módszerek, amelyekkel ezeket el tudják érni, az eljárások pedig konkrét példákat adnak arra, hogy bizonyos támadók hogyan alkalmazták ezeket a módszereket valós helyzetekben.
+
+Az ATT\&CK keretrendszer kiemelkedő szerepet játszik a támadói adatok strukturálásában és egységes leírásában. Kutatások is bizonyítják, hogy gyakorlati alkalmazása strukturáltabbá és hatékonyabbá teszi a szervezetek védekezési folyamatait \cite{strom2018mitre}.
+
+\subsection{STIX}
+\label{sec:lit:stix}
+
+A Structured Threat Information Expression (STIX) egy nyelv és formátum, amely segít strukturáltan és egységesen reprezentálni a fenyegetésekkel kapcsolatos információkat. Az ATT\&CK-hoz hasonlóan lehetővé teszi az adatokkal kapcsolatos átláthatóbb kommunikációt és azok rendszerezését, de míg az ATT\&CK magát a támadói magatartást, a TTP-ket definiálja és adja meg jelentésüket, addig a STIX az adatok szerkezetét írja le géppel olvasható formában, és szabványosítja őket.
+
+\subsection{Attack Flow}
+\label{sec:lit:attackflow}
+
+% =====================================================================
+\section{Támadások előrejelzése}
+\label{sec:lit:prediction}
+
+% =====================================================================
+\section{Gráfalapú modellezés és tudásgráfok a CTI-ben}
+\label{sec:lit:graphs}
+
+% =====================================================================
+\section{Nyelvi modellek a CTI-ben: technika-felismerés szövegből}
+\label{sec:lit:nlp}
+
+% =====================================================================
+\section{Összegzés és kutatási rés}
+\label{sec:lit:gap}

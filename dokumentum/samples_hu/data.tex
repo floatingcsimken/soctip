@@ -1,0 +1,313 @@
+\chapter{Adatforrások és adatmodell}
+\label{ch:data}
+
+Ebben a fejezetben bemutatom a rendszerben használt adatforrásokat és az adatok
+felépítését.
+A rendszer működéséhez négyfajta adatra van szükség. Az első fajta adat az 
+ismert támadók viselkedési profiljai. Ezeket az adatokat összevetési alapnak 
+lehet használni a vizsgált esettel. Emellett szükség van a mitigációk és 
+technikák kapcsolatára, hogy valószínű következő lépések ellen a megfelelő 
+mitigációkat rangsorolva lehessen nyújtani. A szöveges leírások lehetővé teszik, hogy a 
+felhasználó szövegében felismerhetők legyenek a technikák.
+Ezeket az adatokat a MITRE ATT\&CK tudásbázisban lehet megtalálni.
+Ezeken kívül szükség van még valós incidensek lépéseinek sorrendjére is, 
+hogy a vizsgált támadás következő lépésének a becslését segítse.
+Ilyen adatok nem találhatók meg a MITRE ATT\&CK tudásbázisban, emiatt az 
+Attack Flow gyűjteményre is szükség van.
+
+% =====================================================================
+\section{A MITRE ATT\&CK tudásbázis}
+\label{sec:data:attack}
+
+A MITRE ATT\&CK-nak több mátrixa van (vállalati, mobil, ipari vezérlőrendszerek).
+A rendszerem a vállalati környezetre szóló \emph{Enterprise} mátrix adatait 
+használja fel. Az ATT\&CK törekszik követni az újonnan megjelenő 
+támadási módszereket, ezért évente általában kétszer új 
+kiadás jelenik meg frissített adatokkal. A rendszerem a v20.0 
+kiadást használja. Ez a verzió rögzítve és ellenőrizve van, 
+hogy a mérések reprodukálhatók legyenek. 
+
+Ha egy technika megszűnik, nem tűnik el az ATT\&CK mátrix adatából, 
+csupán jelölve lesz, hogy visszavont (\emph{revoked}) vagy elavult 
+(\emph{deprecated}). A visszavontat egy másik technika váltja 
+fel, míg az elavult utód nélkül marad.
+Ezeket a rendszer szűri, hogy ne javasoljon 
+már nem létező technikát, vagy ugyanazt a technikát két külön 
+néven. 
+Például a 268 mitigációból 224 már elavult, mivel korábban 
+minden technikához külön mitigáció tartozott, amelyeket 44 
+általános váltotta fel. Ez is mutatja, hogy miért 
+elengedhetetlen a szűrés. 
+
+A STIX 2.1 (\emph{Structured Threat Information Expression}) 
+egy egységes adatformátum a fenyegetési információk gépi 
+feldolgozásához. Az ATT\&CK a teljes mátrixot egy STIX 2.1 
+fájlként teszi elérhetővé. 
+Két csoportba rendszerezi az adatokat: 
+objektumokra és kapcsolatokra. A \ref{tab:data:attack:objects} 
+táblázat mutatja az objektumok típusait és szerepüket, a \ref{tab:data:attack:relations} 
+táblázat pedig az objektumok közötti kapcsolatok típusait és 
+számát. Az objektumok pontokat reprezentálnak, míg a kapcsolatok 
+a pontok közötti vonalakat, így az adat egy hálózatot, gráfot 
+hoz létre. Ezért illik a rendszerhez 
+egy gráfadatbázis, a Neo4j (\ref{sec:data:model}).
+
+\todo{források}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Az ATT\&CK v20.0 felhasznált objektumtípusai és szerepük a rendszerben (a visszavont és elavult objektumok kiszűrése után)}
+	\label{tab:data:attack:objects}
+	\small
+	\begin{tabular}{|>{\raggedright\arraybackslash}p{2.1cm}|r|>{\raggedright\arraybackslash}p{4.1cm}|>{\raggedright\arraybackslash}p{3.7cm}|}
+		\hline
+		\textbf{Objektum} & \textbf{Darab} & \textbf{Mit ír le?} & \textbf{Mire használja a rendszer?} \\
+		\hline
+		Taktika & 15 & a támadó egy célja (pl.\ hitelesítőadat-szerzés) & a támadás fázisai: következő vagy már megtörtént lépés \\
+		Technika & 706 & egy támadási módszer (pl.\ Kerberoasting) & a megfigyelt és a jósolt lépések \\
+		\quad ebből altechnika & 479 & egy technika konkrét változata & részleges egyezés a szülővel \\
+		\hline
+		Csoport & 178 & egy támadói csoport \emph{megfigyelt} technikái & viselkedési minta \\
+		Kampány & 57 & egy konkrét támadássorozat \emph{megfigyelt} technikái & viselkedési minta \\
+		Szoftver & 842 & egy eszköz (kártevő, program) \emph{képességei} & a csoportok profiljának kiegészítése \\
+		\hline
+		Mitigáció & 44 & egy védekezési intézkedés és a technikák, amelyek ellen véd & védekezési pontok \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Az objektumok közötti kapcsolatok típusai és száma}
+	\label{tab:data:attack:relations}
+	\begin{tabular}{|l|l|r|}
+		\hline
+		\textbf{Kapcsolat} & \textbf{Forrás $\rightarrow$ cél} & \textbf{Darab} \\
+		\hline
+		\multirow{5}{*}{\texttt{uses}} & szoftver $\rightarrow$ technika & 11\,608 \\
+		 & csoport $\rightarrow$ technika & 4\,815 \\
+		 & kampány $\rightarrow$ technika & 1\,213 \\
+		 & csoport $\rightarrow$ szoftver & 1\,166 \\
+		 & kampány $\rightarrow$ szoftver & 173 \\
+		\hline
+		\texttt{mitigates} & mitigáció $\rightarrow$ technika & 1\,477 \\
+		technika--taktika & technika $\rightarrow$ taktika & 881 \\
+		\texttt{subtechnique-of} & altechnika $\rightarrow$ technika & 479 \\
+		\texttt{attributed-to} & kampány $\rightarrow$ csoport & 26 \\
+		\hline
+		\multicolumn{2}{|r|}{\textbf{Összesen}} & \textbf{21\,838} \\
+		\hline
+	\end{tabular}
+\end{table}
+
+
+
+\subsection{Az ATT\&CK korlátai}
+\label{sec:data:attack:limits}
+
+Az ATT\&CK-t terheli a jelentési torzítás 
+(\emph{reporting bias}) \todo{forrás}, vagyis csak az kerül bele, 
+amiről nyilvános jelentés szól. Emiatt a profilok hiányosak 
+lehetnek: például hétköznapi, említésre érdemtelennek tartott, de gyakori 
+technikák kimaradhatnak. 
+
+Egy csoporthoz 1 és 130 technika is tartozhat, a medián 19.
+Ez azonban nem azt jelenti, hogy a legnagyobb technikaszámmal 
+rendelkező 
+csoportok többet csinálnak, csak annyit, hogy több jelentés készült az 
+aktivitásaikról. Emellett a fel nem fedezett csoportok és támadások 
+adatai sem kerülnek be az adatbázisba, ha nincs róluk jelentés. 
+
+A fel nem fedezett támadásokat nem lehet pótolni, 
+viszont a hiányos profilokat részben mérsékelem és a kiértékelés 
+méri a népszerű technikákt hatását. \todo{utalást}
+
+Az ATT\&CK a technikákat halmazként adja meg, időbeli sorrend nélkül. 
+Ebből azt meg lehet jósolni, hogy mely technikák fordulnak elő együtt, 
+de abban nem segít, hogy mi következik ezután. 
+Az ATT\&CK ugyan sorrendbe rendezi a taktikákat egy általános támadási 
+lánc menete szerint, viszont ennek a sorrendnek a bekövetkezése 
+nem garantált, felcserélődhetnek. 
+
+Ezért egészítettem ki az adatbázisomat az Attack Flow-val, amely a valós 
+incidensek lépéseinek a sorrendját tartalmazza (lásd a \ref{sec:data:flow} szakaszt).
+
+
+
+\section{A MITRE CTID Attack Flow korpusz}
+\label{sec:data:flow}
+
+\Az{\ref{sec:data:attack:limits}}. alszakaszban is kifejtettem, 
+a rendszerhez szükséges egy második adatforrás is, mivel az 
+ATT\&CK csupán a technikák halmazait adja meg, időbeli sorrendjét 
+nem. Emiatt használtam az Attack Flow korpuszt.
+
+A korpuszt egy konkrét commit szerint rögzítettem, hogy a rendszer 
+mindig ugyanazokat a flow-kat használja, a mérések reprodukálhatósága 
+érdekében. A korpusz 41 flow-fájlt tartalmaz, ebből 38-at 
+használtam fel, a maradék három technikából kettő nem 
+értelmezhető az Enterprise technikakészletében, egy pedig csak bemutató diagram. 
+
+\begin{table}[htbp]
+	\centering
+	\caption{A felhasznált Attack Flow korpusz számokban}
+	\label{tab:data:flow:corpus}
+	\begin{tabular}{|l|r|}
+		\hline
+		\textbf{Jellemző} & \textbf{Érték} \\
+		\hline
+		Flow-fájlok a korpuszban & 41 \\
+		Felhasznált flow-k (Enterprise ATT\&CK) & 38 \\
+		Kizárt flow-k (2 ATLAS, 1 bemutató) & 3 \\
+		\hline
+		Lépések összesen & 787 \\
+		Lépések incidensenként (min.\,--\,max.) & 5\,--\,77 \\
+		Lépések incidensenként (medián) & 18 \\
+		Különböző technikák incidensenként (medián) & 15 \\
+		Különböző technikák összesen & 229 \\
+		\quad az ATT\&CK technikáinak arányában & 32\,\% \\
+		\hline 
+		Átmenetek (a $\rightarrow$ b) & 848 \\
+		\quad ebből különböző technikapár & 791 \\
+		\qquad ebből csak egyetlen incidensben előforduló & 742 \\
+		\hline
+	\end{tabular}
+\end{table}
+\todo{táblázat hivatkozás}
+
+Egy flow-ban a lépések gráfot alkotnak, a technikák 
+közötti sorrend részleges. Néhány pár 
+között létezik, míg másoknál nincs sorrend, ezért topologikus rendezéssel 
+lehet készíteni belőlük olyan lineáris sort, amely minden nyilat 
+figyelembe vesz. \todo{utalás az előfeldolgozásra}
+
+A korpusz három különböző ponton jelenik meg a rendszeremben. 
+Először is ez a sorrend-modell tanítóadata. Ebből tanulja meg, 
+hogy ahol egy adott technika előfordul az incidensben, milyen arányban 
+következik egy másik technika később a láncban.
+
+Másodszor is a rangsor teszteléséhez is felhasználom. Minden 
+incidens első 30\%-át látja a rendszer, majd rangsort ad a 
+potenciális következő lépésekre, és mérem, hogy hány 
+következő lépést talált el. A tesztelt incidenst 
+és a rokonait pedig kihagyom a tanításból.
+
+A flow-k minden lépéséhez tartozik egy rövid szöveges leírás 
+és hozzá egy technika. Harmadikként ezeket a párokat is 
+felhasználom a technika-felismerés teszteléséhez. \todo{utalás előre}
+
+\subsection{Az Attack Flow korlátai}
+\label{sec:data:flow:limits}
+
+A 229 technikából kb. 52\,000 rendezett pár képezhető, a 
+korpuszban pedig csak 848 átmenet van, így ez nem elegendő 
+ahhoz, hogy a kövzvetlen átmeneteket megbízhatóan becsülhessem. 
+Ezek az adatok nem segítenek abban, hogy milyen technika jön 
+közvetlenül egy másik után, viszont arra hasznosak, hogy 
+becsüljem, hogy valamikor utána mi következhet. 
+\todo{utalás a tervezésre}
+
+Az Attack Flow-ra is jellemző a jelentési és kiválasztási torzítás, a 
+híresebb, jól dokumentált esetek kerülnek be, ez nem kezelhető. 
+
+A korpusz mérete kicsi, ezért a rangsoroló módszerek közt 
+mért különbségek bizonytalanok, és a megbízhatósgukat konfidencia-intervallummam becsülöm.
+
+Léteznek olyan flow-k, amik ugyanazt a támadást vagy csoportot 
+írják le, csak más forrásból, a Conti csoportról például 
+három külön jelentés van. Emiatt a tesztelés során ezeket a rokon 
+adatokat is ki kell hagyni a tanításból, mivel ugyanúgy 
+megadnák előre a választ. Így összesen 31 független támadás van.
+
+A flow lépésszámai közti különbség nem feltétlenül jelenti azt, 
+hogy egy támadás bonyolultabb volt, mint a másik, inkább magát a 
+jelentés részletességét jellemzi: az egyik a lényeget foglalta össze, 
+míg a másik részletesebben ismertette a történéseket. 
+Ezt úgy kezelem, hogy a sorrend-modell incidenseket számol, 
+nem lépéseket, \todo{ezt kifejteni}
+
+\todo{32\%os lefedettség vissza}
+
+
+
+\section{Előfeldolgozás és adatbetöltés}
+\label{sec:data:preprocessing}
+
+Ahogy a \ref{sec:data:attack} szekcióban is utaltam rá, a 
+betöltött ATT\&CK file verziója fixálva van a 20.0v-re. 
+Ezzel tudom biztosítani, 
+hogy ugyanazokkal az adatokkal dolgozzak, ezáltal mérhetőek 
+legyenek az eredmények. 
+Illetve ahogy szintén a \ref{sec:data:attack} szekcióban utaltam 
+erre is, az adatokat előszűröm, mivel a fájl sok elavult objektumot 
+tartalmaz, amelyek vagy már nem léteznek, vagy frissítették őket.
+
+\begin{table}[htbp] 
+	\centering
+	\caption{Az ATT\&CK objektumai a szűrés előtt és után}
+	\label{tab:data:attack:filtering}
+	\begin{tabular}{|l|r|r|r|}
+		\hline
+		\textbf{Objektumtípus} & \textbf{A fájlban} & \textbf{Megtartva} & \textbf{Kiszűrve} \\
+		\hline
+		Technika   & 867 & 706 & 161 \\
+		Csoport    & 193 & 178 &  15 \\
+		Mitigáció  & 268 &  44 & 224 \\
+		Szoftver   & 845 & 842 &   3 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Az Attack Flow régebbi fájljai technique\_id mezőben tárolják a 
+technikákat, míg az újabbak már ttp néven. Az elején csak az egyiket 
+olvasta be a kódom és így 4 incidens kimaradt. Azóta ellenőrzöm a 
+betöltött darabszámot, biztosítva, hogy minden adatot beolvasok. 
+
+A Flowban lévő lépések nem közvetlenül követik egymást, így a 
+kódom \todo{elmagyarázni hogy hogy köti össze a lépéseket}.
+
+További feladat volt még, hogy a flow-k tartalmazhatnak olyan 
+technika-azonosítót, amely azóta már visszavont. Ezt 
+a kódom átírja az új azonosítóra. \todo{revoked by, láncon keresztül is}
+
+A korpusz ahogy a \ref{sec:data:flow} szekcióban is említettem, 
+"ez előbb, mint az" szabályokat ad, teljes sorrendet nem. A 
+kódban ezért topologikus rendezést (Kahn-algoritmus) használok. 
+
+Az adatok betöltése ismételhető folyamat, nem jönnek létre 
+duplikált objektumok, ugyanaz az adatbázis fog létrejönni minden 
+alkalommal. 
+
+A \ref{sec:data:model} fejezetben fogom bemutatni az adatmodellt.
+
+
+\section{A gráf-adatmodell}
+\label{sec:data:model}
+
+
+
+% =====================================================================
+\section{A mintatár kialakítása}
+\label{sec:data:patterns}
+
+% =====================================================================
+\section{Szöveges adatok a technika-felismeréshez}
+\label{sec:data:texts}
+
+% =====================================================================
+\section{Összefoglalás}
+\label{sec:data:summary}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Az adatforrások összefoglalása (kitöltendő)}
+	\label{tab:data:summary}
+	\begin{tabular}{|l|p{3.2cm}|p{3.2cm}|p{3.2cm}|}
+		\hline
+		\textbf{Forrás} & \textbf{Mit ad} & \textbf{Felhasználás} & \textbf{Fő korlát} \\
+		\hline
+		MITRE ATT\&CK & & & \\
+		Attack Flow & & & \\
+		\hline
+	\end{tabular}
+\end{table}
