@@ -1,0 +1,66 @@
+% Gráfséma: a Neo4j-ben tárolt csomóponttípusok és kapcsolatok.
+% Beillesztés: \input{images/grafsema.tex} (a figure környezetet ez a fájl tartalmazza)
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\small,
+		node distance=1cm,
+		entity/.style={
+			draw=black!70, fill=black!5, rounded corners=3pt, thick,
+			align=center, inner sep=4pt, minimum width=2.6cm, minimum height=1cm
+		},
+		flowentity/.style={entity, draw=blue!60!black, fill=blue!8},
+		rel/.style={-{Stealth[length=2.2mm]}, thick, black!70},
+		flowrel/.style={rel, blue!60!black, dashed},
+		lbl/.style={font=\scriptsize\ttfamily, fill=white, inner sep=1.5pt},
+		prop/.style={font=\scriptsize, text=black!65},
+	]
+
+	% --- Csomópontok -------------------------------------------------------
+	\node[entity] (tech) at (0,0)
+		{\textbf{Technika}\\[-1pt]{\footnotesize\ttfamily Technique}\\[1pt]
+		 {\scriptsize\color{black!65} is\_subtechnique, platforms}};
+
+	\node[entity] (group)  at (-4.6, 3.4) {\textbf{Csoport}\\[-1pt]{\footnotesize\ttfamily Group}};
+	\node[entity] (soft)   at ( 0.0, 3.4)
+		{\textbf{Szoftver}\\[-1pt]{\footnotesize\ttfamily Software}\\[1pt]
+		 {\scriptsize\color{black!65} type: malware | tool}};
+	\node[entity] (camp)   at ( 4.6, 3.4) {\textbf{Kampány}\\[-1pt]{\footnotesize\ttfamily Campaign}};
+
+	\node[flowentity] (flow) at (-4.6,-3.4)
+		{\textbf{Incidens}\\[-1pt]{\footnotesize\ttfamily Flow}};
+	\node[entity] (mit)    at ( 0.0,-3.4) {\textbf{Mitigáció}\\[-1pt]{\footnotesize\ttfamily Mitigation}};
+	\node[entity] (tac)    at ( 4.6,-3.4)
+		{\textbf{Taktika}\\[-1pt]{\footnotesize\ttfamily Tactic}\\[1pt]
+		 {\scriptsize\color{black!65} order}};
+
+	% --- ATT&CK-ból származó kapcsolatok ------------------------------------
+	\draw[rel] (group) -- node[lbl] {USES} (soft);
+	\draw[rel] (camp)  -- node[lbl] {USES} (soft);
+	\draw[rel] (group) -- node[lbl, pos=0.45] {USES} (tech);
+	\draw[rel] (soft)  -- node[lbl] {USES} (tech);
+	\draw[rel] (camp)  -- node[lbl, pos=0.45] {USES} (tech);
+	\draw[rel] (camp.north) to[out=150, in=30]
+		node[lbl] {ATTRIBUTED\_TO} (group.north);
+
+	\draw[rel] (mit) -- node[lbl] {MITIGATES} (tech);
+	\draw[rel] (tech) -- node[lbl, pos=0.55] {IN\_TACTIC} (tac);
+
+	\draw[rel] ([yshift=7pt]tech.west) to[out=165, in=195, looseness=9]
+		node[lbl, left=2pt] {SUBTECHNIQUE\_OF} ([yshift=-7pt]tech.west);
+
+	% --- Attack Flow-ból származó kapcsolatok -------------------------------
+	\draw[flowrel] (flow) -- node[lbl, pos=0.45, align=center]
+		{HAS\_STEP\\{\normalfont\scriptsize\color{black!65} position}} (tech);
+
+	\draw[flowrel] ([yshift=7pt]tech.east) to[out=15, in=-15, looseness=9]
+		node[lbl, right=2pt, align=center]
+		{FOLLOWED\_BY\\{\normalfont\scriptsize\color{black!65} count, flows}}
+		([yshift=-7pt]tech.east);
+
+	\end{tikzpicture}
+	\caption{A gráf-adatmodell. Szürke: az ATT\&CK-ból, kék (szaggatott): az Attack Flow
+		korpuszból származó elemek. Minden csomópontnak van azonosítója (\texttt{id}),
+		neve és leírása; a csomópontokban és az éleken a további fontos tulajdonságok szerepelnek.}
+	\label{fig:data:model}
+\end{figure}

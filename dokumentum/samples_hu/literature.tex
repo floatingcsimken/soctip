@@ -1,3 +1,4 @@
+% !TEX root = ../elteikthesis_hu.tex
 \chapter{Irodalmi áttekintés}
 \label{ch:literature}
 
@@ -230,15 +231,58 @@ A Structured Threat Information Expression (STIX) egy nyelv és formátum, amely
 % =====================================================================
 \section{Támadások előrejelzése}
 \label{sec:lit:prediction}
+% kb. 2 oldal (a fejezet egésze kb. 9 oldal)
+
+\subsection{Valószínűségi és szekvencia-modellek}
+\label{sec:lit:pred:seq}
+% Markov-láncok, rejtett Markov-modellek, Bayes-hálók, támadási gráfok;
+% mi a közös bennük: sorrend-adatot igényelnek.
+
+\subsection{Hasonlóság- és ajánlás-alapú megközelítések}
+\label{sec:lit:pred:recsys}
+% kNN, együttes előfordulás, ajánlórendszerek analógiája (a megfigyelt technikák mint
+% "vásárlási kosár") - erre épül a saját rangsor.
+
+\subsection{Adatkorlátok és kiértékelési gyakorlat}
+\label{sec:lit:pred:eval}
+% Kevés nyilvános, sorrendet tartalmazó adat; gyakran nincs erős alapvonal
+% és szivárgás-kezelés.
 
 % =====================================================================
 \section{Gráfalapú modellezés és tudásgráfok a CTI-ben}
 \label{sec:lit:graphs}
+% kb. 1 oldal
+
+\subsection{Kiberbiztonsági tudásgráfok}
+\label{sec:lit:graphs:kg}
+% ATT&CK mint gráf, gráf-adatbázisok (Neo4j) a CTI-ben.
+
+\subsection{Gráf-alapú visszakeresés nyelvi modellekhez}
+\label{sec:lit:graphs:graphrag}
+% GraphRAG röviden - csak annyira, amennyi az F8 döntéséhez kell.
 
 % =====================================================================
 \section{Nyelvi modellek a CTI-ben: technika-felismerés szövegből}
 \label{sec:lit:nlp}
+% kb. 2 oldal
+
+\subsection{Osztályozó megközelítések}
+\label{sec:lit:nlp:classic}
+% Szabály- és osztályozó-alapú eszközök (pl. TRAM, TTPDrill, BERT-alapú osztályozók);
+% sok címke, kevés tanítóadat.
+
+\subsection{Nagy nyelvi modellek és visszakeresés-alapú generálás}
+\label{sec:lit:nlp:llm}
+% LLM-ek a CTI-ben, hallucináció, RAG; a "keresd meg, aztán válassz" előzményei.
+
+\subsection{Lokális, kis nyelvi modellek és többnyelvűség}
+\label{sec:lit:nlp:local}
+% Kvantált, CPU-n futó modellek; többnyelvű embedding modellek; adatvédelmi szempont.
 
 % =====================================================================
 \section{Összegzés és kutatási rés}
 \label{sec:lit:gap}
+% kb. 0,5 oldal
+% A rés: (1) előrejelzés kis, nyilvános adathalmazon, sorrend-adattal kiegészítve,
+% erős alapvonallal és szivárgás-kezeléssel mérve; (2) lokális, magyar nyelvű
+% technika-felismerés; (3) a kettő egy magyarázható, működő eszközben.

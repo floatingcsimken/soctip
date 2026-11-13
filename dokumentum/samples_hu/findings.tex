@@ -1,3 +1,111 @@
-\chapter{Eredmények}
+% !TEX root = ../elteikthesis_hu.tex
+\chapter{Kiértékelés és eredmények}
 \label{ch:findings}
+% TERJEDELEM: kb. 10 oldal. Forrás: docs/experiments.md, docs/meresek.md
+% Nem kell minden kísérletet időrendben: a tanulságos lépések és a végső számok kellenek.
+% A teljes táblázatok a függelékbe mennek.
 
+% =====================================================================
+\section{Kiértékelési módszertan}
+\label{sec:res:method}
+% kb. 2 oldal
+
+\subsection{Szimulált felosztás az ATT\&CK-profilokon}
+\label{sec:res:method:sim}
+% Leave-one-out, 169 minta, 30% megfigyelt; random és early mód; ritkított mintatár.
+
+\subsection{Valós incidensek sorrendje}
+\label{sec:res:method:flow}
+% flow mód: 38 Attack Flow incidens, az első 30% megfigyelt.
+
+\subsection{Metrikák}
+\label{sec:res:method:metrics}
+% P@10, R@10 (+ elméleti maximum), MRR, nP@10/nR@10, családszintű találat, coverage@k.
+
+\subsection{Szivárgás kezelése}
+\label{sec:res:method:leakage}
+% Attribúciós tábla, rokon incidens-csoportok; miért nem automatikus egyeztetés.
+
+\subsection{Statisztikai megbízhatóság}
+\label{sec:res:method:stats}
+% Hangolás és jelentés külön seedeken, páros bootstrap CI, egzakt McNemar-teszt.
+
+\subsection{A technika-felismerés mérőkészletei}
+\label{sec:res:method:extraction}
+% Attack Flow leírások (azonosítók törölve); magyar készlet: 60 hű fordítás + 32 pontatlan.
+
+% =====================================================================
+\section{A rangsor eredményei}
+\label{sec:res:ranking}
+% kb. 3 oldal, 2-3 táblázat + 1 ábra
+
+\subsection{Alapvonalak és paraméterhangolás}
+\label{sec:res:baselines}
+% 1-3. kísérlet: a popularitás erős alapvonal, k = 40, nem triviális metrikák.
+
+\subsection{Profildúsítás és hibrid modell}
+\label{sec:res:hybrid}
+% 4-5. kísérlet.
+% Dúsítás: a megoldókulcs csak a saját technikákból áll (a dúsítás nem gyárthat
+% "ingyen" találatot); early módban javít, random módban nagy súlynál ront -> 0,25;
+% a javulás nagyrészt adathatás (a dúsított popularitás is javul: 0,321 -> 0,358).
+
+\subsection{Taktikai közelség: egy negatív eredmény}
+\label{sec:res:tactic}
+% 6. kísérlet: az ATT&CK taktika-sorrendje nem idővonal.
+
+\subsection{Valós incidensek és a sorrend-modell}
+\label{sec:res:sequence}
+% 7-8. kísérlet: sorrend nélkül nincs kimutatható javulás a popularitáshoz képest,
+% a sorrend-modellel P@10 +49% (95% CI). EZ A FŐ EREDMÉNY.
+
+\subsection{A mintatár méretének hatása}
+\label{sec:res:size}
+% 10/25/50/100%-os mintatár - a "korlátozott adathalmaz" kérdés
+% (ábra: P@10 a mintatár méretének függvényében).
+
+\subsection{Platformszűrés}
+\label{sec:res:platform}
+% 9. kísérlet: nincs hatás, ezért felhasználói beállítás.
+
+% =====================================================================
+\section{A javasolt mitigációk kiértékelése}
+\label{sec:res:mitigation}
+% kb. 1 oldal: 10. kísérlet, coverage@k, statikus alapvonal, az első változat hibái.
+
+% =====================================================================
+\section{A technika-felismerés eredményei}
+\label{sec:res:extraction}
+% kb. 2,5 oldal
+
+\subsection{A keresés fejlesztése}
+\label{sec:res:ext:retrieval}
+% F1-F3: kiinduló állapot, viselkedésenkénti keresés, felbontás, eljárás-példák.
+
+\subsection{Magyar bemenet és többnyelvű embedding}
+\label{sec:res:ext:hungarian}
+% F4-F5: a komponensenkénti mérés tanulsága, a szűk keresztmetszet áthelyeződése.
+
+\subsection{Nyelvi modellek összevetése és sebesség}
+\label{sec:res:ext:models}
+% F6, F7, F9: a qwen3:4b választása (nem mutathatóan rosszabb, 1,7-szer gyorsabb).
+
+\subsection{Magyar nyelvű magyarázatok vak értékelése}
+\label{sec:res:ext:blind}
+% F8: miért került ki a generált magyarázat.
+
+\subsection{Lokális és felhős modellek}
+\label{sec:res:ext:cloud}
+% F10: +7-10 eset, Bonferroni után nem szignifikáns; költség, sebesség, adatvédelem.
+
+% =====================================================================
+\section{Válaszok a kutatási kérdésekre}
+\label{sec:res:answers}
+% kb. 1 oldal: KK1-KK4 egyenként, számokkal.
+
+% =====================================================================
+\section{Az érvényesség korlátai}
+\label{sec:res:threats}
+% kb. 0,75 oldal
+% 38 incidens kevés; esetenként egy címke (a pontosság alsó becslés); a szimulált
+% early mód; a felhős futások nem determinisztikusak; k a paraméter-rács szélén.

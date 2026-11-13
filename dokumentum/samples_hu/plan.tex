@@ -1,12 +1,147 @@
-\chapter{A rendszer architektúrája és tervezése}
+% !TEX root = ../elteikthesis_hu.tex
+\chapter{A rendszer tervezése és módszerei}
 \label{ch:plan}
+% TERJEDELEM: kb. 10 oldal (a saját munka legfontosabb fejezete)
+% Források: docs/requirements.md, docs/adr/0001-0005, docs/megfontolasok.md 3-4. pont
 
+% Bevezető bekezdés: mit old meg a rendszer, és milyen sorrendben mutatom be.
+
+% =====================================================================
+\section{Követelmények}
+\label{sec:plan:req}
+% kb. 1 oldal
+
+\subsection{Felhasználói forgatókönyv}
+\label{sec:plan:scenario}
+% Egy SOC analyst bemásol egy riasztást / saját leírást -> felismert technikák ->
+% szerkeszti a listát -> rangsor, kritikus mitigációk, gráf. Érdemes egy rövid
+% példa-incidenst választani, amelyet a fejezeteken végig lehet vinni (futó példa).
+
+\subsection{Funkcionális követelmények}
+\label{sec:plan:func}
+% Táblázat: F1-F6 (+ F7 elvetve, B1 MCP, B3 lokális-felhős összevetés).
+
+\subsection{Nem funkcionális követelmények}
+\label{sec:plan:nonfunc}
+% Lokális futás (költség, adatvédelem), reprodukálhatóság, magyarázhatóság,
+% elfogadható válaszidő CPU-n. Nem cél: SIEM-integráció, felhasználókezelés.
+
+% =====================================================================
 \section{A rendszer magas szintű áttekintése}
+\label{sec:plan:overview}
+% kb. 1,5 oldal, architektúra-ábra kötelező
 
-\section{Kisméretű adathalmaz tervezése}
+\subsection{Komponensek}
+\label{sec:plan:components}
+% Ábra: szöveg -> felismerés (LLM + keresés) -> megfigyelt technikák -> rangsor
+% (mintatár + sorrend-modell) -> REST API / webes felület / MCP szerver.
 
-\section{Gráfalapú adatszerkezet és modellezés}
+\subsection{Adatfolyam egy elemzés során}
+\label{sec:plan:dataflow}
+% Lépésenként (szekvencia-diagram is lehet), a két szakasz időigényével
+% (felismerés 30-70 s, elemzés kb. 60 ms).
 
-\section{A lokális mesterséges intelligencia integrációja}
+\subsection{Tárolás: gráf-adatbázis és memóriabeli számítás}
+\label{sec:plan:storage}
+% ADR 0001, 0004: a Neo4j a tudásgráfot tárolja, a hasonlóságot és a rangsort
+% induláskor felépített memóriabeli indexek számolják (sebesség, egyszerűség).
 
-\section{Adatfolyam és feldolgozási folyamat}
+% =====================================================================
+\section{Tervezési elvek}
+\label{sec:plan:principles}
+% kb. 0,75 oldal
+
+\subsection{Determinisztikus rangsor, a nyelvi modell csak felismer}
+\label{sec:plan:deterministic}
+% ADR 0002: egy LLM által adott rangsor nem mérhető és nem megismételhető.
+
+\subsection{Cserélhető modell-interfész}
+\label{sec:plan:interface}
+% ADR 0003: Ollama alapértelmezésben, felhős szolgáltató csak .env-ből kapcsolható.
+
+\subsection{Reprodukálhatóság}
+\label{sec:plan:repro}
+% Rögzített ATT&CK v20.0 és Attack Flow commit, fix seed, sorba állított LLM-kérések.
+
+% =====================================================================
+\section{Előrejelzés korlátozott adathalmazon}
+\label{sec:plan:ranking}
+% kb. 3,5 oldal - képletekkel, esetleg algoritmus-környezettel
+
+\subsection{A feladat formalizálása}
+\label{sec:plan:formal}
+% Megfigyelt halmaz O, jelöltek T \ O, cél: P(t | O) becslése;
+% a szülő-altechnika viszony kezelése.
+
+\subsection{Hasonlóság-alapú becslés}
+\label{sec:plan:knn}
+% IDF-súlyozott koszinusz-hasonlóság a mintaprofilokkal, k legközelebbi minta (k = 40),
+% súlyozás (beta), szülő-súly; miért ez és nem Jaccard.
+
+\subsection{Együttes előfordulás}
+\label{sec:plan:cooc}
+% P(t | o) a technika-párok együttes előfordulásából; a lift csak magyarázó érték.
+
+\subsection{Hibrid modell}
+\label{sec:plan:hybrid}
+% A két becslés keverése; miért egészítik ki egymást.
+
+\subsection{Sorrend-modell valós incidensekből}
+\label{sec:plan:sequence}
+% P_after(b | a), háromszintű visszalépés (technika -> család -> taktika, n/(n+kappa)),
+% keverés: P = (1-gamma) P_hibrid + gamma P_after, gamma = 0,5.
+% Miért "valamikor később" és nem "közvetlenül utána" (848 átmenetből 791 különböző pár).
+
+\subsection{Rendezési pontszám és megjelenített valószínűség}
+\label{sec:plan:score}
+% Külön score és probability; a felület valószínűséget mutat.
+
+\subsection{Platformszűrés}
+\label{sec:plan:platform}
+% Felhasználói beállítás, a PRE platform kezelése.
+
+% =====================================================================
+\section{Mitigációk és kritikus pontok}
+\label{sec:plan:mitigation}
+% kb. 1 oldal
+
+\subsection{Várhatóan blokkolt lépések}
+\label{sec:plan:blocked}
+% Mitigációnként a lefedett jelöltek valószínűségének összege, a teljes eloszlásra.
+
+\subsection{Következő és kimaradt lépések}
+\label{sec:plan:nextmissed}
+% A két lista jelentése; miért nem a taktika-sorrend alapján számolunk (6. és 10. kísérlet).
+
+% =====================================================================
+\section{Technika-felismerés szövegből}
+\label{sec:plan:extraction}
+% kb. 2 oldal, folyamatábra. Forrás: ADR 0005
+
+\subsection{A „keresd meg, aztán válassz” megközelítés}
+\label{sec:plan:retrieveselect}
+% Kis modell nem emlékszik megbízhatóan ~700 azonosítóra -> jelöltlista keresésből.
+
+\subsection{Felbontás viselkedésekre}
+\label{sec:plan:decompose}
+% Az LLM egyszerű angol kifejezésekre bontja a leírást; felváltott jelöltlista.
+
+\subsection{Többnyelvű szemantikus keresés}
+\label{sec:plan:retrieval}
+% qwen3-embedding:0.6b, technika-leírások + eljárás-példák indexe.
+
+\subsection{Kiválasztás strukturált kimenettel}
+\label{sec:plan:select}
+% JSON-séma enum, a válasz ellenőrzése, visszaesés a keresés találataira.
+
+\subsection{Riasztások ATT\&CK-tagjei}
+\label{sec:plan:tags}
+% Technika-tagek modell nélkül, taktika-tagek tippként.
+
+% =====================================================================
+\section{Az eredmények indoklása}
+\label{sec:plan:explain}
+% kb. 0,5 oldal
+% Miért nincs generált szöveg (F8. kísérlet), helyette strukturált indoklás:
+% modellenkénti hozzájárulás, lift, alátámasztó támadók, Attack Flow-bizonyíték,
+% blokkolt technikák.

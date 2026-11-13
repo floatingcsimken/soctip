@@ -1,3 +1,4 @@
+% !TEX root = ../elteikthesis_hu.tex
 \chapter{Bevezetés}
 \label{ch:intro}
 
@@ -5,4 +6,52 @@ Napjainkban a kiberbiztonság kiemelt szerepet kap, a támadók és védekezők 
 
 A gyarapodó kibertámadások hatására megjelentek mesterséges intelligencián alapuló elemző szoftverek, amelyek segítenek a fenyegetés-felderítésben és a támadók viselkedésének elemzésében. Ez a megközelítés viszont komoly kihívásokat vet fel, a felhőalapú modellek adatvédelme és költsége pedig jelentős terhet ró a vállalatokra. Emellett a nagyméretű, átfogó fenyegetettségi adatbázisok létrehozása és fenntartása is rendkívül erőforrás igényes.
 
-Ezekre a problémákra megoldást nyújtanak a lokálisan futtatható domain-specifikus mesterséges intelligencia modellek. 
+Ezekre a problémákra megoldást nyújtanak a lokálisan futtatható domain-specifikus mesterséges intelligencia modellek.
+
+% =====================================================================
+% TERJEDELEM: a fejezet összesen kb. 3 oldal
+% =====================================================================
+
+% ---------------------------------------------------------------------
+\section{Problémafelvetés}
+\label{sec:intro:problem}
+% kb. 0,75 oldal
+% - A SOC analyst helyzete: riasztásáradat, hiányos és pontatlan incidensleírás,
+%   gyorsan kell dönteni arról, mi jöhet ezután és hol érdemes védekezni.
+% - A felhős MI-modellek ára és adatvédelmi kockázata (az incidensleírás belső
+%   hostneveket, felhasználóneveket tartalmaz).
+% - Nyilvánosan csak korlátozott adat áll rendelkezésre: az ATT&CK profiljai sorrend
+%   nélküli halmazok, sorrendet is tartalmazó valós incidensből pedig kevés van (38 db).
+
+% ---------------------------------------------------------------------
+\section{Célkitűzés és kutatási kérdések}
+\label{sec:intro:goals}
+% kb. 1 oldal (a samples_hu/question.tex helyett: külön fejezet nem kell)
+% Cél: lokálisan futó döntéstámogató eszköz, amely szövegből ATT&CK technikákat ismer
+% fel, valószínűségi rangsort ad a következő lépésekről, mitigációkat javasol, és
+% mindezt gráfon mutatja.
+%
+% Javasolt kutatási kérdések (a válaszok: \ref{sec:res:answers}):
+% KK1: Mennyire jelezhetők előre a támadó következő lépései kis, nyilvános
+%      adathalmazból, és mennyivel jobb ez az egyszerű alapvonalaknál (popularitás)?
+% KK2: Mennyit ad hozzá egy kicsi, de sorrendet is tartalmazó adathalmaz (Attack Flow)
+%      a nagy, sorrend nélküli ATT&CK-hoz? Hogyan függ az eredmény a mintatár méretétől?
+% KK3: Képes-e egy lokális, kis nyelvi modell magyar, pontatlan leírásból megbízhatóan
+%      technikát felismerni, és mennyit veszít a felhős modellekhez képest?
+% KK4: Lefedik-e a javasolt mitigációk a támadás tényleges folytatását?
+
+% ---------------------------------------------------------------------
+\section{A dolgozat hozzájárulásai}
+\label{sec:intro:contrib}
+% kb. 0,5 oldal, felsorolás
+% - Hibrid, determinisztikus rangsoroló (kNN + együttes előfordulás + sorrend-modell),
+%   magyarázható kimenettel.
+% - Kiértékelés valós incidensek sorrendjén, szivárgás-kezeléssel, konfidencia-intervallummal.
+% - "Keresd meg, aztán válassz" technika-felismerés lokális modellel, magyar mérőkészlettel.
+% - Működő eszköz: REST API, webes gráf-felület, MCP szerver.
+
+% ---------------------------------------------------------------------
+\section{A dolgozat felépítése}
+\label{sec:intro:structure}
+% kb. 0,5 oldal: fejezetenként 1-2 mondat
+% \ref{ch:literature}, \ref{ch:data}, \ref{ch:plan}, \ref{ch:impl}, \ref{ch:findings}, \ref{ch:sum}

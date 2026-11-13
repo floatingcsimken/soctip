@@ -1,0 +1,47 @@
+% A mintatár jellemzői (ATT&CK v20.0). Generálva a Neo4j-adatokból.
+% Beillesztés: \input{images/mintatar.tex}
+\begin{figure}[htbp]
+	\centering
+	\pgfplotsset{
+		thesis/.style={
+			axis lines*=left, tick align=outside, tick style={black!50},
+			axis line style={black!50}, ymajorgrids, grid style={black!12},
+			label style={font=\small}, tick label style={font=\footnotesize},
+		},
+	}
+	\begin{tikzpicture}
+	\begin{axis}[
+		thesis, name=hist, width=0.62\textwidth, height=5.2cm,
+		ybar interval, ymin=0, ymax=76,
+		xmin=0, xmax=110, xtick={0,10,...,100},
+		xticklabels={0,10,20,30,40,50,60,70,80,90,{100+}},
+		x tick label as interval=false,
+		xlabel={saját technikák száma}, ylabel={minták száma},
+	]
+		\addplot[fill=blue!60!black!55, draw=white, line width=1pt] coordinates {(0,61) (10,57) (20,40) (30,19) (40,18) (50,12) (60,9) (70,7) (80,3) (90,2) (100,2) (110,0)};
+		\draw[black!75, dashed, thick] (axis cs:19,0) -- (axis cs:19,69)
+			node[above, font=\footnotesize, fill=white, inner sep=1pt] {medián: 19};
+	\end{axis}
+	\end{tikzpicture}
+
+	\medskip
+	\begin{tikzpicture}
+	\begin{axis}[
+		thesis, xmajorgrids, ymajorgrids=false, axis lines*=left,
+		width=0.42\textwidth, height=6.4cm,
+		xbar, bar width=7pt, xmin=0, xmax=60,
+		ytick={0,...,9}, yticklabels={{Exploit Public-Facing Application (T1190)},{System Information Discovery (T1082)},{Web Protocols (T1071.001)},{Match Legitimate Resource Name or Location (T1036.005)},{Spearphishing Attachment (T1566.001)},{Windows Command Shell (T1059.003)},{Malicious File (T1204.002)},{PowerShell (T1059.001)},{Tool (T1588.002)},{Ingress Tool Transfer (T1105)}},
+		y tick label style={font=\footnotesize}, ytick style={draw=none},
+		xlabel={a minták aránya (\%)},
+		nodes near coords={\pgfmathprintnumber[fixed, precision=0]{\pgfplotspointmeta}\%},
+		nodes near coords style={font=\scriptsize, black!75},
+		enlarge y limits=0.07,
+	]
+		\addplot[fill=blue!60!black!55, draw=none] coordinates {(30.0,0) (32.2,1) (34.3,2) (35.2,3) (38.7,4) (39.6,5) (43.0,6) (45.2,7) (48.3,8) (52.2,9)};
+	\end{axis}
+	\end{tikzpicture}
+	\caption{A mintatár jellemzői (ATT\&CK v20.0, 230 minta: 174 csoport és
+		56 kampány). Felül: a minták saját technikáinak száma; alul: a tíz
+		leggyakoribb technika, a minták hány százalékában szerepel.}
+	\label{fig:data:patterns}
+\end{figure}
