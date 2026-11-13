@@ -5,10 +5,14 @@ Run: uvicorn app.api.main:app --reload   (from backend/, Neo4j running)
 
 from __future__ import annotations
 
+import contextvars
+import logging
 import queue
 import threading
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -26,7 +30,10 @@ from app.api.schemas import (
 )
 from app.config import settings
 from app.db import get_driver
+from app.logging_config import new_request_id, request_id, setup_logging
 from app.service import AnalysisService, ExtractionUnavailableError, UnknownTechniquesError
+
+log = logging.getLogger(__name__)
 
 
 def load_from_neo4j() -> AnalysisService:
@@ -37,14 +44,47 @@ def load_from_neo4j() -> AnalysisService:
 def create_app(
     load_service: Callable[[], AnalysisService] = load_from_neo4j,
     allowed_hosts: Sequence[str] = tuple(settings.allowed_hosts),
+    log_dir: Path | None = None,  # None: console only (tests)
+    log_level: str = settings.log_level,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # Here, not at import: importing the module (tests) must not create a log file
+        setup_logging(log_level, log_dir)
+        started = time.perf_counter()
+        log.info("Starting: loading data and models")
         app.state.service = load_service()
+        log.info("Ready in %.1f s", time.perf_counter() - started)
         yield
+        log.info("Shutting down")
 
     app = FastAPI(title="SOC TIP", lifespan=lifespan)
-    # Requests with any other Host header get 400 (DNS rebinding protection)
+
+    @app.middleware("http")
+    async def log_requests(request: Request, call_next):
+        token = request_id.set(new_request_id())
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            log.exception("%s %s failed", request.method, request.url.path)
+            raise
+        else:
+            # A streamed extraction is logged here when its first byte is ready; the
+            # extraction logs its own end
+            log.info(
+                "%s %s -> %d in %.0f ms",
+                request.method,
+                request.url.path,
+                response.status_code,
+                (time.perf_counter() - started) * 1000,
+            )
+            return response
+        finally:
+            request_id.reset(token)
+
+    # Requests with any other Host header get 400 (DNS rebinding protection).
+    # Added last, so it runs first: rejected requests are not logged as served
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
 
     def service(request: Request) -> AnalysisService:
@@ -97,7 +137,12 @@ def create_app(
                 result = svc.extract(body.text, body.tags, lambda stage: events.put(ExtractEvent(stage=stage)))
                 events.put(ExtractEvent(result=extract_response(result)))
             except ExtractionUnavailableError as error:
+                log.warning("Extraction unavailable: %s", error)
                 events.put(ExtractEvent(error=f"Technique extraction unavailable: {error}"))
+            except Exception:
+                # Without this the thread would die silently and the client would wait
+                log.exception("Extraction failed")
+                events.put(ExtractEvent(error="Technique extraction failed, see the backend log"))
             finally:
                 events.put(None)
 
@@ -105,7 +150,9 @@ def create_app(
             while (event := events.get()) is not None:
                 yield event.model_dump_json(exclude_none=True) + "\n"
 
-        threading.Thread(target=run, daemon=True).start()
+        # The thread keeps the request ID, so its log lines belong to this request
+        context = contextvars.copy_context()
+        threading.Thread(target=context.run, args=(run,), daemon=True).start()
         return StreamingResponse(lines(), media_type="application/x-ndjson")
 
     @app.post("/api/analyze")
@@ -120,4 +167,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(log_dir=settings.log_dir)

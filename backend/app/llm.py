@@ -8,6 +8,7 @@ interchangeable without touching the extraction logic.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from collections.abc import Collection
@@ -17,6 +18,11 @@ from typing import Any, Literal, Protocol
 import httpx
 
 from app.config import settings
+
+log = logging.getLogger(__name__)
+
+# A wait for the Ollama lock longer than this is logged: another request is running
+SLOW_LOCK_WAIT_SECONDS = 1.0
 
 # Ollama batches concurrent requests together, which changes the floating-point
 # results slightly, and a language model's answer can diverge from such a small
@@ -56,6 +62,12 @@ def unload_other_models(keep: Collection[str], base_url: str = settings.ollama_u
     return unloaded
 
 
+def _log_wait(seconds: float, model: str) -> None:
+    """A long wait means another request held Ollama: requests run one at a time."""
+    if seconds >= SLOW_LOCK_WAIT_SECONDS:
+        log.info("Waited %.1f s for Ollama (another request was running) before %s", seconds, model)
+
+
 class LLMError(RuntimeError):
     """The model could not be reached or returned an unusable answer."""
 
@@ -93,16 +105,41 @@ class OllamaChatClient:
         }
         if _family(self.model) in THINKING_MODELS:
             payload["think"] = False
+        queued = time.perf_counter()
         try:
             with _OLLAMA_LOCK:
-                response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
+                started = time.perf_counter()
+                _log_wait(started - queued, self.model)
+                try:
+                    response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
+                finally:
+                    elapsed = time.perf_counter() - started
             response.raise_for_status()
-            content = response.json()["message"]["content"]
+            body = response.json()
+            content = body["message"]["content"]
         except (httpx.HTTPError, KeyError, ValueError) as error:
+            log.warning(
+                "Ollama chat %s failed after %.1f s (timeout %.0f s): %s: %s",
+                self.model,
+                time.perf_counter() - queued,
+                self.timeout,
+                type(error).__name__,
+                error,
+            )
             raise LLMError(f"chat request to {self.model} failed: {error}") from error
+        # done_reason "length": the answer hit the output limit and the JSON is cut
+        log.info(
+            "Ollama chat %s: %.1f s, %s input + %s output tokens, stopped: %s",
+            self.model,
+            elapsed,
+            body.get("prompt_eval_count", "?"),
+            body.get("eval_count", "?"),
+            body.get("done_reason", "?"),
+        )
         try:
             return json.loads(content)
         except json.JSONDecodeError as error:
+            log.warning("Ollama chat %s returned invalid JSON (%d characters)", self.model, len(content))
             raise LLMError(f"{self.model} returned invalid JSON") from error
 
 
@@ -126,13 +163,24 @@ class OllamaEmbeddingClient:
                 "input": texts[start : start + self.BATCH_SIZE],
                 "keep_alive": self.keep_alive,
             }
+            queued = time.perf_counter()
             try:
                 with _OLLAMA_LOCK:
+                    started = time.perf_counter()
+                    _log_wait(started - queued, self.model)
                     response = httpx.post(f"{self.base_url}/api/embed", json=payload, timeout=self.timeout)
                 response.raise_for_status()
                 vectors.extend(response.json()["embeddings"])
             except (httpx.HTTPError, KeyError, ValueError) as error:
+                log.warning("Ollama embedding %s failed: %s: %s", self.model, type(error).__name__, error)
                 raise LLMError(f"embedding request to {self.model} failed: {error}") from error
+            # Every search embeds its query: DEBUG, or the log fills with these
+            log.debug(
+                "Ollama embedding %s: %d texts in %.2f s",
+                self.model,
+                len(payload["input"]),
+                time.perf_counter() - started,
+            )
         return vectors
 
 
@@ -162,21 +210,33 @@ class Usage:
 def _post_with_retries(
     url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float
 ) -> dict[str, Any]:
+    model = payload.get("model", "?")
     for attempt in range(RETRIES + 1):
+        started = time.perf_counter()
         try:
             response = httpx.post(url, headers=headers, json=payload, timeout=timeout)
         except httpx.TransportError as error:
+            log.warning("Cloud model %s: attempt %d failed: %s: %s", model, attempt + 1, type(error).__name__, error)
             if attempt == RETRIES:
                 raise LLMError(f"request to {url} failed: {error}") from error
         else:
             if response.status_code not in RETRY_STATUSES or attempt == RETRIES:
                 if response.is_error:
+                    log.warning("Cloud model %s answered %d: %s", model, response.status_code, response.text[:300])
                     # The body says why (bad model name, invalid schema, no credit, ...)
                     raise LLMError(f"{url} answered {response.status_code}: {response.text[:300]}")
+                log.info("Cloud model %s: answered in %.1f s", model, time.perf_counter() - started)
                 try:
                     return response.json()
                 except ValueError as error:
                     raise LLMError(f"{url} returned invalid JSON") from error
+            log.warning(
+                "Cloud model %s: attempt %d answered %d, retrying in %d s",
+                model,
+                attempt + 1,
+                response.status_code,
+                2**attempt,
+            )
         time.sleep(2**attempt)
     raise AssertionError("unreachable")
 

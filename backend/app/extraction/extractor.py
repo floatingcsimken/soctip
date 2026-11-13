@@ -23,6 +23,8 @@ instead and marked as such, so the analyst always gets a starting point.
 
 from __future__ import annotations
 
+import logging
+import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -30,6 +32,8 @@ from typing import Any, Literal
 from app.config import settings
 from app.extraction.index import TechniqueIndex
 from app.llm import ChatClient, LLMError
+
+log = logging.getLogger(__name__)
 
 MAX_BEHAVIORS = 5
 CANDIDATE_COUNT = 15
@@ -150,25 +154,61 @@ class TechniqueExtractor:
         tactic_hints: names of the tactics the alert is tagged with."""
         text = text.strip()
         truncated = len(text) > self.max_chars
+        if truncated:
+            log.info("Text cut from %d to %d characters", len(text), self.max_chars)
         text = text[: self.max_chars]
         if not text:
             return ExtractionResult()
 
         if self.decompose:
             progress("decompose")
+            log.info("Step 1/3 decompose: started")
+        started = time.perf_counter()
         translation, behaviors, llm_available = self._decompose(text)
+        if self.decompose:
+            log.info(
+                "Step 1/3 decompose: %s in %.1f s, %d action sentences, translation %d characters",
+                "done" if llm_available else "FAILED",
+                time.perf_counter() - started,
+                len(behaviors),
+                len(translation),
+            )
+            for sentence in behaviors:  # derived from the incident text: DEBUG only
+                log.debug("  action: %s", sentence)
+
         progress("search")
+        started = time.perf_counter()
         hits = self._merge(text, [*behaviors, translation], exclude_sources)
+        log.info(
+            "Step 2/3 search: %d candidates in %.1f s: %s",
+            len(hits),
+            time.perf_counter() - started,
+            ", ".join(f"{t} ({hit.best:.2f})" for t, hit in hits.items()),
+        )
+
         selected: list[ExtractedTechnique] = []
         if llm_available:
             progress("select")
+            log.info("Step 3/3 select: started")
+            started = time.perf_counter()
             try:
                 selected = self._select(text, behaviors, hits, tactic_hints)
-            except (LLMError, KeyError, TypeError, ValueError):
+            except (LLMError, KeyError, TypeError, ValueError) as error:
+                log.warning("Step 3/3 select: FAILED after %.1f s: %s", time.perf_counter() - started, error)
                 llm_available = False
+            else:
+                log.info(
+                    "Step 3/3 select: done in %.1f s, chosen: %s",
+                    time.perf_counter() - started,
+                    ", ".join(f"{s.technique_id} ({s.confidence:.2f})" for s in selected) or "none",
+                )
         if not llm_available:
             fallback = list(hits.items())[:FALLBACK_COUNT]
             selected = [self._from_search(t, hit, text, behaviors) for t, hit in fallback]
+            log.warning(
+                "No usable answer from the language model: falling back to the best search hits %s",
+                ", ".join(t for t, _ in fallback),
+            )
 
         chosen = {s.technique_id for s in selected}
         suggestions = [self._from_search(t, h, text, behaviors) for t, h in hits.items() if t not in chosen]
@@ -192,7 +232,8 @@ class TechniqueExtractor:
             answer = self.chat.complete_json(DECOMPOSE_PROMPT, text, BEHAVIOR_SCHEMA)
             sentences = [str(b).strip() for b in answer["behaviors"]]
             translation = str(answer.get("translation") or "").strip()
-        except (LLMError, KeyError, TypeError, AttributeError):
+        except (LLMError, KeyError, TypeError, AttributeError) as error:
+            log.warning("Decomposition failed: %s: %s", type(error).__name__, error)
             return "", [], False
         return translation, [s for s in sentences if s][:MAX_BEHAVIORS], True
 

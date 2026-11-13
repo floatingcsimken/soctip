@@ -14,6 +14,7 @@ dist/
 **/data/cache/
 .env
 neo4j-data/
+**/logs/
 
 # IDE
 .vscode/

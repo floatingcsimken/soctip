@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     # but then Hungarian input does worse than English (docs/experiments.md, F5)
     extraction_decompose: bool = True
 
+    # Backend log (app.logging_config): DEBUG also logs the action sentences derived
+    # from the incident text; the text itself is never logged
+    log_level: str = "INFO"
+    log_dir: Path = Path("logs")
+
     @property
     def attack_stix_url(self) -> str:
         return (

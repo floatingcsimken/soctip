@@ -65,6 +65,14 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 ```
 
+### Napló
+
+A backend a konzolra és a `backend/logs/soctip.log` fájlba naplóz (5 MB-onként új fájl, az
+utolsó öt marad meg). Minden sorban ott a kérés azonosítója, így egy felismerés lépései
+(felbontás, keresés, kiválasztás, a modellhívások ideje, tokenszáma és a sorban várakozás)
+együtt követhetők. Az incidens szövege nem kerül a naplóba, csak a hossza; a belőle képzett
+lépésmondatok csak `LOG_LEVEL=DEBUG` mellett (`.env`).
+
 ### MCP szerver
 
 MCP-klienshez (pl. asszisztens vagy IDE az analyst gépén) stdio-n csatlakozik. Eszközök:

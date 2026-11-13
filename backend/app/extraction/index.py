@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import re
+import time
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -14,6 +16,8 @@ from neo4j import Driver
 
 from app.ingest.attack_import import attack_id_of
 from app.llm import EmbeddingClient
+
+log = logging.getLogger(__name__)
 
 # Asymmetric search: some embedding models expect a task prefix or instruction
 # (document prefix, query prefix); models not listed get none.
@@ -130,6 +134,8 @@ class TechniqueIndex:
             if doc in cached and cached[doc]["hash"] == _digest(document_prefix + text)
         }
         missing = [doc for doc in texts if doc not in items]
+        log.info("Search index: %d documents from the cache, %d to embed", len(items), len(missing))
+        started = time.perf_counter()
         for start in range(0, len(missing), BUILD_CHUNK):
             chunk = missing[start : start + BUILD_CHUNK]
             documents = [document_prefix + texts[doc] for doc in chunk]
@@ -138,6 +144,12 @@ class TechniqueIndex:
             if cache_path:
                 cache_path.parent.mkdir(parents=True, exist_ok=True)
                 cache_path.write_text(json.dumps({"model": model, "items": cached}), encoding="utf-8")
+            log.info(
+                "Search index: embedded %d/%d documents (%.0f s so far)",
+                min(start + BUILD_CHUNK, len(missing)),
+                len(missing),
+                time.perf_counter() - started,
+            )
         return cls({doc: item["vector"] for doc, item in items.items()}, client, query_prefix)
 
     def search(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
@@ -89,12 +90,24 @@ class AnalysisService:
 
     @classmethod
     def from_neo4j(cls, driver: Driver) -> AnalysisService:
+        started = time.perf_counter()
         rows, _, _ = driver.execute_query(TACTICS_QUERY)
         store = load_pattern_store(driver)
+        flows = load_flows(driver)
+        mitigations = load_mitigations(driver)
+        log.info(
+            "Loaded from Neo4j in %.1f s: %d patterns, %d techniques, %d incidents, %d mitigations, %d tactics",
+            time.perf_counter() - started,
+            len(store.patterns),
+            len(store.techniques),
+            len(flows),
+            len(mitigations),
+            len(rows),
+        )
         return cls(
             store=store,
-            flows=load_flows(driver),
-            mitigations=load_mitigations(driver),
+            flows=flows,
+            mitigations=mitigations,
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
             extractor=build_extractor(driver, store),
             descriptions=load_technique_descriptions(driver, display=True),
@@ -104,7 +117,18 @@ class AnalysisService:
         """Techniques from the text (language model) and from the alert's ATT&CK tags.
 
         Tagged techniques come first with full confidence; without text no model runs."""
+        started = time.perf_counter()
         alert = parse_tags(tags, self.store.techniques, [(t.id, t.name) for t in self.tactics])
+        # The text itself is not logged (it may be confidential), only its size
+        log.info(
+            "Extraction requested: %d characters of text, %d technique tags, %d tactic tags, %d unknown tags",
+            len(text.strip()),
+            len(alert.techniques),
+            len(alert.tactics),
+            len(alert.unknown),
+        )
+        if alert.unknown:
+            log.info("Unknown tags (not in the loaded ATT&CK release): %s", ", ".join(alert.unknown))
         tagged = [
             ExtractedTechnique(
                 technique, self.store.techniques[technique].name, 1.0, "alert tag", "tag", "tag", tag, 1.0
@@ -120,6 +144,7 @@ class AnalysisService:
                 raise ExtractionUnavailableError(str(error)) from error
         else:
             result = ExtractionResult(llm_used=None)
+        log.info("Extraction finished in %.1f s", time.perf_counter() - started)
         return replace(
             result,
             techniques=tagged + [e for e in result.techniques if e.technique_id not in alert.techniques],
@@ -134,11 +159,23 @@ class AnalysisService:
         platforms: Iterable[str] | None = None,
         top_n: int = 15,
     ) -> AnalysisResult:
+        started = time.perf_counter()
         unknown = set(observed) - self.store.techniques.keys()
         if unknown:
+            log.info("Analysis rejected, unknown techniques: %s", ", ".join(sorted(unknown)))
             raise UnknownTechniquesError(unknown)
-        result = self.ranker.rank(observed, platforms)
+        platforms = list(platforms or [])
+        result = self.ranker.rank(observed, platforms or None)
         next_steps, missed_steps = result.next_steps[:top_n], result.missed_steps[:top_n]
+        log.info(
+            "Analysis of %d observed techniques (%s), platforms: %s -> %d candidates, top: %s, in %.0f ms",
+            len(observed),
+            ", ".join(sorted(observed)),
+            ", ".join(platforms) or "all",
+            len(result.candidates),
+            next_steps[0].technique_id if next_steps else "-",
+            (time.perf_counter() - started) * 1000,
+        )
         return AnalysisResult(
             similar_patterns=result.similar_patterns[:10],
             next_steps=next_steps,
@@ -209,6 +246,7 @@ def build_extractor(
     chat_provider: Provider = settings.chat_provider,
 ) -> TechniqueExtractor | None:
     """Embed technique descriptions and procedure examples (cached); None if Ollama is down."""
+    started = time.perf_counter()
     descriptions = load_technique_descriptions(driver)
     names = {t: info.name for t, info in store.techniques.items()}
     documents = {t: technique_text(names[t], descriptions.get(t, "")) for t in names}
@@ -216,6 +254,7 @@ def build_extractor(
         bundle = load_attack_bundle()
         examples = procedure_examples(bundle, procedures_per_technique)
         documents.update({doc: text for doc, text in examples.items() if technique_of(doc) in names})
+    log.info("Search index: %d documents, embedding model %s", len(documents), embedding_model)
     try:
         index = TechniqueIndex.build(
             documents,
@@ -224,7 +263,14 @@ def build_extractor(
             model=embedding_model,
         )
     except LLMError as error:
-        log.warning("Technique extraction disabled: %s", error)
+        log.warning("Technique extraction disabled (the analysis still works): %s", error)
         return None
     chat = chat_client(chat_provider, chat_model)
+    log.info(
+        "Technique extraction ready in %.1f s: chat model %s via %s, decomposition %s",
+        time.perf_counter() - started,
+        chat_model,
+        chat_provider,
+        "on" if decompose else "off",
+    )
     return TechniqueExtractor(index, chat, names, descriptions, decompose)
