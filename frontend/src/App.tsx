@@ -76,29 +76,27 @@ export default function App() {
           Incidens-elemzés MITRE ATT&amp;CK alapon: mi történhetett még, mi jöhet ezután, és hol érdemes védekezni.
         </p>
       </header>
+      {/* One column, in the order of the work: every input step comes before the
+          results, so the analyst goes through all of them on the way down */}
       <main className="layout">
-        <div className="column">
-          <IncidentInput tactics={tactics} onExtracted={handleExtracted} />
-          <ObservedList
-            observed={observed}
-            suggestions={suggestions}
-            behaviors={behaviors}
-            translation={translation}
-            llmUsed={llmUsed}
-            notes={notes}
-            onChange={setObserved}
-          />
-          <PlatformFilter platforms={platforms} selected={selectedPlatforms} onChange={setSelectedPlatforms} />
-        </div>
-        <div className="column">
-          {/* An emptied list shows no stale result from before */}
-          <Results
-            result={observed.length > 0 ? analysis : null}
-            tactics={tactics}
-            loading={analyzing}
-            error={observed.length > 0 ? analysisError : null}
-          />
-        </div>
+        <IncidentInput tactics={tactics} onExtracted={handleExtracted} />
+        <ObservedList
+          observed={observed}
+          suggestions={suggestions}
+          behaviors={behaviors}
+          translation={translation}
+          llmUsed={llmUsed}
+          notes={notes}
+          onChange={setObserved}
+        />
+        <PlatformFilter platforms={platforms} selected={selectedPlatforms} onChange={setSelectedPlatforms} />
+        {/* An emptied list shows no stale result from before */}
+        <Results
+          result={observed.length > 0 ? analysis : null}
+          tactics={tactics}
+          loading={analyzing}
+          error={observed.length > 0 ? analysisError : null}
+        />
       </main>
     </div>
   )
