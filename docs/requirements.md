@@ -30,7 +30,8 @@ a fix tulajdonságok a platformok és a taktikai fázisok.
 
 ## 4. Bővítések (ha belefér)
 
-- **B1** MCP szerver – ugyanaz a mag eszközként elérhetővé téve. *(Elkészült.)*
+- **B1** ~~MCP szerver – ugyanaz a mag eszközként elérhetővé téve.~~ **Elvetve** (2026-11-13): elkészült,
+  de nincs rá szükség; a rendszer egyetlen felülete a REST API és a webes felület.
 - **B2** Chat-alapú utókérdezés.
 - **B3** Lokális és felhős LLM összehasonlítása.
 

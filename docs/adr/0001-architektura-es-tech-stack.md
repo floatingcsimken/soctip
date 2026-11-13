@@ -14,7 +14,8 @@ tapasztalt. Szükség van LLM-, embedding- és gráfkezelésre, illetve később
 - **Frontend:** React + TypeScript (Vite), gráf-vizualizáció Cytoscape.js-szel.
 - **Felépítés:** egyetlen központi mag (import, felismerés, rangsor, magyarázat),
   amelyet vékony rétegek használnak: REST API (web UI) és később MCP szerver. (A magyarázat
-  később kikerült, lásd ADR 0002.)
+  később kikerült, lásd ADR 0002; az MCP szerver elkészült, majd 2026-11-13-án kikerült,
+  mert nem volt rá szükség, lásd requirements.md, B1.)
 
 ## Alternatívák
 

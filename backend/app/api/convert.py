@@ -1,5 +1,4 @@
-"""Domain results -> response models; shared by the REST API and the MCP server so
-both interfaces return exactly the same data."""
+"""Domain results -> response models of the REST API."""
 
 from __future__ import annotations
 

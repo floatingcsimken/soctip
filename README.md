@@ -18,15 +18,14 @@ védekezni**. Minden lokálisan fut: Neo4j, Python backend, helyi nyelvi modell 
  MITRE ATT&CK ─┐                                                   megfigyelt technikák
  Attack Flow ──┴► Neo4j ──► mintatár + sorrend-modell ──► rangsor (saját, determinisztikus algoritmus)
                                                                          │
-                                      ┌──────────────────────────────────┤
-                         REST API + webes felület (gráf)            MCP szerver
+                                                                         │
+                                                    REST API + webes felület (gráf)
 ```
 
 - A **rangsort saját algoritmus** adja (hibrid kNN + együttes előfordulás + valós incidensekből
   tanult sorrend-modell), az indoklással együtt (valószínűség, lift, alátámasztó támadók,
   blokkolt technikák). Az LLM csak a szövegből való technika-felismerésre kell, strukturált
   kimenettel ([ADR 0002](docs/adr/0002-rangsor-sajat-algoritmus-graphrag.md)).
-- A REST API és az MCP szerver ugyanazt a szolgáltatást és ugyanazokat a válasz-modelleket használja.
 
 ## Telepítés
 
@@ -72,23 +71,6 @@ utolsó öt marad meg). Minden sorban ott a kérés azonosítója, így egy feli
 (felbontás, keresés, kiválasztás, a modellhívások ideje, tokenszáma és a sorban várakozás)
 együtt követhetők. Az incidens szövege nem kerül a naplóba, csak a hossza; a belőle képzett
 lépésmondatok csak `LOG_LEVEL=DEBUG` mellett (`.env`).
-
-### MCP szerver
-
-MCP-klienshez (pl. asszisztens vagy IDE az analyst gépén) stdio-n csatlakozik. Eszközök:
-`search_techniques`, `analyze_incident`, `extract_techniques`.
-
-```json
-{
-  "mcpServers": {
-    "soc-tip": {
-      "command": "C:\\...\\kód\\backend\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "app.mcp_server"],
-      "cwd": "C:\\...\\kód\\backend"
-    }
-  }
-}
-```
 
 ## Tesztek és mérések
 
