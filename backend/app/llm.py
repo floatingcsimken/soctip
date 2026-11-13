@@ -17,6 +17,8 @@ from typing import Any, Literal, Protocol
 
 import httpx
 
+from app import cancellation
+from app.cancellation import Cancelled
 from app.config import settings
 
 log = logging.getLogger(__name__)
@@ -97,7 +99,8 @@ class OllamaChatClient:
     def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": self.model,
-            "stream": False,
+            # Streamed, so a cancelled extraction can stop mid-answer (app.cancellation)
+            "stream": True,
             "keep_alive": self.keep_alive,
             "options": {"temperature": 0, "seed": SEED, "num_ctx": self.num_ctx},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -107,17 +110,20 @@ class OllamaChatClient:
             payload["think"] = False
         queued = time.perf_counter()
         try:
-            with _OLLAMA_LOCK:
+            cancellation.acquire(_OLLAMA_LOCK)
+            try:
                 started = time.perf_counter()
                 _log_wait(started - queued, self.model)
                 try:
-                    response = httpx.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
+                    content, body = self._stream(payload, started)
                 finally:
                     elapsed = time.perf_counter() - started
-            response.raise_for_status()
-            body = response.json()
-            content = body["message"]["content"]
-        except (httpx.HTTPError, KeyError, ValueError) as error:
+            finally:
+                _OLLAMA_LOCK.release()
+        except Cancelled:
+            log.info("Ollama chat %s cancelled after %.1f s", self.model, time.perf_counter() - queued)
+            raise
+        except (httpx.HTTPError, LLMError, KeyError, ValueError) as error:
             log.warning(
                 "Ollama chat %s failed after %.1f s (timeout %.0f s): %s: %s",
                 self.model,
@@ -142,6 +148,31 @@ class OllamaChatClient:
             log.warning("Ollama chat %s returned invalid JSON (%d characters)", self.model, len(content))
             raise LLMError(f"{self.model} returned invalid JSON") from error
 
+    def _stream(self, payload: dict[str, Any], started: float) -> tuple[str, dict[str, Any]]:
+        """The answer's text and Ollama's closing chunk (token counts, done_reason).
+
+        httpx's timeout limits the wait for each chunk, not the whole answer, so a model
+        that keeps writing would never time out: the deadline below covers the whole
+        call. Leaving the with block closes the connection, and Ollama stops generating.
+        """
+        token = cancellation.current.get()
+        parts: list[str] = []
+        with httpx.stream("POST", f"{self.base_url}/api/chat", json=payload, timeout=self.timeout) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                token.raise_if_cancelled()
+                if time.perf_counter() - started > self.timeout:
+                    raise LLMError(f"no complete answer within {self.timeout:.0f} s")
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                if "error" in chunk:
+                    raise LLMError(str(chunk["error"]))
+                parts.append(chunk.get("message", {}).get("content", ""))
+                if chunk.get("done"):
+                    return "".join(parts), chunk
+        raise LLMError("the answer ended before Ollama finished it")
+
 
 class OllamaEmbeddingClient:
     BATCH_SIZE = 64
@@ -165,10 +196,13 @@ class OllamaEmbeddingClient:
             }
             queued = time.perf_counter()
             try:
-                with _OLLAMA_LOCK:
+                cancellation.acquire(_OLLAMA_LOCK)  # a queued search gives up when cancelled
+                try:
                     started = time.perf_counter()
                     _log_wait(started - queued, self.model)
                     response = httpx.post(f"{self.base_url}/api/embed", json=payload, timeout=self.timeout)
+                finally:
+                    _OLLAMA_LOCK.release()
                 response.raise_for_status()
                 vectors.extend(response.json()["embeddings"])
             except (httpx.HTTPError, KeyError, ValueError) as error:
@@ -211,7 +245,10 @@ def _post_with_retries(
     url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float
 ) -> dict[str, Any]:
     model = payload.get("model", "?")
+    # A request already sent cannot be taken back; a cancelled extraction sends no new one
+    token = cancellation.current.get()
     for attempt in range(RETRIES + 1):
+        token.raise_if_cancelled()
         started = time.perf_counter()
         try:
             response = httpx.post(url, headers=headers, json=payload, timeout=timeout)
@@ -237,7 +274,7 @@ def _post_with_retries(
                 response.status_code,
                 2**attempt,
             )
-        time.sleep(2**attempt)
+        time.sleep(2**attempt)  # the next attempt checks the token first
     raise AssertionError("unreachable")
 
 

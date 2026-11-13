@@ -29,6 +29,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from app import cancellation
 from app.config import settings
 from app.extraction.index import TechniqueIndex
 from app.llm import ChatClient, LLMError
@@ -160,11 +161,15 @@ class TechniqueExtractor:
         if not text:
             return ExtractionResult()
 
+        # Checked between the steps; the model clients also check it while they wait
+        token = cancellation.current.get()
+        token.raise_if_cancelled()
         if self.decompose:
             progress("decompose")
             log.info("Step 1/3 decompose: started")
         started = time.perf_counter()
         translation, behaviors, llm_available = self._decompose(text)
+        token.raise_if_cancelled()
         if self.decompose:
             log.info(
                 "Step 1/3 decompose: %s in %.1f s, %d action sentences, translation %d characters",
@@ -186,6 +191,7 @@ class TechniqueExtractor:
             ", ".join(f"{t} ({hit.best:.2f})" for t, hit in hits.items()),
         )
 
+        token.raise_if_cancelled()
         selected: list[ExtractedTechnique] = []
         if llm_available:
             progress("select")

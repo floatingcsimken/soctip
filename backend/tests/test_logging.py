@@ -12,6 +12,7 @@ from app.llm import LLMError, OllamaChatClient
 from app.logging_config import LOG_FILE, LOGGER, request_id, setup_logging
 from app.service import AnalysisService
 from tests.test_extraction import NAMES, TEXTS, FakeChat, FakeEmbedding
+from tests.test_llm import FakeStream, ollama_chunks
 
 LOCAL = "http://127.0.0.1"
 SECRET = "Kovacs Anna jelszava kiszivargott"  # an incident text that must not reach the log
@@ -89,22 +90,10 @@ def test_a_failing_model_is_logged_with_the_fallback(caplog):
     assert any(m.startswith("No usable answer from the language model") for m in warnings)
 
 
-class _ChatResponse:
-    def raise_for_status(self) -> None:
-        pass
-
-    def json(self) -> dict:
-        return {
-            "message": {"content": '{"ok": true}'},
-            "prompt_eval_count": 812,
-            "eval_count": 57,
-            "done_reason": "stop",
-        }
-
-
 def test_ollama_chat_logs_duration_tokens_and_stop_reason(monkeypatch, caplog):
     caplog.set_level(logging.INFO, logger=LOGGER)
-    monkeypatch.setattr(httpx, "post", lambda url, json, timeout: _ChatResponse())
+    lines = ollama_chunks('{"ok": true}', prompt_eval_count=812, eval_count=57, done_reason="stop")
+    monkeypatch.setattr(httpx, "stream", lambda method, url, json, timeout: FakeStream(lines))
     OllamaChatClient(model="qwen3:4b").complete_json("s", "u", {})
     assert any(
         re.fullmatch(r"Ollama chat qwen3:4b: [\d.]+ s, 812 input \+ 57 output tokens, stopped: stop", r.getMessage())
@@ -115,10 +104,10 @@ def test_ollama_chat_logs_duration_tokens_and_stop_reason(monkeypatch, caplog):
 def test_ollama_timeout_is_logged(monkeypatch, caplog):
     caplog.set_level(logging.INFO, logger=LOGGER)
 
-    def timeout(url, json, timeout):
+    def timeout(method, url, json, timeout):
         raise httpx.ReadTimeout("timed out")
 
-    monkeypatch.setattr(httpx, "post", timeout)
+    monkeypatch.setattr(httpx, "stream", timeout)
     with pytest.raises(LLMError):
         OllamaChatClient(model="qwen3:4b", timeout=300).complete_json("s", "u", {})
     assert any(

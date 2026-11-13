@@ -163,6 +163,12 @@ button.secondary {
   color: var(--accent);
 }
 
+button.danger {
+  border-color: var(--critical);
+  background: var(--critical);
+  color: var(--card); /* white on dark red, dark on the lighter red of the dark theme */
+}
+
 button.icon {
   margin-left: auto;
   background: transparent;

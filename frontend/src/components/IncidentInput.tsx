@@ -23,7 +23,11 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
   const [stage, setStage] = useState<ExtractStage | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [stopped, setStopped] = useState<number | null>(null) // seconds it ran before the stop
   const controller = useRef<AbortController | null>(null)
+
+  // Leaving the page stops the extraction too: the backend notices the closed request
+  useEffect(() => () => controller.current?.abort(), [])
 
   // The local model runs on CPU and takes 30-70 s: show that it is working, and where
   useEffect(() => {
@@ -39,6 +43,7 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
     setStage(null)
     setElapsed(0)
     setError(null)
+    setStopped(null)
     try {
       onExtracted(await api.extractWithProgress({ text, tags: tagsText(tags) }, setStage, controller.current.signal))
     } catch (e) {
@@ -46,6 +51,13 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
     } finally {
       setRunning(false)
     }
+  }
+
+  // Aborting the request is the stop signal: the backend sees the closed connection,
+  // stops the language model and drops the request if it is still waiting for the model
+  function stop() {
+    controller.current?.abort()
+    setStopped(elapsed)
   }
 
   const current = STAGES.findIndex((s) => s.stage === stage)
@@ -72,18 +84,24 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
       </p>
       <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
       <div className="row">
-        <button type="button" disabled={(!usesModel && tags.length === 0) || running} onClick={extract}>
-          {usesModel ? 'Technikák felismerése' : 'Tagek felvétele'}
-        </button>
+        {running ? (
+          <button type="button" className="danger" onClick={stop}>
+            ■ Leállítás
+          </button>
+        ) : (
+          <button type="button" disabled={!usesModel && tags.length === 0} onClick={extract}>
+            {usesModel ? 'Technikák felismerése' : 'Tagek felvétele'}
+          </button>
+        )}
         {running && usesModel && (
-          <>
-            <span className="muted small" role="status">
-              Felismerés folyamatban… {elapsed} s (lokális modell, általában 30–70 s)
-            </span>
-            <button type="button" className="secondary" onClick={() => controller.current?.abort()}>
-              Mégse
-            </button>
-          </>
+          <span className="muted small" role="status">
+            Felismerés folyamatban… {elapsed} s (lokális modell, általában 30–70 s)
+          </span>
+        )}
+        {!running && stopped !== null && (
+          <span className="muted small" role="status">
+            Leállítva {stopped} s után. A modell is leállt, a következő felismerés nem vár rá.
+          </span>
         )}
       </div>
       {running && usesModel && (

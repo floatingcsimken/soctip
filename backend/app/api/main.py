@@ -5,12 +5,13 @@ Run: uvicorn app.api.main:app --reload   (from backend/, Neo4j running)
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import logging
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import StreamingResponse
 
+from app import cancellation
 from app.api.convert import analysis_response, extract_response, observed_confidences, technique_out
 from app.api.schemas import (
     AnalyzeRequest,
@@ -28,12 +30,16 @@ from app.api.schemas import (
     TacticOut,
     TechniqueOut,
 )
+from app.cancellation import Cancelled, CancelToken
 from app.config import settings
 from app.db import get_driver
 from app.logging_config import new_request_id, request_id, setup_logging
 from app.service import AnalysisService, ExtractionUnavailableError, UnknownTechniquesError
 
 log = logging.getLogger(__name__)
+
+EVENT_POLL_SECONDS = 0.05  # how often the stream looks for a new extraction event
+DISCONNECT_CHECK_SECONDS = 0.5  # how often it asks whether the client is still there
 
 
 def load_from_neo4j() -> AnalysisService:
@@ -131,11 +137,18 @@ def create_app(
         if svc.extractor is None and body.text.strip():  # tags alone need no model
             raise HTTPException(503, "Technique extraction unavailable: no embedding model")
         events: queue.Queue[ExtractEvent | None] = queue.Queue()
+        # Cancelled when the client goes away: the "Stop" button aborts the request, and
+        # so does closing the page. The thread then stops at the next check
+        token = CancelToken()
 
         def run() -> None:
+            cancellation.current.set(token)
+            started = time.perf_counter()
             try:
                 result = svc.extract(body.text, body.tags, lambda stage: events.put(ExtractEvent(stage=stage)))
                 events.put(ExtractEvent(result=extract_response(result)))
+            except Cancelled:
+                log.info("Extraction stopped by the client after %.1f s", time.perf_counter() - started)
             except ExtractionUnavailableError as error:
                 log.warning("Extraction unavailable: %s", error)
                 events.put(ExtractEvent(error=f"Technique extraction unavailable: {error}"))
@@ -146,9 +159,29 @@ def create_app(
             finally:
                 events.put(None)
 
-        def lines() -> Iterator[str]:
-            while (event := events.get()) is not None:
-                yield event.model_dump_json(exclude_none=True) + "\n"
+        async def lines() -> AsyncIterator[str]:
+            # Polled instead of a blocking get: a request cancelled by a disconnect then
+            # stops here, and the finally block stops the thread. Whether the server
+            # notices a disconnect by itself depends on the ASGI version, so it is also
+            # asked directly
+            checked = time.monotonic()
+            try:
+                while True:
+                    try:
+                        event = events.get_nowait()
+                    except queue.Empty:
+                        if time.monotonic() - checked >= DISCONNECT_CHECK_SECONDS:
+                            checked = time.monotonic()
+                            if await request.is_disconnected():
+                                log.info("Client disconnected: stopping the extraction")
+                                return
+                        await asyncio.sleep(EVENT_POLL_SECONDS)
+                        continue
+                    if event is None:
+                        return
+                    yield event.model_dump_json(exclude_none=True) + "\n"
+            finally:
+                token.cancel()  # no effect on an extraction that has finished
 
         # The thread keeps the request ID, so its log lines belong to this request
         context = contextvars.copy_context()
