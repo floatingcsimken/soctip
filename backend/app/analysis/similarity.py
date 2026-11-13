@@ -91,6 +91,26 @@ class SimilarityIndex:
     def vectorize(self, observed: Mapping[str, float]) -> Vector:
         return self._weigh(self.expand(observed))
 
+    def frequency(self, technique: str) -> float:
+        """Share of the patterns whose (expanded) profile has the technique."""
+        return self._document_frequency.get(technique, 0) / (self._pattern_count or 1)
+
+    def contributions(self, observed: Mapping[str, float], pattern_id: str) -> list[tuple[str, float]]:
+        """How much each shared technique adds to the cosine similarity, as shares of it.
+
+        The cosine is a sum over the shared techniques divided by the two vector lengths,
+        so each term's share of the sum is its share of the similarity. IDF weighting
+        makes a rare shared technique count far more than one almost everybody uses.
+        """
+        if self.method != "idf_cosine":
+            return []
+        query, vector = self.vectorize(observed), self._vectors[pattern_id]
+        terms = {t: weight * vector[t] for t, weight in query.items() if t in vector}
+        total = sum(terms.values())
+        if total <= 0:
+            return []
+        return sorted(((t, term / total) for t, term in terms.items()), key=lambda item: (-item[1], item[0]))
+
     def similarities(self, observed: Mapping[str, float]) -> list[Match]:
         """All patterns with non-zero similarity, most similar first."""
         matches: list[Match] = []

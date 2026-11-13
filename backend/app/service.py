@@ -16,7 +16,13 @@ from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
 from app.config import CloudModel, settings
-from app.explain import CandidateEvidence, explain_candidate
+from app.explain import (
+    CandidateEvidence,
+    SharedTechnique,
+    SimilarEvidence,
+    explain_candidate,
+    explain_similar,
+)
 from app.extraction.extractor import (
     ExtractedTechnique,
     ExtractionResult,
@@ -55,6 +61,7 @@ class AnalysisResult:
     missed_steps: list[Candidate]
     mitigations: list[MitigationScore]
     explanations: dict[str, list[str]] = field(default_factory=dict)  # candidate ID -> sentences
+    pattern_explanations: dict[str, list[str]] = field(default_factory=dict)  # pattern ID -> sentences
 
 
 class UnknownTechniquesError(ValueError):
@@ -260,8 +267,9 @@ class AnalysisService:
             next_steps[0].technique_id if next_steps else "-",
             (time.perf_counter() - started) * 1000,
         )
+        similar = result.similar_patterns[:10]
         return AnalysisResult(
-            similar_patterns=result.similar_patterns[:10],
+            similar_patterns=similar,
             next_steps=next_steps,
             missed_steps=missed_steps,
             # Critical defence points: expected number of blocked steps over all candidates
@@ -270,6 +278,48 @@ class AnalysisService:
                 c.technique_id: explain_candidate(c, self._evidence(c, observed, result.similar_patterns))
                 for c in [*next_steps, *missed_steps]
             },
+            pattern_explanations={m.pattern.id: explain_similar(self._similar_evidence(m, observed)) for m in similar},
+        )
+
+    def _similar_evidence(self, match: Match, observed: Mapping[str, float]) -> SimilarEvidence:
+        index = self.ranker.index
+        profile = index.profiles[match.pattern.id]  # own techniques 1, through software 0.25
+        reachable = index.expand(profile)  # plus the parents of its sub-techniques
+
+        parents = {t: self.store.techniques[t].parent for t in observed if t in self.store.techniques}
+        contributions = dict(index.contributions(observed, match.pattern.id))
+
+        # An observed sub-technique also counts for its parent (half weight). If the
+        # sub-technique itself is shared, the parent's term is part of that same match,
+        # not a separate one: it is added to the sub-technique.
+        merged: dict[str, float] = {}
+        family: set[str] = set()
+        for technique, share in contributions.items():
+            children = [c for c, parent in parents.items() if parent == technique]
+            exact = next((c for c in children if c in contributions), None)
+            if technique not in observed and exact is not None:
+                merged[exact] = merged.get(exact, 0.0) + share
+                continue
+            merged[technique] = merged.get(technique, 0.0) + share
+            # Only the family matches: the observed sub-technique's parent, or an
+            # observed parent of which the attacker lists only a sub-technique
+            if technique not in observed or technique not in profile:
+                family.add(technique)
+
+        def how(technique: str) -> str:
+            if technique in family:
+                return "family"
+            return "own" if profile[technique] >= 1 else "software"
+
+        return SimilarEvidence(
+            kind=match.pattern.kind,
+            matched=sum(1 for t in observed if t in reachable or parents.get(t) in reachable),
+            observed=len(observed),
+            missing=[self._label(t) for t in sorted(observed) if t not in reachable and parents.get(t) not in reachable],
+            shared=[
+                SharedTechnique(self._label(t), share, index.frequency(t), how(t))
+                for t, share in sorted(merged.items(), key=lambda item: (-item[1], item[0]))
+            ],
         )
 
     def _evidence(

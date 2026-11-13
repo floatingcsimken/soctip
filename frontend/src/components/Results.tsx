@@ -4,7 +4,7 @@ import { formatCoverage, formatLift, formatProbability, formatSupport } from '..
 import { DEFAULT_LIMITS } from '../graph'
 import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, Tactic } from '../types'
-import { AttackText, CandidateDetails } from './AttackText'
+import { AttackText, CandidateDetails, Explanation } from './AttackText'
 import { GraphView } from './GraphView'
 
 interface Props {
@@ -80,6 +80,9 @@ export function Results({ result, tactics, loading, error }: Props) {
 
       <section className="card">
         <h2>Hasonló ismert támadók</h2>
+        <p className="muted small">
+          A ritka közös technika többet számít, mint az, amelyet szinte minden támadó használ.
+        </p>
         <ul className="patterns">
           {result.similar_patterns.map((p) => (
             <li key={p.id}>
@@ -88,6 +91,10 @@ export function Results({ result, tactics, loading, error }: Props) {
                 ({p.kind === 'Group' ? 'csoport' : 'kampány'}, hasonlóság {formatProbability(p.similarity)},
                 közös: {p.shared_techniques.join(', ')})
               </span>
+              <details className="small">
+                <summary>Miért hasonló?</summary>
+                <Explanation lines={p.explanation} />
+              </details>
             </li>
           ))}
         </ul>

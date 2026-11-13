@@ -68,6 +68,7 @@ def analysis_response(
                 kind=m.pattern.kind,
                 similarity=m.similarity,
                 shared_techniques=list(m.shared_techniques),
+                explanation=result.pattern_explanations.get(m.pattern.id, []),
             )
             for m in result.similar_patterns
         ],

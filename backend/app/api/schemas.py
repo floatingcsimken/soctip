@@ -37,6 +37,7 @@ class SimilarPatternOut(BaseModel):
     kind: str
     similarity: float
     shared_techniques: list[str]
+    explanation: list[str]  # English sentences: why this known attacker counts as similar
 
 
 class CandidateOut(BaseModel):

@@ -68,6 +68,8 @@ export interface SimilarPattern {
   kind: string
   similarity: number
   shared_techniques: string[]
+  /** English sentences: why this known attacker counts as similar. */
+  explanation: string[]
 }
 
 export interface MitigationScore {
