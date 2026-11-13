@@ -71,6 +71,8 @@ class ExtractRequest(BaseModel):
     text: str = Field(default="", max_length=20_000)
     # ATT&CK tags of the alert, e.g. "attack.t1059.001, attack.execution" (Sigma) or T1059.001
     tags: str = Field(default="", max_length=2_000)
+    # The chat model for the text: "local" or a cloud model's ID from /api/models
+    model: str = Field(default="local", max_length=200)
 
     @model_validator(mode="after")
     def text_or_tags(self) -> ExtractRequest:
@@ -94,7 +96,8 @@ class ExtractResponse(BaseModel):
     suggestions: list[ExtractedTechniqueOut]
     llm_used: bool | None  # None: there was no text, only tags
     behaviors: list[str]  # English action sentences the search used
-    translation: str
+    translation: str  # Hungarian text only: English text is not translated
+    language: Literal["hu", "en"] | None  # detected; decides the path; None: no text
     truncated: bool  # only the start of a long text was read
     tactic_tags: list[str]  # tactics named by the tags (a hint for the selection step)
     unknown_tags: list[str]  # tags that are no technique or tactic of the ATT&CK release
@@ -106,6 +109,14 @@ class ExtractEvent(BaseModel):
     stage: Literal["decompose", "search", "select"] | None = None
     result: ExtractResponse | None = None
     error: str | None = None
+
+
+class ModelOut(BaseModel):
+    id: str  # "local" or "<provider>:<model>"
+    label: str
+    cloud: bool  # the incident text is sent to the provider
+    available: bool
+    reason: str  # why it is not available
 
 
 class TacticOut(BaseModel):

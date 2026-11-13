@@ -2,8 +2,16 @@ from pathlib import Path
 
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class CloudModel(BaseModel):
+    """A cloud chat model the analyst can choose for the extraction (ADR 0006)."""
+
+    provider: Literal["anthropic", "openrouter"]
+    model: str  # the provider's model ID
+    label: str  # shown in the UI
 
 
 class Settings(BaseSettings):
@@ -53,6 +61,13 @@ class Settings(BaseSettings):
     chat_provider: Literal["ollama", "anthropic", "openrouter"] = "ollama"
     anthropic_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
+    # Offered in the UI next to the local model; usable only with the provider's key.
+    # Overridable in .env as JSON (CLOUD_MODELS=[{"provider": ..., "model": ..., "label": ...}])
+    cloud_models: list[CloudModel] = [
+        CloudModel(provider="openrouter", model="google/gemini-3.8-flash", label="Gemini 3.8 Flash"),
+        CloudModel(provider="openrouter", model="anthropic/claude-sonnet-5.5", label="Claude Sonnet 5.5"),
+        CloudModel(provider="openrouter", model="anthropic/claude-opus-5.5", label="Claude Opus 5.5"),
+    ]
     # Step 1 of the extraction (translate + split into actions); off = one LLM call less,
     # but then Hungarian input does worse than English (docs/experiments.md, F5)
     extraction_decompose: bool = True

@@ -103,6 +103,7 @@ def extract_response(result: ExtractionResult) -> ExtractResponse:
         llm_used=result.llm_used,
         behaviors=result.behaviors,
         translation=result.translation,
+        language=result.language,
         truncated=result.truncated,
         tactic_tags=result.tactic_tags,
         unknown_tags=result.unknown_tags,

@@ -27,6 +27,7 @@ from app.api.schemas import (
     ExtractEvent,
     ExtractRequest,
     ExtractResponse,
+    ModelOut,
     TacticOut,
     TechniqueOut,
 )
@@ -34,7 +35,12 @@ from app.cancellation import Cancelled, CancelToken
 from app.config import settings
 from app.db import get_driver
 from app.logging_config import new_request_id, request_id, setup_logging
-from app.service import AnalysisService, ExtractionUnavailableError, UnknownTechniquesError
+from app.service import (
+    AnalysisService,
+    ExtractionUnavailableError,
+    UnknownModelError,
+    UnknownTechniquesError,
+)
 
 log = logging.getLogger(__name__)
 
@@ -121,10 +127,31 @@ def create_app(
         store = service(request).store
         return [technique_out(store.techniques[t]) for t in sorted(store.techniques)]
 
+    @app.get("/api/models")
+    def models(request: Request) -> list[ModelOut]:
+        """The chat models for the extraction: the local one first, then the cloud ones."""
+        return [
+            ModelOut(id=o.id, label=o.label, cloud=o.cloud, available=o.available, reason=o.reason)
+            for o in service(request).models()
+        ]
+
+    def check_model(svc: AnalysisService, body: ExtractRequest) -> None:
+        """Before any work starts: an unknown model is a bad request, an unusable one 503."""
+        if not body.text.strip():
+            return  # tags alone need no model
+        try:
+            svc.model_option(body.model)
+        except UnknownModelError as error:
+            raise HTTPException(422, str(error)) from error
+        except ExtractionUnavailableError as error:
+            raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
+
     @app.post("/api/extract")
     def extract(request: Request, body: ExtractRequest) -> ExtractResponse:
+        svc = service(request)
+        check_model(svc, body)
         try:
-            return extract_response(service(request).extract(body.text, body.tags))
+            return extract_response(svc.extract(body.text, body.tags, model=body.model))
         except ExtractionUnavailableError as error:
             raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
 
@@ -134,8 +161,7 @@ def create_app(
         when each step starts (the extraction takes 30-70 s on CPU), then {"result": ...}
         or {"error": ...}."""
         svc = service(request)
-        if svc.extractor is None and body.text.strip():  # tags alone need no model
-            raise HTTPException(503, "Technique extraction unavailable: no embedding model")
+        check_model(svc, body)
         events: queue.Queue[ExtractEvent | None] = queue.Queue()
         # Cancelled when the client goes away: the "Stop" button aborts the request, and
         # so does closing the page. The thread then stops at the next check
@@ -145,7 +171,9 @@ def create_app(
             cancellation.current.set(token)
             started = time.perf_counter()
             try:
-                result = svc.extract(body.text, body.tags, lambda stage: events.put(ExtractEvent(stage=stage)))
+                result = svc.extract(
+                    body.text, body.tags, lambda stage: events.put(ExtractEvent(stage=stage)), model=body.model
+                )
                 events.put(ExtractEvent(result=extract_response(result)))
             except Cancelled:
                 log.info("Extraction stopped by the client after %.1f s", time.perf_counter() - started)

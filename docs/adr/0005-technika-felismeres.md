@@ -1,6 +1,7 @@
 # ADR 0005 – Technika-felismerés: felbontás, keresés, kiválasztás
 
-**Státusz:** elfogadva (a jelenlegi változat az F1–F9. kísérlet eredményeit tükrözi)
+**Státusz:** elfogadva (a jelenlegi változat az F1–F9. kísérlet eredményeit tükrözi); kiegészítve:
+angol szövegnél a felbontás nem fordít, a nyelvi modell kérésenként választható (ADR 0006, F11)
 
 ## Kontextus
 

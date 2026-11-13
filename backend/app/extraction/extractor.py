@@ -32,6 +32,7 @@ from typing import Any, Literal
 from app import cancellation
 from app.config import settings
 from app.extraction.index import TechniqueIndex
+from app.extraction.language import Language, detect_language
 from app.llm import ChatClient, LLMError
 
 log = logging.getLogger(__name__)
@@ -42,13 +43,19 @@ FALLBACK_COUNT = 3
 SUGGESTION_COUNT = 8
 CANDIDATE_DESCRIPTION_CHARS = 110
 
-DECOMPOSE_PROMPT = (
-    "You are a SOC analyst. First translate the incident report or log excerpt faithfully into "
-    "English. Then list each distinct action the attacker or account performed as a separate short "
+_ACTIONS = (
+    "list each distinct action the attacker or account performed as a separate short "
     "English sentence in plain words: what was done, with which tool or protocol, on what target. "
     "Keep technical terms such as SPN, RDP, PowerShell or Kerberos unchanged. Do not name attack "
     f"techniques and do not add anything the text does not say. At most {MAX_BEHAVIORS} sentences."
 )
+# Hungarian text: translate first (the search works better on English, F5)
+DECOMPOSE_PROMPT = (
+    "You are a SOC analyst. First translate the incident report or log excerpt faithfully into "
+    f"English. Then {_ACTIONS}"
+)
+# English text: nothing to translate; copying it would double the answer (ADR 0006)
+ENGLISH_DECOMPOSE_PROMPT = f"You are a SOC analyst. Read the incident report or log excerpt, then {_ACTIONS}"
 SELECT_PROMPT = (
     "You map incident descriptions to MITRE ATT&CK techniques. From the candidate list, choose "
     "only techniques the text gives direct evidence for. For each, give a confidence between 0 "
@@ -61,6 +68,11 @@ BEHAVIOR_SCHEMA: dict[str, Any] = {
         "behaviors": {"type": "array", "items": {"type": "string"}},
     },
     "required": ["translation", "behaviors"],
+}
+ENGLISH_BEHAVIOR_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"behaviors": {"type": "array", "items": {"type": "string"}}},
+    "required": ["behaviors"],
 }
 
 # "llm": chosen by the model; "search": closest description only; "tag": alert tag
@@ -94,10 +106,11 @@ class ExtractionResult:
     suggestions: list[ExtractedTechnique] = field(default_factory=list)  # close, not chosen
     llm_used: bool | None = False  # None: no text to read, only tags
     behaviors: list[str] = field(default_factory=list)  # English sentences used for the search
-    translation: str = ""
+    translation: str = ""  # Hungarian text only
     truncated: bool = False  # longer than max_chars: only the start of the text was read
     tactic_tags: list[str] = field(default_factory=list)
     unknown_tags: list[str] = field(default_factory=list)
+    language: Language | None = None  # of the text; decides the path; None: no text
 
 
 @dataclass(frozen=True)
@@ -144,6 +157,12 @@ class TechniqueExtractor:
         self.names, self.descriptions = names, descriptions
         self.decompose, self.max_chars = decompose, max_chars
 
+    def with_chat(self, chat: ChatClient) -> TechniqueExtractor:
+        """The same extractor (and search index) with another language model."""
+        return TechniqueExtractor(
+            self.index, chat, self.names, self.descriptions, self.decompose, self.max_chars
+        )
+
     def extract(
         self,
         text: str,
@@ -164,11 +183,13 @@ class TechniqueExtractor:
         # Checked between the steps; the model clients also check it while they wait
         token = cancellation.current.get()
         token.raise_if_cancelled()
+        language = detect_language(text)
+        log.info("Language: %s (%s path)", language, "translate" if language == "hu" else "no translation")
         if self.decompose:
             progress("decompose")
             log.info("Step 1/3 decompose: started")
         started = time.perf_counter()
-        translation, behaviors, llm_available = self._decompose(text)
+        translation, behaviors, llm_available = self._decompose(text, language)
         token.raise_if_cancelled()
         if self.decompose:
             log.info(
@@ -219,7 +240,13 @@ class TechniqueExtractor:
         chosen = {s.technique_id for s in selected}
         suggestions = [self._from_search(t, h, text, behaviors) for t, h in hits.items() if t not in chosen]
         return ExtractionResult(
-            selected, suggestions[:SUGGESTION_COUNT], llm_available, behaviors, translation, truncated
+            selected,
+            suggestions[:SUGGESTION_COUNT],
+            llm_available,
+            behaviors,
+            translation,
+            truncated,
+            language=language,
         )
 
     def candidates(
@@ -227,17 +254,21 @@ class TechniqueExtractor:
     ) -> tuple[list[str], list[tuple[str, float]]]:
         """Behaviours and search candidates only, without the selection step (evaluation)."""
         text = text.strip()[: self.max_chars]
-        translation, behaviors, _ = self._decompose(text)
+        translation, behaviors, _ = self._decompose(text, detect_language(text))
         return behaviors, self._search(text, [*behaviors, translation], exclude_sources)
 
-    def _decompose(self, text: str) -> tuple[str, list[str], bool]:
-        """(English translation, action sentences, whether the LLM answered)."""
+    def _decompose(self, text: str, language: Language) -> tuple[str, list[str], bool]:
+        """(English translation, action sentences, whether the LLM answered). English
+        text is not translated: the translation is then empty and the original is searched."""
         if not self.decompose:
             return "", [], True  # availability is then decided by the selection step
+        prompt, schema = (
+            (DECOMPOSE_PROMPT, BEHAVIOR_SCHEMA) if language == "hu" else (ENGLISH_DECOMPOSE_PROMPT, ENGLISH_BEHAVIOR_SCHEMA)
+        )
         try:
-            answer = self.chat.complete_json(DECOMPOSE_PROMPT, text, BEHAVIOR_SCHEMA)
+            answer = self.chat.complete_json(prompt, text, schema)
             sentences = [str(b).strip() for b in answer["behaviors"]]
-            translation = str(answer.get("translation") or "").strip()
+            translation = str(answer.get("translation") or "").strip() if language == "hu" else ""
         except (LLMError, KeyError, TypeError, AttributeError) as error:
             log.warning("Decomposition failed: %s: %s", type(error).__name__, error)
             return "", [], False

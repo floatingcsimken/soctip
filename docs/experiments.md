@@ -700,3 +700,42 @@ belső hostnevekkel, felhasználónevekkel – egy külső szolgáltatóhoz ker�
 adatvédelmi és szerződéses kérdés. A felhős szolgáltató a `.env`-ben (`CHAT_PROVIDER`, `CHAT_MODEL`) kapcsolható
 be ott, ahol ez megengedett; ilyenkor a legjobb ár–érték arányú választás egy közepes modell
 (Qwen3 30B-A3B vagy Claude Haiku 5.5).
+
+> **Kiegészítés (ADR 0006):** a felhős modell azóta nem a `.env`-ben, hanem a felületen,
+> felismerésenként választható; a lista: Gemini 3.8 Flash, Claude Sonnet 5.5, Claude Opus 5.5.
+
+## F11. kísérlet – Angol szöveg fordítás nélkül
+
+**Motiváció:** a felbontó lépés minden szöveget lefordított angolra, az angolt is; angol szövegnél a
+modell így csak kimásolja a bemenetet, ami a lépés kimenetének nagyjából a fele. A napló szerint a
+lokális modellnél (részben CPU-n) ez a lépés egy rövid szövegnél is 10–15 s. Az új változat egy
+egyszerű szabállyal ([language.py](../backend/app/extraction/language.py): magyar ékezetes betűk és
+gyakori magyar szavak aránya) felismeri a nyelvet; magyar szövegnél a régi úton fordít, angolnál
+csak lépésekre bont, és a keresés fordítás helyett az eredeti szöveggel fut (ADR 0006).
+
+**Mérés:** az angol készlet rögzített 30 esete (seed = 0), teljes folyamat, `qwen3:4b-instruct-2507`,
+`qwen3-embedding:0.6b`, eljárás-példák. Előtte a régi kód (`da76697`, külön git worktree-ből, hogy a
+módosítás ne keveredjen bele), utána az új; a két futás egymás után, ugyanazon a gépen.
+
+| Változat | Pontos | Első választás | Család | Látható | Átl. kiválasztott | Pontosság | Medián idő / eset | Átlagos idő / eset |
+|---|---|---|---|---|---|---|---|---|
+| Fordítással (régi) | 11/30 | 8/30 | 0,47 | 0,60 | 2,6 | 0,22 | 38,8 s | 42,6 s |
+| Fordítás nélkül (új) | 12/30 | 7/30 | 0,47 | 0,60 | 2,3 | 0,23 | **32,4 s** | **31,9 s** |
+
+Páros összevetés (egzakt McNemar): bármelyik kiválasztott helyes 11 vs. 12 (+2 / −1), p = 1,0; az
+első választás helyes 8 vs. 7 (−1), p = 1,0.
+
+**Megfigyelések:**
+
+- A pontosság nem változott mérhetően: a jelöltek közé ugyanannyiszor került be a helyes technika
+  (látható: 0,60 mindkét futásban), a kiválasztás egy esettel többször és egy esettel kevesebbszer
+  talált. A kihagyott fordítás – angol szövegnél az eredeti majdnem szó szerinti mása – a keresésnek
+  nem hiányzik.
+- Gyorsabb: a medián idő 17%-kal, az összidő 25%-kal csökkent (1278 s → 956 s), 30 esetből 19-ben
+  gyorsabb. Az átlag a mediánnál jobban esik, mert a régi futás egy esetben 131 s-ig írta a választ
+  (15 kiválasztott technika); az új futásban ilyen elszabadult válasz nem volt, de ez egyetlen eset,
+  nem következtetés.
+- A modell valamivel kevesebb technikát választ (2,6 → 2,3), a pontosság (alsó becslés) nem romlik.
+
+**Döntés:** az angol szöveg fordítás nélküli úton fut (ADR 0006); a magyar út változatlan, ezért azt
+nem kellett újramérni.

@@ -31,7 +31,10 @@ export interface ExtractResponse {
   /** null: there was no text, only tags. */
   llm_used: boolean | null
   behaviors: string[]
+  /** Hungarian text only: English text is not translated. */
   translation: string
+  /** Detected language of the text; decides the path. null: there was no text. */
+  language: 'hu' | 'en' | null
   truncated: boolean
   tactic_tags: string[]
   unknown_tags: string[]
@@ -81,6 +84,18 @@ export interface AnalyzeResponse {
   next_steps: Candidate[]
   missed_steps: Candidate[]
   mitigations: MitigationScore[]
+}
+
+/** A chat model for the extraction (GET /api/models). */
+export interface ModelOption {
+  /** "local" or "<provider>:<model>". */
+  id: string
+  label: string
+  /** The incident text is sent to the provider. */
+  cloud: boolean
+  available: boolean
+  /** Why it is not available. */
+  reason: string
 }
 
 export interface Tactic {

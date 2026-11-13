@@ -42,6 +42,12 @@ költség pedig elhanyagolható (legfeljebb fél cent elemzésenként). A dönt�
 alapértelmezés lokális, mert a felhős mód az incidensleírást külső szolgáltatóhoz küldené; a
 felhős mód ott kapcsolható be, ahol ez megengedett.
 
+## Kiegészítés – választás a felületen (ADR 0006)
+
+A felhős modell már nem a `.env`-ben, az egész backendre kapcsolható be, hanem a felületen,
+felismerésenként választható; az alapértelmezés továbbra is a lokális modell, és felhős modellnél a
+felület figyelmeztet, hogy a szöveg a szolgáltatóhoz kerül.
+
 ## Alternatívák
 
 - Felhős modell (pl. Claude, GPT): pontosabb, de ellentmond a problémafelvetésnek; az F10 óta

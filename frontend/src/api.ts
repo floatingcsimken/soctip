@@ -1,4 +1,12 @@
-import type { AnalyzeResponse, ExtractEvent, ExtractResponse, ExtractStage, Tactic, Technique } from './types'
+import type {
+  AnalyzeResponse,
+  ExtractEvent,
+  ExtractResponse,
+  ExtractStage,
+  ModelOption,
+  Tactic,
+  Technique,
+} from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -36,7 +44,7 @@ export function splitLines(buffer: string): { lines: string[]; rest: string } {
 
 /** Follows /api/extract/stream: onStage for every started step, then the result. */
 async function extractWithProgress(
-  input: { text: string; tags: string },
+  input: { text: string; tags: string; model: string },
   onStage: (stage: ExtractStage) => void,
   signal?: AbortSignal,
 ): Promise<ExtractResponse> {
@@ -84,4 +92,6 @@ export const api = {
   platforms: () => request<string[]>('/api/platforms'),
 
   tactics: () => request<Tactic[]>('/api/tactics'),
+
+  models: () => request<ModelOption[]>('/api/models'),
 }

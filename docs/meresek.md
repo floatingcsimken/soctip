@@ -68,6 +68,10 @@ a második futást választja. Az új futások esetenkénti eredményét a mér�
 | F9 | `e10829f` | `--stage full --chat-model gemma3:4b --cases hu --hu-all` | `F9_gemma3.log` |
 | F10 lokális (8192 token) | jelenlegi | `--stage full --cases hu --hu-all --tag ctx8192_hu60` (alapbeállítás: `qwen3:4b`, `OLLAMA_NUM_CTX=8192`) | `extraction_full_ctx8192_hu60.log` |
 | F10 felhős | jelenlegi | `--stage full --chat-provider openrouter --chat-model <modell> --cases hu --hu-all --tag f10_<modell>_hu60`; modellek: `qwen/qwen3-30b-a3b-instruct-2507`, `qwen/qwen3-235b-a22b-2507`, `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5`, `google/gemini-3.8-flash` | `extraction_full_f10_<modell>_hu60.log` |
+| F11 előtte | `da76697` | `--stage full --cases en --tag f11_before_en` | `extraction_full_f11_before_en.log` |
+| F11 utána | a nyelvi út commitja | `--stage full --cases en --tag f11_after_en` | `extraction_full_f11_after_en.log` |
+
+Az F11 két futásának páros összevetése: `evaluation.compare_runs evaluation\results\logs\extraction_full_f11_before_en.log evaluation\results\logs\extraction_full_f11_after_en.log`.
 
 Az F10 felhős futásaihoz `OPENROUTER_API_KEY` kell a gyökérkönyvtári `.env`-ben (git-ignorált). A
 páros összevetés: `evaluation.compare_runs evaluation\results\logs\extraction_full_ctx8192_hu60.log evaluation\results\logs\extraction_full_f10_<modell>_hu60.log`.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from neo4j import Driver
@@ -15,7 +15,7 @@ from app.analysis.patterns import PatternStore, TechniqueInfo, load_pattern_stor
 from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
-from app.config import settings
+from app.config import CloudModel, settings
 from app.explain import CandidateEvidence, explain_candidate
 from app.extraction.extractor import (
     ExtractedTechnique,
@@ -34,7 +34,7 @@ from app.extraction.index import (
 )
 from app.extraction.tags import parse_tags
 from app.ingest.attack_import import load_attack_bundle
-from app.llm import LLMError, OllamaEmbeddingClient, Provider, chat_client
+from app.llm import ChatClient, LLMError, OllamaEmbeddingClient, Provider, chat_client
 
 log = logging.getLogger(__name__)
 
@@ -67,6 +67,31 @@ class ExtractionUnavailableError(RuntimeError):
     """Technique extraction needs the embedding model, which is not reachable."""
 
 
+class UnknownModelError(ValueError):
+    """The request names a chat model that is not offered."""
+
+
+LOCAL_MODEL = "local"  # the model ID of the default, local chat model
+
+
+@dataclass(frozen=True)
+class ModelOption:
+    """A chat model the analyst can choose for the extraction (ADR 0006)."""
+
+    id: str  # "local", or "<provider>:<model>"
+    label: str
+    provider: Provider
+    model: str
+    cloud: bool  # the incident text leaves the machine
+    available: bool
+    reason: str = ""  # why it is not available
+
+
+def _has_key(provider: Provider) -> bool:
+    key = {"anthropic": settings.anthropic_api_key, "openrouter": settings.openrouter_api_key}.get(provider)
+    return key is not None and bool(key.get_secret_value().strip())
+
+
 class AnalysisService:
     def __init__(
         self,
@@ -77,8 +102,14 @@ class AnalysisService:
         config: RankingConfig = RankingConfig(),
         extractor: TechniqueExtractor | None = None,
         descriptions: Mapping[str, str] | None = None,
+        cloud_models: Sequence[CloudModel] = (),
+        has_key: Callable[[Provider], bool] = _has_key,
+        chat_factory: Callable[[Provider, str], ChatClient] = chat_client,
     ) -> None:
         self.store = store
+        self._cloud_models = list(cloud_models)
+        self._has_key, self._chat_factory = has_key, chat_factory
+        self._chats: dict[str, ChatClient] = {}  # cloud clients, reused across requests
         self.mitigations = list(mitigations)
         self.tactics = list(tactics)
         self.ranker = Ranker(store, config, SequenceModel(flows, store.techniques))
@@ -111,9 +142,61 @@ class AnalysisService:
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
             extractor=build_extractor(driver, store),
             descriptions=load_technique_descriptions(driver, display=True),
+            cloud_models=settings.cloud_models,
         )
 
-    def extract(self, text: str, tags: str = "", progress: Progress = no_progress) -> ExtractionResult:
+    def models(self) -> list[ModelOption]:
+        """The local model first, then the cloud models; unusable ones say why."""
+        no_index = "a technika-felismerés nem érhető el (fut az Ollama?)"
+        options = [
+            ModelOption(
+                LOCAL_MODEL,
+                f"Lokális ({settings.chat_model})",
+                "ollama",
+                settings.chat_model,
+                cloud=False,
+                available=self.extractor is not None,
+                reason="" if self.extractor is not None else no_index,
+            )
+        ]
+        for m in self._cloud_models:
+            if self.extractor is None:
+                reason = no_index
+            elif not self._has_key(m.provider):
+                reason = f"nincs API-kulcs ({m.provider.upper()}_API_KEY a .env-ben)"
+            else:
+                reason = ""
+            options.append(
+                ModelOption(f"{m.provider}:{m.model}", m.label, m.provider, m.model, True, not reason, reason)
+            )
+        return options
+
+    def model_option(self, model_id: str) -> ModelOption:
+        """The offered model with this ID; raises if it is unknown or unusable."""
+        option = next((o for o in self.models() if o.id == model_id), None)
+        if option is None:
+            raise UnknownModelError(f"unknown model: {model_id}")
+        if not option.available:
+            raise ExtractionUnavailableError(f"{option.label}: {option.reason}")
+        return option
+
+    def _extractor_for(self, model_id: str) -> TechniqueExtractor:
+        if self.extractor is None:
+            raise ExtractionUnavailableError("the embedding model was not reachable at startup")
+        option = self.model_option(model_id)
+        if option.id == LOCAL_MODEL:
+            return self.extractor
+        if option.id not in self._chats:
+            self._chats[option.id] = self._chat_factory(option.provider, option.model)
+        return self.extractor.with_chat(self._chats[option.id])
+
+    def extract(
+        self,
+        text: str,
+        tags: str = "",
+        progress: Progress = no_progress,
+        model: str = LOCAL_MODEL,
+    ) -> ExtractionResult:
         """Techniques from the text (language model) and from the alert's ATT&CK tags.
 
         Tagged techniques come first with full confidence; without text no model runs."""
@@ -121,7 +204,9 @@ class AnalysisService:
         alert = parse_tags(tags, self.store.techniques, [(t.id, t.name) for t in self.tactics])
         # The text itself is not logged (it may be confidential), only its size
         log.info(
-            "Extraction requested: %d characters of text, %d technique tags, %d tactic tags, %d unknown tags",
+            "Extraction requested: model %s, %d characters of text, %d technique tags, %d tactic tags, "
+            "%d unknown tags",
+            model,
             len(text.strip()),
             len(alert.techniques),
             len(alert.tactics),
@@ -136,10 +221,9 @@ class AnalysisService:
             for technique, tag in alert.techniques.items()
         ]
         if text.strip():
-            if self.extractor is None:
-                raise ExtractionUnavailableError("the embedding model was not reachable at startup")
+            extractor = self._extractor_for(model)
             try:
-                result = self.extractor.extract(text, progress=progress, tactic_hints=alert.tactics)
+                result = extractor.extract(text, progress=progress, tactic_hints=alert.tactics)
             except LLMError as error:  # the search itself needs the embedding model
                 raise ExtractionUnavailableError(str(error)) from error
         else:

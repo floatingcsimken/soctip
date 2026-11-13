@@ -96,9 +96,13 @@ melyik kísérlet melyik commiton és paranccsal reprodukálható, a [meresek.md
   (pl. `attack.t1558.003`) a technikák modell nélkül, azonnal bekerülnek.
 - A modell kontextusablaka 8192 token (`OLLAMA_NUM_CTX`), a bemenet legfeljebb 8000 karakter
   (`EXTRACTION_MAX_CHARS`); mindkettő `.env`-ben állítható.
-- Felhős nyelvi modell (opcionális, F10. kísérlet): `.env`-ben `CHAT_PROVIDER=openrouter` (vagy
-  `anthropic`), `CHAT_MODEL=<modell>` és `OPENROUTER_API_KEY` (ill. `ANTHROPIC_API_KEY`). Ekkor az
-  incidensleírás a szolgáltatóhoz kerül; a keresés lokális marad. Alapértelmezés: lokális Ollama.
+- Felhős nyelvi modell (opcionális, F10–F11. kísérlet, ADR 0006): a felület tetején, felismerésenként
+  választható a lokális modell és a felhős modellek közül (alapból OpenRouteren: Gemini 3.8 Flash,
+  Claude Sonnet 5.5, Claude Opus 5.5; a lista a `CLOUD_MODELS` beállítással cserélhető). Egy felhős
+  modell akkor választható, ha a `.env`-ben megvan a kulcs: `OPENROUTER_API_KEY` (ill.
+  `ANTHROPIC_API_KEY`). Ilyenkor az incidensleírás a szolgáltatóhoz kerül; a keresés lokális marad.
+- A felismerés felismeri, magyar-e a szöveg. Magyar szöveget a modell előbb lefordít; angol
+  szövegnél ez a lépés kimarad, ezért angolul gyorsabb (ADR 0006).
 - A Neo4j portjai csak a helyi gépen (`127.0.0.1`) nyílnak meg. A `docker-compose.yml` változása
   után a konténert újra kell indítani: `docker compose up -d`.
 - Adatforrások: [MITRE ATT&CK](https://attack.mitre.org) és a
