@@ -9,6 +9,8 @@ export interface ExtractionNotes {
   truncated: boolean
   tacticTags: string[]
   unknownTags: string[]
+  /** The backend's decision (not the UI's guess while typing): did the model translate? */
+  language: 'hu' | 'en' | null
 }
 
 interface Props {
@@ -55,14 +57,21 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
       {(behaviors.length > 0 || translation) && (
         <details className="small">
           <summary>Hogyan értette a modell a leírást? ({behaviors.length} lépés)</summary>
+          {notes.language && (
+            <p className="muted">
+              {notes.language === 'hu'
+                ? 'Magyar szövegként kezelte: előbb angolra fordította.'
+                : 'Angol szövegként kezelte: fordítás nélkül bontotta lépésekre.'}
+            </p>
+          )}
           {translation && (
             <p>
               <strong>Fordítás:</strong> {translation}
             </p>
           )}
           <ul>
-            {behaviors.map((b) => (
-              <li key={b}>{b}</li>
+            {behaviors.map((b, index) => (
+              <li key={index}>{b}</li>
             ))}
           </ul>
         </details>
@@ -113,9 +122,7 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
       {open.length > 0 && (
         <div>
           <h3>Javaslatok</h3>
-          <p className="muted small">
-            Közeli technikák, amelyeket a modell nem választott ki. Vidd fölé az egeret az indoklásért.
-          </p>
+          <p className="muted small">Közeli technikák, amelyeket a modell nem választott ki.</p>
           <div className="chips">
             {open.map((s) => (
               <button
@@ -129,6 +136,18 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
               </button>
             ))}
           </div>
+          {/* The tooltip is for the mouse; this list reaches keyboard and touch users too */}
+          <details className="small">
+            <summary>Miért ezek?</summary>
+            <ul className="suggestion-reasons">
+              {open.map((s) => (
+                <li key={s.technique_id}>
+                  <span className="tid">{s.technique_id}</span> {s.name}
+                  <Explanation lines={s.explanation} />
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
       )}
 

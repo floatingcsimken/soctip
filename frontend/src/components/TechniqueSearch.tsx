@@ -48,7 +48,7 @@ export function TechniqueSearch({ onSelect }: Props) {
         aria-label="Technika keresése"
       />
       {visible.length > 0 && (
-        <ul className="search-results" role="listbox">
+        <ul className="search-results" aria-label="Találatok">
           {visible.map((t) => (
             <li key={t.id}>
               <button type="button" onClick={() => select(t)}>

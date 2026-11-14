@@ -11,13 +11,24 @@ import type {
 
 export class ApiError extends Error {
   readonly status: number
-  readonly detail: unknown
 
   constructor(status: number, detail: unknown) {
-    super(typeof detail === 'string' ? detail : `HTTP ${status}`)
+    super(describeDetail(status, detail))
     this.status = status
-    this.detail = detail
   }
+}
+
+/** FastAPI's error detail as one readable line: a string, validation errors, or an object. */
+export function describeDetail(status: number, detail: unknown): string {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((d) => (d && typeof d === 'object' && 'msg' in d ? String((d as { msg: unknown }).msg) : ''))
+      .filter(Boolean)
+    if (messages.length) return messages.join('; ')
+  }
+  if (detail && typeof detail === 'object') return JSON.stringify(detail)
+  return `HTTP ${status}`
 }
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
@@ -56,19 +67,40 @@ async function extractWithProgress(
   })
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    const { lines, rest } = splitLines(buffer + value)
-    buffer = rest
-    for (const line of lines) {
-      const event = JSON.parse(line) as ExtractEvent
-      if (event.stage) onStage(event.stage)
-      if (event.error) throw new ApiError(503, event.error)
-      if (event.result) return event.result
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      // At the end, a last line without a newline still counts
+      const { lines, rest } = done ? { lines: buffer.trim() ? [buffer] : [], rest: '' } : splitLines(buffer + value)
+      buffer = rest
+      for (const line of lines) {
+        const result = handleEvent(parseEvent(line), onStage)
+        if (result) return result
+      }
+      if (done) break
     }
+  } finally {
+    reader.cancel().catch(() => {}) // stop reading: the result is in, or something failed
   }
   throw new ApiError(500, 'A felismerés váratlanul megszakadt.')
+}
+
+function parseEvent(line: string): ExtractEvent {
+  try {
+    return JSON.parse(line) as ExtractEvent
+  } catch {
+    throw new ApiError(500, 'A felismerés hibás választ adott.')
+  }
+}
+
+/** The result, if the event carries it; throws on an error event. */
+export function handleEvent(event: ExtractEvent, onStage: (stage: ExtractStage) => void): ExtractResponse | null {
+  if (event.stage) onStage(event.stage)
+  if (event.error) {
+    // "unavailable" is the model or index being down (503); anything else failed (500)
+    throw new ApiError(event.error.startsWith('Technique extraction unavailable') ? 503 : 500, event.error)
+  }
+  return event.result ?? null
 }
 
 export const api = {

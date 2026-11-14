@@ -15,7 +15,12 @@ interface Props {
 }
 
 export function Results({ result, tactics, loading, error }: Props) {
-  if (error) return <section className="card error">{error}</section>
+  if (error)
+    return (
+      <section className="card error" role="alert">
+        {error}
+      </section>
+    )
   if (!result) {
     return (
       <section className="card muted">

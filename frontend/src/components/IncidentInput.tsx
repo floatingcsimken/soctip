@@ -13,9 +13,12 @@ interface Props {
   /** The selected environment items, sent with the extraction. */
   environment: string[]
   onExtracted: (result: ExtractResponse) => void
-  /** Shown just before the button: the optional environment picker. */
-  children?: ReactNode
+  /** Shown just before the button: the optional environment picker, locked while running. */
+  children?: (running: boolean) => ReactNode
 }
+
+// The backend's limit (ExtractRequest.text): longer text is rejected, so it is not accepted here
+const MAX_TEXT_CHARS = 20_000
 
 export function IncidentInput({ tactics, environment, onExtracted, children }: Props) {
   const [text, setText] = useState('')
@@ -26,7 +29,8 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
   const [stage, setStage] = useState<ExtractStage | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [stopped, setStopped] = useState<number | null>(null) // seconds it ran before the stop
+  // How long it ran before the stop, and on which kind of model (the choice may change after)
+  const [stopped, setStopped] = useState<{ seconds: number; cloud: boolean } | null>(null)
   const controller = useRef<AbortController | null>(null)
 
   // The remembered choice, if it can still be used (a key may have been removed since)
@@ -43,7 +47,7 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
   // Leaving the page stops the extraction too: the backend notices the closed request
   useEffect(() => () => controller.current?.abort(), [])
 
-  // The local model takes 30-70 s: show that it is working, and where
+  // A model call takes 10-70 s: show that it is working, and where
   useEffect(() => {
     if (!running) return
     const started = Date.now()
@@ -82,7 +86,7 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
   // stops the language model and drops the request if it is still waiting for the model
   function stop() {
     controller.current?.abort()
-    setStopped(elapsed)
+    setStopped({ seconds: elapsed, cloud })
   }
 
   const usesModel = text.trim() !== ''
@@ -100,15 +104,20 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
       <h2>1. Incidens leírása</h2>
       <ModelPicker options={models} value={model} onChange={chooseModel} disabled={running} />
       <p className="muted small">
-        Másolj be egy logot vagy riasztást, vagy írd le a saját szavaiddal, mit látsz. Angolul a
-        leggyorsabb; magyar szöveget is feldolgoz, de azt a modellnek előbb le kell fordítania.
+        Másolj be egy logot vagy riasztást, vagy írd le a saját szavaiddal, mit látsz.
       </p>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={6}
+        maxLength={MAX_TEXT_CHARS}
+        aria-describedby="text-length"
         placeholder="E.g.: A non-admin account queried SPN information from Active Directory…"
       />
+      <p id="text-length" className={`small ${text.length >= MAX_TEXT_CHARS ? 'warning' : 'muted'}`}>
+        {text.length.toLocaleString('hu-HU')} / {MAX_TEXT_CHARS.toLocaleString('hu-HU')} karakter
+        {text.length >= MAX_TEXT_CHARS && ' – a szöveg ennél nem lehet hosszabb.'}
+      </p>
       {language === 'hu' && !cloud && (
         <p className="warning small">
           Magyar szövegnek tűnik: a lokális modell előbb lefordítja, ez lassabb és kevésbé pontos.
@@ -126,7 +135,7 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
         egy betű leütésével az első ilyen nevű elemre ugorhatsz.
       </p>
       <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
-      {children}
+      {children?.(running)}
       <div className="row">
         {running ? (
           <button type="button" className="danger" onClick={stop}>
@@ -137,16 +146,18 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
             {usesModel ? 'Technikák felismerése' : 'Tagek felvétele'}
           </button>
         )}
+        {/* The ticking seconds are not in a live region: a screen reader would read them out
+            every second. The current step below is announced instead. */}
         {running && usesModel && (
-          <span className="muted small" role="status">
+          <span className="muted small">
             Felismerés folyamatban… {elapsed} s
             {cloud ? ' (felhős modell, általában 10–20 s)' : ' (lokális modell, általában 30–70 s)'}
           </span>
         )}
         {!running && stopped !== null && (
           <span className="muted small" role="status">
-            Leállítva {stopped} s után.{' '}
-            {cloud
+            Leállítva {stopped.seconds} s után.{' '}
+            {stopped.cloud
               ? 'A már elküldött felhős kérés nem vonható vissza, de újabb lépés nem indul.'
               : 'A modell is leállt, a következő felismerés nem vár rá.'}
           </span>
@@ -161,7 +172,16 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
           ))}
         </ol>
       )}
-      {error && <p className="error">{error}</p>}
+      {running && usesModel && current >= 0 && (
+        <p className="visually-hidden" role="status">
+          {stages[current].label}
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   )
 }

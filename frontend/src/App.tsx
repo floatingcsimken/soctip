@@ -25,7 +25,12 @@ export default function App() {
   const [behaviors, setBehaviors] = useState<string[]>([])
   const [llmUsed, setLlmUsed] = useState<boolean | null>(null)
   const [translation, setTranslation] = useState('')
-  const [notes, setNotes] = useState<ExtractionNotes>({ truncated: false, tacticTags: [], unknownTags: [] })
+  const [notes, setNotes] = useState<ExtractionNotes>({
+    truncated: false,
+    tacticTags: [],
+    unknownTags: [],
+    language: null,
+  })
   const [environmentItems, setEnvironmentItems] = useState<EnvironmentItem[]>([])
   const [tactics, setTactics] = useState<Tactic[]>([])
   const [environment, setEnvironment] = useState<string[]>([])
@@ -47,6 +52,9 @@ export default function App() {
   function chooseEnvironment(selected: string[]) {
     setEnvironment(selected)
     saveEnvironment(selected)
+    // The suggestions were searched for the old environment and may include techniques
+    // of platforms now excluded: the next extraction brings new ones
+    setSuggestions([])
   }
 
   // The analysis takes milliseconds, so it reruns automatically on every edit
@@ -84,7 +92,12 @@ export default function App() {
     setBehaviors(result.behaviors)
     setTranslation(result.translation)
     setLlmUsed(result.llm_used)
-    setNotes({ truncated: result.truncated, tacticTags: result.tactic_tags, unknownTags: result.unknown_tags })
+    setNotes({
+      truncated: result.truncated,
+      tacticTags: result.tactic_tags,
+      unknownTags: result.unknown_tags,
+      language: result.language,
+    })
   }
 
   return (
@@ -101,7 +114,14 @@ export default function App() {
         {/* The environment is optional, so it is no step of its own: it sits in the input
             card just before the button, where the extraction can still use it */}
         <IncidentInput tactics={tactics} environment={environment} onExtracted={handleExtracted}>
-          <EnvironmentPicker items={environmentItems} selected={environment} onChange={chooseEnvironment} />
+          {(running) => (
+            <EnvironmentPicker
+              items={environmentItems}
+              selected={environment}
+              onChange={chooseEnvironment}
+              disabled={running}
+            />
+          )}
         </IncidentInput>
         <ObservedList
           observed={observed}
