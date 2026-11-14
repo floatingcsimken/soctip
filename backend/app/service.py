@@ -394,9 +394,6 @@ class AnalysisService:
         matches.sort(key=lambda info: (info.id.lower() != query, info.id))
         return matches[:limit]
 
-    def platforms(self) -> list[str]:
-        return sorted({p for info in self.store.techniques.values() for p in info.platforms})
-
 
 def build_extractor(
     driver: Driver,

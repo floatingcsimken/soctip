@@ -26,8 +26,7 @@ def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_platforms_and_tactics(client):
-    assert client.get("/api/platforms").json() == ["Linux", "Windows"]
+def test_tactics(client):
     assert [t["id"] for t in client.get("/api/tactics").json()] == ["TA0001", "TA0002"]
 
 
@@ -77,9 +76,9 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     assert body["similar_patterns"][0]["shared_techniques"] == ["T1"]
 
 
-def test_analyze_applies_platform_filter(client):
+def test_analyze_applies_the_environment(client):
     body = client.post(
-        "/api/analyze", json={"observed": [{"technique_id": "T1"}], "platforms": ["Windows"]}
+        "/api/analyze", json={"observed": [{"technique_id": "T1"}], "environment": ["windows-workstations"]}
     ).json()
     ids = {c["technique_id"] for c in body["next_steps"] + body["missed_steps"]}
     assert "T4" not in ids  # Linux only

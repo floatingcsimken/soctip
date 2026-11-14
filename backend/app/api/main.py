@@ -109,10 +109,6 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/api/platforms")
-    def platforms(request: Request) -> list[str]:
-        return service(request).platforms()
-
     @app.get("/api/tactics")
     def tactics(request: Request) -> list[TacticOut]:
         return [TacticOut(id=t.id, name=t.name, order=t.order) for t in service(request).tactics]
@@ -166,6 +162,8 @@ def create_app(
 
     @app.post("/api/extract")
     def extract(request: Request, body: ExtractRequest) -> ExtractResponse:
+        """For scripts: the UI uses /api/extract/stream. This one cannot be stopped - a
+        closed connection does not cancel it - so a request holds the model until done."""
         svc = service(request)
         check_model(svc, body)
         try:
@@ -245,7 +243,7 @@ def create_app(
         svc, observed = service(request), observed_confidences(body.observed)
         check_environment(body.environment)
         try:
-            result = svc.analyze(observed, body.platforms or None, environment=body.environment)
+            result = svc.analyze(observed, environment=body.environment)
         except UnknownTechniquesError as error:
             raise HTTPException(422, {"unknown_techniques": error.technique_ids}) from error
         return analysis_response(svc, observed, result)

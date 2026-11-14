@@ -14,7 +14,6 @@ class ObservedTechnique(BaseModel):
 
 class AnalyzeRequest(BaseModel):
     observed: list[ObservedTechnique] = Field(min_length=1)
-    platforms: list[str] = []  # ATT&CK platforms
     environment: list[str] = Field(default=[], max_length=50)  # catalog IDs (/api/environments)
 
 
