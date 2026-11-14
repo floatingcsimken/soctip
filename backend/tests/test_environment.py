@@ -104,3 +104,11 @@ def test_api_lists_the_catalog_and_rejects_unknown_items(store):
         bad = client.post("/api/analyze", json={"observed": observed, "environment": ["mainframe"]})
         assert bad.status_code == 422
         assert client.post("/api/extract", json={"tags": "T1", "environment": ["mainframe"]}).status_code == 422
+
+
+def test_preparation_techniques_are_never_suggested_through_the_api(store_with_preparation):
+    service = AnalysisService(store_with_preparation, [], [], [])
+    with TestClient(create_app(lambda: service), base_url=LOCAL) as client:
+        body = client.post("/api/analyze", json={"observed": [{"technique_id": "T1"}, {"technique_id": "T2"}]}).json()
+    suggested = {c["technique_id"] for c in body["next_steps"] + body["missed_steps"]}
+    assert suggested and "T7" not in suggested

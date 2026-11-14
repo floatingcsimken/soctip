@@ -17,6 +17,7 @@ typing; the shared cases in the tests keep the two in line.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Literal
 
 Language = Literal["hu", "en"]
@@ -40,7 +41,8 @@ WORD_HITS, WORD_SHARE = 2, 0.03
 
 
 def detect_language(text: str) -> Language:
-    words = WORD.findall(text.lower())
+    # "á" may arrive as "a" plus a combining accent (NFD, e.g. copied on macOS): compose it
+    words = WORD.findall(unicodedata.normalize("NFC", text).lower())
     if not words:
         return "en"
     accented = sum(1 for w in words if any(c in HUNGARIAN_LETTERS for c in w))

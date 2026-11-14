@@ -18,18 +18,6 @@ LOCAL = "http://127.0.0.1"
 SECRET = "Kovacs Anna jelszava kiszivargott"  # an incident text that must not reach the log
 
 
-@pytest.fixture(autouse=True)
-def restore_logger():
-    """setup_logging changes the package logger; leave it as the other tests expect."""
-    logger = logging.getLogger(LOGGER)
-    level = logger.level
-    yield
-    for handler in [h for h in logger.handlers if getattr(h, "_soctip", False)]:
-        logger.removeHandler(handler)
-        handler.close()
-    logger.setLevel(level)
-
-
 def _soctip_handlers() -> list[logging.Handler]:
     return [h for h in logging.getLogger(LOGGER).handlers if getattr(h, "_soctip", False)]
 

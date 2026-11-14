@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from app.extraction.extractor import (
@@ -9,28 +12,9 @@ from app.extraction.index import TechniqueIndex
 from app.extraction.language import detect_language
 from tests.test_extraction import NAMES, TEXTS, FakeChat, FakeEmbedding
 
-# The same cases are in frontend/src/language.test.ts: keep the two rules in line
-CASES = [
-    ("A támadó PowerShell-lel letöltött egy fájlt egy külső szerverről.", "hu"),
-    ("Egy nem adminisztrátori fiók SPN információkat kérdezett le az Active Directoryból.", "hu"),
-    # Hungarian without accents: only the frequent words show it
-    ("A felhasznalo gepen egy script futott, majd a tamado jelszavat kert es utana kilepett.", "hu"),
-    # Hungarian notes around an English log line: the Hungarian path handles both
-    (
-        "Riasztás jött a tartományvezérlőről, utána ez a sor: EventID 4769 TicketEncryptionType 0x17 "
-        "ServiceName svc_sql ClientAddress 10.0.4.12, majd több hasonló kérés.",
-        "hu",
-    ),
-    ("An attacker used PowerShell to download an executable from an external server.", "en"),
-    # An English log with a Hungarian user name stays English
-    (
-        "User PELDA\\kovács.ádám logged on from 10.0.4.12; powershell.exe -nop -w hidden -enc JABz "
-        "spawned by OUTLOOK.EXE, then 37 TGS requests with RC4 encryption for service accounts.",
-        "en",
-    ),
-    ("4769 0x17 svc_sql 10.0.4.12", "en"),
-    ("", "en"),
-]
+# Shared with frontend/src/language.test.ts: the two rules must agree on every case
+CASES_FILE = Path(__file__).parent / "data" / "language_cases.json"
+CASES = [(c["text"], c["language"]) for c in json.loads(CASES_FILE.read_text(encoding="utf-8"))["cases"]]
 
 
 @pytest.mark.parametrize(("text", "language"), CASES)

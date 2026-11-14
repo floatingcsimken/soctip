@@ -20,7 +20,8 @@ const WORD_HITS = 2
 const WORD_SHARE = 0.03
 
 export function detectLanguage(text: string): Language {
-  const words = text.toLowerCase().match(WORD) ?? []
+  // "á" may arrive as "a" plus a combining accent (NFD, e.g. copied on macOS): compose it
+  const words = text.normalize('NFC').toLowerCase().match(WORD) ?? []
   if (words.length === 0) return 'en'
   const accented = words.filter((w) => [...w].some((c) => HUNGARIAN_LETTERS.has(c))).length
   const hits = words.filter((w) => HUNGARIAN_WORDS.has(w)).length

@@ -172,3 +172,15 @@ def test_used_together_counts_patterns_with_both(store):
     ranker = Ranker(store)
     assert ranker.used_together("T3", ["T1", "T2"]) == ("T2", 2)  # G1 and C1; T1 only in G1
     assert ranker.used_together("T5", ["T1"]) is None
+
+
+def test_the_ranking_is_deterministic(store):
+    # Same input, same output - also when the techniques arrive in another order: a
+    # ranking that changes on its own could not be measured or explained (ADR 0002)
+    ranker = Ranker(store)
+    first = ranker.rank({"T1": 1.0, "T2": 0.6, "T5.001": 0.8})
+    again = ranker.rank({"T5.001": 0.8, "T2": 0.6, "T1": 1.0})
+    def key(result):
+        return [(c.technique_id, c.probability, c.phase) for c in result.candidates]
+    assert key(first) == key(again)
+    assert [m.pattern.id for m in first.similar_patterns] == [m.pattern.id for m in again.similar_patterns]

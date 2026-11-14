@@ -110,3 +110,19 @@ def test_api_lists_models_and_checks_the_choice_before_any_work(store):
         result = client.post("/api/extract", json={"text": "three", "model": "openrouter:google/gemini-3.8-flash"})
         assert result.status_code == 200
         assert result.json()["language"] == "en"
+
+
+def test_the_cloud_model_list_can_be_replaced_in_env(monkeypatch):
+    import json
+
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    models = [{"provider": "anthropic", "model": "claude-haiku-5-5", "label": "Claude Haiku 5.5"}]
+    monkeypatch.setenv("CLOUD_MODELS", json.dumps(models))
+    assert [m.model for m in Settings().cloud_models] == ["claude-haiku-5-5"]
+    # A typo fails at startup, not silently with the default list
+    monkeypatch.setenv("CLOUD_MODELS", json.dumps([{"provider": "openai", "model": "x", "label": "x"}]))
+    with pytest.raises(ValidationError):
+        Settings()

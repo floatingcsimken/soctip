@@ -1,0 +1,15 @@
+{
+  "_comment": "Shared by backend/tests/test_language.py and frontend/src/language.test.ts: both language rules must give these answers.",
+  "cases": [
+    {"text": "A támadó PowerShell-lel letöltött egy fájlt egy külső szerverről.", "language": "hu"},
+    {"text": "Egy nem adminisztrátori fiók SPN információkat kérdezett le az Active Directoryból.", "language": "hu"},
+    {"text": "A felhasznalo gepen egy script futott, majd a tamado jelszavat kert es utana kilepett.", "language": "hu", "note": "Hungarian without accents: only the frequent words show it"},
+    {"text": "Riasztás jött a tartományvezérlőről, utána ez a sor: EventID 4769 TicketEncryptionType 0x17 ServiceName svc_sql ClientAddress 10.0.4.12, majd több hasonló kérés.", "language": "hu", "note": "Hungarian notes around an English log line"},
+    {"text": "A TÁMADÓ POWERSHELL-LEL LETÖLTÖTT EGY FÁJLT.", "language": "hu", "note": "upper case"},
+    {"text": "A támadó letöltött egy fájlt a külső szerverről.", "language": "hu", "note": "accents as combining marks (NFD)"},
+    {"text": "An attacker used PowerShell to download an executable from an external server.", "language": "en"},
+    {"text": "User PELDA\\kovács.ádám logged on from 10.0.4.12; powershell.exe -nop -w hidden -enc JABz spawned by OUTLOOK.EXE, then 37 TGS requests with RC4 encryption for service accounts.", "language": "en", "note": "an English log with a Hungarian user name"},
+    {"text": "4769 0x17 svc_sql 10.0.4.12", "language": "en", "note": "no words"},
+    {"text": "", "language": "en"}
+  ]
+}

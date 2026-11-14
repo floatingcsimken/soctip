@@ -1,6 +1,22 @@
+import logging
+
 import pytest
 
 from app.analysis.patterns import Pattern, PatternStore, TechniqueInfo
+from app.logging_config import LOGGER
+
+
+@pytest.fixture(autouse=True)
+def restore_logger():
+    """An app's startup configures the package logger (app.logging_config); undo it after
+    every test, so no handler (or open log file) leaks into the next one."""
+    logger = logging.getLogger(LOGGER)
+    level = logger.level
+    yield
+    for handler in [h for h in logger.handlers if getattr(h, "_soctip", False)]:
+        logger.removeHandler(handler)
+        handler.close()
+    logger.setLevel(level)
 
 
 @pytest.fixture

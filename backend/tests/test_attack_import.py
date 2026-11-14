@@ -137,3 +137,32 @@ def test_fetch_bundle_rejects_another_release(tmp_path):
     assert fetch_bundle(path, "unused-url")["objects"]  # no expectation: accepted
     with pytest.raises(ValueError, match="19.1"):
         fetch_bundle(path, "unused-url", expected_version="20.0")
+
+
+def test_objects_with_missing_fields_are_imported_safely():
+    # Real bundles are not uniform: an object may lack its ATT&CK ID, platforms or tactics,
+    # name another kill chain, or a relationship may point to something that was skipped
+    bundle = {
+        "type": "bundle",
+        "objects": [
+            {"type": "x-mitre-tactic", "id": "x-mitre-tactic--x", "name": "Execution",
+             "x_mitre_shortname": "execution", "external_references": _ext("TA0002")},
+            {"type": "attack-pattern", "id": "attack-pattern--bare", "name": "Bare",
+             "external_references": _ext("T1000")},
+            {"type": "attack-pattern", "id": "attack-pattern--noid", "name": "No ATT&CK ID",
+             "external_references": [{"source_name": "capec", "external_id": "CAPEC-1"}]},
+            {"type": "attack-pattern", "id": "attack-pattern--other", "name": "Other chain",
+             "external_references": _ext("T1001"),
+             "kill_chain_phases": [{"kill_chain_name": "lockheed", "phase_name": "execution"}]},
+            {"type": "intrusion-set", "id": "intrusion-set--g", "name": "G", "external_references": _ext("G0001")},
+            _rel("uses", "intrusion-set--g", "attack-pattern--bare"),
+            _rel("uses", "intrusion-set--g", "attack-pattern--noid"),
+        ],
+    }
+    parsed = parse_bundle(bundle)
+    techniques = {t["id"]: t for t in parsed.nodes["Technique"]}
+    assert set(techniques) == {"T1000", "T1001"}  # without an ATT&CK ID: skipped
+    assert techniques["T1000"]["platforms"] == [] and techniques["T1000"]["is_subtechnique"] is False
+    # No tactic from another kill chain, and no relationship to the skipped object
+    assert not any(r.type == "IN_TACTIC" for r in parsed.relationships)
+    assert [(r.type, r.target_id) for r in parsed.relationships] == [("USES", "T1000")]
