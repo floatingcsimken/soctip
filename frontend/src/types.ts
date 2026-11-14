@@ -88,6 +88,15 @@ export interface AnalyzeResponse {
   mitigations: MitigationScore[]
 }
 
+/** A product or system of the analyst's environment (GET /api/environments). */
+export interface EnvironmentItem {
+  id: string
+  label: string
+  group: string
+  /** The ATT&CK platforms it stands for. */
+  platforms: string[]
+}
+
 /** A chat model for the extraction (GET /api/models). */
 export interface ModelOption {
   /** "local" or "<provider>:<model>". */

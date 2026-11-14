@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
 
 import { api } from './api'
+import { EnvironmentPicker } from './components/EnvironmentPicker'
 import { IncidentInput } from './components/IncidentInput'
 import { ObservedList } from './components/ObservedList'
-import { PlatformFilter } from './components/PlatformFilter'
 import { Results } from './components/Results'
+import { knownSelection, loadEnvironment, saveEnvironment } from './environment'
 import { addObserved, fromExtracted } from './observed'
-import type { AnalyzeResponse, ExtractResponse, ExtractedTechnique, Observed, Tactic } from './types'
+import type {
+  AnalyzeResponse,
+  EnvironmentItem,
+  ExtractResponse,
+  ExtractedTechnique,
+  Observed,
+  Tactic,
+} from './types'
 import type { ExtractionNotes } from './components/ObservedList'
 
 const ANALYZE_DEBOUNCE_MS = 300
@@ -18,17 +26,28 @@ export default function App() {
   const [llmUsed, setLlmUsed] = useState<boolean | null>(null)
   const [translation, setTranslation] = useState('')
   const [notes, setNotes] = useState<ExtractionNotes>({ truncated: false, tacticTags: [], unknownTags: [] })
-  const [platforms, setPlatforms] = useState<string[]>([])
+  const [environmentItems, setEnvironmentItems] = useState<EnvironmentItem[]>([])
   const [tactics, setTactics] = useState<Tactic[]>([])
-  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([])
+  const [environment, setEnvironment] = useState<string[]>([])
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [analysisError, setAnalysisError] = useState<string | null>(null)
 
   useEffect(() => {
-    api.platforms().then(setPlatforms).catch(() => setPlatforms([]))
+    api
+      .environments()
+      .then((items) => {
+        setEnvironmentItems(items)
+        setEnvironment(knownSelection(items, loadEnvironment()))
+      })
+      .catch(() => setEnvironmentItems([]))
     api.tactics().then(setTactics).catch(() => setTactics([]))
   }, [])
+
+  function chooseEnvironment(selected: string[]) {
+    setEnvironment(selected)
+    saveEnvironment(selected)
+  }
 
   // The analysis takes milliseconds, so it reruns automatically on every edit
   useEffect(() => {
@@ -39,7 +58,7 @@ export default function App() {
       api
         .analyze(
           observed.map((o) => ({ technique_id: o.technique_id, confidence: o.confidence })),
-          selectedPlatforms,
+          environment,
           controller.signal,
         )
         .then((result) => {
@@ -57,7 +76,7 @@ export default function App() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [observed, selectedPlatforms])
+  }, [observed, environment])
 
   function handleExtracted(result: ExtractResponse) {
     setObserved((current) => addObserved(current, result.techniques.map(fromExtracted)))
@@ -79,7 +98,11 @@ export default function App() {
       {/* One column, in the order of the work: every input step comes before the
           results, so the analyst goes through all of them on the way down */}
       <main className="layout">
-        <IncidentInput tactics={tactics} onExtracted={handleExtracted} />
+        {/* The environment is optional, so it is no step of its own: it sits in the input
+            card just before the button, where the extraction can still use it */}
+        <IncidentInput tactics={tactics} environment={environment} onExtracted={handleExtracted}>
+          <EnvironmentPicker items={environmentItems} selected={environment} onChange={chooseEnvironment} />
+        </IncidentInput>
         <ObservedList
           observed={observed}
           suggestions={suggestions}
@@ -89,7 +112,6 @@ export default function App() {
           notes={notes}
           onChange={setObserved}
         />
-        <PlatformFilter platforms={platforms} selected={selectedPlatforms} onChange={setSelectedPlatforms} />
         {/* An emptied list shows no stale result from before */}
         <Results
           result={observed.length > 0 ? analysis : null}

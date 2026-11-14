@@ -572,6 +572,16 @@ tr.expanded td {
   color: var(--muted);
 }
 
+.environment {
+  margin: 0.75rem 0;
+}
+
+.environment summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
 .model-picker {
   border: 1px solid var(--border);
   border-radius: var(--radius);

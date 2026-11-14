@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { ApiError, api } from '../api'
 import { detectLanguage } from '../language'
@@ -10,10 +10,14 @@ import { TagPicker } from './TagPicker'
 
 interface Props {
   tactics: Tactic[]
+  /** The selected environment items, sent with the extraction. */
+  environment: string[]
   onExtracted: (result: ExtractResponse) => void
+  /** Shown just before the button: the optional environment picker. */
+  children?: ReactNode
 }
 
-export function IncidentInput({ tactics, onExtracted }: Props) {
+export function IncidentInput({ tactics, environment, onExtracted, children }: Props) {
   const [text, setText] = useState('')
   const [tags, setTags] = useState<AlertTag[]>([])
   const [models, setModels] = useState<ModelOption[]>([])
@@ -61,7 +65,11 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
     setStopped(null)
     try {
       onExtracted(
-        await api.extractWithProgress({ text, tags: tagsText(tags), model }, setStage, controller.current.signal),
+        await api.extractWithProgress(
+          { text, tags: tagsText(tags), model, environment },
+          setStage,
+          controller.current.signal,
+        ),
       )
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) setError(describeError(e))
@@ -118,6 +126,7 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
         egy betű leütésével az első ilyen nevű elemre ugorhatsz.
       </p>
       <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
+      {children}
       <div className="row">
         {running ? (
           <button type="button" className="danger" onClick={stop}>

@@ -16,6 +16,8 @@ from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
 from app.config import CloudModel, settings
+from app.environment import is_preparation_only
+from app.environment import resolve as resolve_environment
 from app.explain import (
     CandidateEvidence,
     SharedTechnique,
@@ -203,12 +205,17 @@ class AnalysisService:
         tags: str = "",
         progress: Progress = no_progress,
         model: str = LOCAL_MODEL,
+        environment: Sequence[str] = (),
     ) -> ExtractionResult:
         """Techniques from the text (language model) and from the alert's ATT&CK tags.
 
-        Tagged techniques come first with full confidence; without text no model runs."""
+        Tagged techniques come first with full confidence; without text no model runs.
+        environment: catalog IDs (app.environment); its platforms filter the candidates."""
         started = time.perf_counter()
+        env = resolve_environment(environment)
         alert = parse_tags(tags, self.store.techniques, [(t.id, t.name) for t in self.tactics])
+        if env.platforms:
+            log.info("Environment: %s -> platforms %s", ", ".join(environment), ", ".join(sorted(env.platforms)))
         # The text itself is not logged (it may be confidential), only its size
         log.info(
             "Extraction requested: model %s, %d characters of text, %d technique tags, %d tactic tags, "
@@ -229,8 +236,19 @@ class AnalysisService:
         ]
         if text.strip():
             extractor = self._extractor_for(model)
+            allowed = (
+                (lambda t: t in self.store.techniques and env.allows(self.store.techniques[t].platforms))
+                if env.platforms
+                else None
+            )
             try:
-                result = extractor.extract(text, progress=progress, tactic_hints=alert.tactics)
+                result = extractor.extract(
+                    text,
+                    progress=progress,
+                    tactic_hints=alert.tactics,
+                    allowed=allowed,
+                    environment_hints=env.hints,
+                )
             except LLMError as error:  # the search itself needs the embedding model
                 raise ExtractionUnavailableError(str(error)) from error
         else:
@@ -249,21 +267,31 @@ class AnalysisService:
         observed: Mapping[str, float],
         platforms: Iterable[str] | None = None,
         top_n: int = 15,
+        environment: Sequence[str] = (),
     ) -> AnalysisResult:
+        """environment: catalog IDs (app.environment), adding their platforms to the filter.
+
+        Techniques of the attacker's own preparation (platform PRE only) are never
+        suggested: they happen on no system of the analyst, who cannot observe or block
+        them. The evaluation ranks with the Ranker directly, so its results keep them."""
         started = time.perf_counter()
         unknown = set(observed) - self.store.techniques.keys()
         if unknown:
             log.info("Analysis rejected, unknown techniques: %s", ", ".join(sorted(unknown)))
             raise UnknownTechniquesError(unknown)
-        platforms = list(platforms or [])
+        platforms = sorted(set(platforms or []) | resolve_environment(environment).platforms)
         result = self.ranker.rank(observed, platforms or None)
-        next_steps, missed_steps = result.next_steps[:top_n], result.missed_steps[:top_n]
+        candidates = [
+            c for c in result.candidates if not is_preparation_only(self.store.techniques[c.technique_id].platforms)
+        ]
+        next_steps = [c for c in candidates if c.phase == "next"][:top_n]
+        missed_steps = [c for c in candidates if c.phase == "missed"][:top_n]
         log.info(
             "Analysis of %d observed techniques (%s), platforms: %s -> %d candidates, top: %s, in %.0f ms",
             len(observed),
             ", ".join(sorted(observed)),
             ", ".join(platforms) or "all",
-            len(result.candidates),
+            len(candidates),
             next_steps[0].technique_id if next_steps else "-",
             (time.perf_counter() - started) * 1000,
         )
@@ -273,7 +301,7 @@ class AnalysisService:
             next_steps=next_steps,
             missed_steps=missed_steps,
             # Critical defence points: expected number of blocked steps over all candidates
-            mitigations=rank_mitigations(result.candidates, self.mitigations)[:10],
+            mitigations=rank_mitigations(candidates, self.mitigations)[:10],
             explanations={
                 c.technique_id: explain_candidate(c, self._evidence(c, observed, result.similar_patterns))
                 for c in [*next_steps, *missed_steps]

@@ -1,5 +1,6 @@
 import type {
   AnalyzeResponse,
+  EnvironmentItem,
   ExtractEvent,
   ExtractResponse,
   ExtractStage,
@@ -44,7 +45,7 @@ export function splitLines(buffer: string): { lines: string[]; rest: string } {
 
 /** Follows /api/extract/stream: onStage for every started step, then the result. */
 async function extractWithProgress(
-  input: { text: string; tags: string; model: string },
+  input: { text: string; tags: string; model: string; environment: string[] },
   onStage: (stage: ExtractStage) => void,
   signal?: AbortSignal,
 ): Promise<ExtractResponse> {
@@ -75,12 +76,12 @@ export const api = {
 
   analyze: (
     observed: { technique_id: string; confidence: number }[],
-    platforms: string[],
+    environment: string[],
     signal?: AbortSignal,
   ) =>
     request<AnalyzeResponse>('/api/analyze', {
       method: 'POST',
-      body: JSON.stringify({ observed, platforms }),
+      body: JSON.stringify({ observed, environment }),
       signal,
     }),
 
@@ -89,7 +90,7 @@ export const api = {
 
   techniqueCatalog: () => request<Technique[]>('/api/techniques/catalog'),
 
-  platforms: () => request<string[]>('/api/platforms'),
+  environments: () => request<EnvironmentItem[]>('/api/environments'),
 
   tactics: () => request<Tactic[]>('/api/tactics'),
 

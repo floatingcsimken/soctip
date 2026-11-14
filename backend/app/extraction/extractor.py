@@ -39,6 +39,8 @@ log = logging.getLogger(__name__)
 
 MAX_BEHAVIORS = 5
 CANDIDATE_COUNT = 15
+# With an environment filter each search looks this many times deeper, to refill the list
+FILTERED_SEARCH_DEPTH = 3
 FALLBACK_COUNT = 3
 SUGGESTION_COUNT = 8
 CANDIDATE_DESCRIPTION_CHARS = 110
@@ -169,9 +171,13 @@ class TechniqueExtractor:
         exclude_sources: Collection[str] = (),
         progress: Progress = no_progress,
         tactic_hints: Sequence[str] = (),
+        allowed: Callable[[str], bool] | None = None,
+        environment_hints: Sequence[str] = (),
     ) -> ExtractionResult:
         """exclude_sources: procedure-example sources to ignore (evaluation only);
-        tactic_hints: names of the tactics the alert is tagged with."""
+        tactic_hints: names of the tactics the alert is tagged with;
+        allowed: which techniques may be candidates (the analyst's environment);
+        environment_hints: the environment's products, for the selection step."""
         text = text.strip()
         truncated = len(text) > self.max_chars
         if truncated:
@@ -204,7 +210,7 @@ class TechniqueExtractor:
 
         progress("search")
         started = time.perf_counter()
-        hits = self._merge(text, [*behaviors, translation], exclude_sources)
+        hits = self._merge(text, [*behaviors, translation], exclude_sources, allowed)
         log.info(
             "Step 2/3 search: %d candidates in %.1f s: %s",
             len(hits),
@@ -219,7 +225,7 @@ class TechniqueExtractor:
             log.info("Step 3/3 select: started")
             started = time.perf_counter()
             try:
-                selected = self._select(text, behaviors, hits, tactic_hints)
+                selected = self._select(text, behaviors, hits, tactic_hints, environment_hints)
             except (LLMError, KeyError, TypeError, ValueError) as error:
                 log.warning("Step 3/3 select: FAILED after %.1f s: %s", time.perf_counter() - started, error)
                 llm_available = False
@@ -280,11 +286,22 @@ class TechniqueExtractor:
         return [(t, hit.score) for t, hit in self._merge(text, queries, exclude_sources).items()]
 
     def _merge(
-        self, text: str, queries: list[str], exclude_sources: Collection[str] = ()
+        self,
+        text: str,
+        queries: list[str],
+        exclude_sources: Collection[str] = (),
+        allowed: Callable[[str], bool] | None = None,
     ) -> dict[str, _Hit]:
-        """Round-robin over one search per query (actions, translation) and the original text."""
+        """Round-robin over one search per query (actions, translation) and the original text.
+
+        allowed: the environment's filter; techniques it rejects are no candidates. Each
+        search then looks further down, so the list is still filled where it can be."""
         unique = list(dict.fromkeys(q for q in [*queries, text] if q))
-        result_lists = [self.index.search(query, CANDIDATE_COUNT, exclude_sources) for query in unique]
+        depth = CANDIDATE_COUNT if allowed is None else CANDIDATE_COUNT * FILTERED_SEARCH_DEPTH
+        result_lists = [
+            [hit for hit in self.index.search(query, depth, exclude_sources) if allowed is None or allowed(hit[0])]
+            for query in unique
+        ]
         best: dict[str, tuple[float, str]] = {}
         for query, hits in zip(unique, result_lists):
             for technique, score in hits:
@@ -306,6 +323,7 @@ class TechniqueExtractor:
         behaviors: list[str],
         hits: Mapping[str, _Hit],
         tactic_hints: Sequence[str] = (),
+        environment_hints: Sequence[str] = (),
     ) -> list[ExtractedTechnique]:
         candidates = list(hits)
         lines = "\n".join(
@@ -316,6 +334,9 @@ class TechniqueExtractor:
         prompt = f"Incident text:\n{text}\n\nActions:\n{listed}\n\n"
         if tactic_hints:
             prompt += f"The alert is tagged with these ATT&CK tactics: {', '.join(tactic_hints)}\n\n"
+        if environment_hints:
+            # Products tell apart variants a platform cannot, e.g. cloud vs. domain accounts
+            prompt += f"The affected environment: {', '.join(environment_hints)}\n\n"
         prompt += f"Candidates:\n{lines}"
         answer = self.chat.complete_json(SELECT_PROMPT, prompt, _selection_schema(candidates))
 
