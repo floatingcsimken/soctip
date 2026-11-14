@@ -178,7 +178,7 @@ def create_app(
     @app.post("/api/extract/stream")
     def extract_stream(request: Request, body: ExtractRequest) -> StreamingResponse:
         """The same as /api/extract, as newline-delimited JSON: one {"stage": ...} line
-        when each step starts (the extraction takes 30-70 s on CPU), then {"result": ...}
+        when each step starts (30-70 s with the local model), then {"result": ...}
         or {"error": ...}."""
         svc = service(request)
         check_model(svc, body)

@@ -3,7 +3,8 @@
 Döntéstámogató eszköz SOC analysteknek, MITRE ATT&CK alapon. Egy incidens leírásából (bemásolt
 log, riasztás vagy saját, akár magyar nyelvű megfogalmazás) felismeri a technikákat, majd
 megbecsüli, **mi jöhet ezután**, **mi történhetett már észrevétlenül**, és **hol a leghatékonyabb
-védekezni**. Minden lokálisan fut: Neo4j, Python backend, helyi nyelvi modell (Ollama).
+védekezni**. Alapból minden lokálisan fut: Neo4j, Python backend, helyi nyelvi modell (Ollama);
+felhős nyelvi modell csak felismerésenként, kifejezett választással (lásd lent).
 
 - Követelmények: [docs/requirements.md](docs/requirements.md)
 - Architektúra-döntések: [docs/adr/](docs/adr/)
@@ -91,8 +92,9 @@ melyik kísérlet melyik commiton és paranccsal reprodukálható, a [meresek.md
 
 - Windowson mindenhol `127.0.0.1`-et használunk: a `localhost` először IPv6-on próbálkozik, ami
   kérésenként ~2 s késést okoz.
-- A helyi modell CPU-n lassú (egy technika-felismerés 30–70 s), ezért a felület lépésenként
-  mutatja, hol tart (`/api/extract/stream`); az elemzés ~60 ms. A riasztás ATT&CK-tagjeiből
+- A helyi modell lassú (egy technika-felismerés 30–70 s, részben CPU-n; felhős modellel 10–20 s),
+  ezért a felület lépésenként mutatja, hol tart (`/api/extract/stream`), és a Leállítás gomb a
+  modellhívást is megszakítja; az elemzés ~60 ms. A riasztás ATT&CK-tagjeiből
   (pl. `attack.t1558.003`) a technikák modell nélkül, azonnal bekerülnek.
 - A modell kontextusablaka 8192 token (`OLLAMA_NUM_CTX`), a bemenet legfeljebb 8000 karakter
   (`EXTRACTION_MAX_CHARS`); mindkettő `.env`-ben állítható.

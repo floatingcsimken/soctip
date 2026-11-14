@@ -3,7 +3,7 @@
 Hungarian text is translated by the model in the decomposition step, as before. English
 text skips the translation: the model would only copy the text, which is about half of
 that step's output (docs/adr/0006). A wrong "Hungarian" costs time only, a wrong
-"English" would search with untranslated Hungarian sentences, so in doubt: Hungarian.
+"English" would search with untranslated Hungarian sentences, so in doubt (mixed text): Hungarian.
 
 A small rule, not a language identification library: the two languages are told apart
 by Hungarian accented letters and frequent Hungarian words, and the rule is easy to

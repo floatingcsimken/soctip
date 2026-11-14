@@ -41,8 +41,11 @@
 ## Következmények
 
 - Az angol út viselkedése megváltozott, ezért az angol mérőkészleten újra kellett mérni (F11. kísérlet,
-  [experiments.md](../experiments.md)). A magyar út változatlan.
+  [experiments.md](../experiments.md)). A magyar út változatlan, de nem minden magyar szöveg jut
+  rá: a magyar mérőkészletből 60-ból 1, a pontatlan változatból 32-ből 3 rövid, ékezetszegény esetet a
+  szabály angolnak lát (F11, helyesbítés).
 - A felhős mód többé nem rejtett beállítás: a felületen egy kattintás, ezért a figyelmeztetés kötelező
-  része a felületnek.
+  része a felületnek. A korábbi globális `CHAT_PROVIDER` beállítás megszűnt, mert a „lokális” opciót
+  figyelmeztetés nélkül felhős modellre irányíthatta volna.
 - Ékezet nélkül írt, rövid magyar szöveget a szabály angolnak nézhet; ilyenkor a keresés a magyar
   eredetivel fut (a beágyazó modell többnyelvű, F4), csak a felbontó lépés nem fordít.

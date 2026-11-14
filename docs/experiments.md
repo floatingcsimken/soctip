@@ -737,5 +737,12 @@ első választás helyes 8 vs. 7 (−1), p = 1,0.
   nem következtetés.
 - A modell valamivel kevesebb technikát választ (2,6 → 2,3), a pontosság (alsó becslés) nem romlik.
 
-**Döntés:** az angol szöveg fordítás nélküli úton fut (ADR 0006); a magyar út változatlan, ezért azt
-nem kellett újramérni.
+**Döntés:** az angol szöveg fordítás nélküli úton fut (ADR 0006); a magyar út változatlan.
+
+> **Helyesbítés (a kódátnézés után):** a magyar út maga nem változott, de nem minden magyar eset
+> jut rá. A szabály a magyar készletből 60-ból 1 esetet („Az msedge.exe HTTP-n csatlakozik a …
+> címhez.”), a pontatlan változatból 32-ből 3 rövid, ékezetszegény mondatot (pl. „rdp-vel bementek a
+> dc-re”) angolnak lát; ezek most fordítás nélkül futnának. A korábbi F5–F10 magyar mérések újrafuttatása
+> ezért legfeljebb ebben a 4 esetben térne el. A szabályt nem hangoltuk rájuk (az a mérőkészletre
+> szabás lenne); a keresés ezekben is működik, mert a beágyazó modell többnyelvű (F4). A kiértékelő
+> szkript azóta esetenként kiírja, melyik úton ment az eset (`translated` oszlop).

@@ -1,18 +1,21 @@
 """Technique extraction from free text: retrieve, then let the LLM select (ADR 0005).
 
-1. Decompose: the LLM translates the (possibly Hungarian, possibly imprecise) text
-   into English and lists each action in it as a plain-language sentence. One
-   embedding of a text with several actions resembles none of them, and even with
-   a multilingual embedding model Hungarian input does better through the English
-   sentences (docs/experiments.md, F5). The model is told *not* to name techniques:
+1. Decompose: the LLM lists each action in the (possibly imprecise) text as a
+   plain-language English sentence. One embedding of a text with several actions
+   resembles none of them. Hungarian text is translated first: even with a
+   multilingual embedding model it does better through the English sentences
+   (docs/experiments.md, F5); English text is not, the model would only copy it
+   (app.extraction.language, ADR 0006, F11). The model is told *not* to name techniques:
    small models guess wrong ATT&CK terms ("SPN query" -> "exfiltration"), while
    matching plain descriptions to techniques is what the search is good at.
-2. Retrieve: one semantic search per action, plus the translation and the
-   original text; the candidate list takes the best hits of every search in turn,
-   so no action is crowded out by another with higher similarity scores.
+2. Retrieve: one semantic search per action, plus the original text and (Hungarian
+   text) the translation; the candidate list takes the best hits of every search in
+   turn, so no action is crowded out by another with higher similarity scores. With an
+   environment, techniques of other platforms are no candidates (app.environment).
 3. Select: the LLM picks only candidates the text gives evidence for, with a
    confidence and a short English reason; the JSON schema only allows candidate IDs.
-   ATT&CK tactics the alert is tagged with (app.extraction.tags) are passed as a hint.
+   ATT&CK tactics the alert is tagged with (app.extraction.tags) and the environment's
+   products are passed as hints.
 
 Every result keeps its search evidence (the search that matched it best), so the
 analyst can see why it was found (app.explain).

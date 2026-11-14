@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     # the model supports 262k, but on CPU with 16 GB RAM the KV cache (~150 KB per token
     # for qwen3:4b) and the prompt processing time grow with it (docs/megfontolasok.md)
     ollama_num_ctx: int = 8192
-    # Longer input is cut: the decomposition repeats the text as a translation, so input
+    # Longer input is cut: for Hungarian text the decomposition repeats it as a translation, so input
     # and answer together must fit into ollama_num_ctx (~3 characters per token in Hungarian)
     extraction_max_chars: int = 8000
     ollama_keep_alive: str = "30m"  # keep the model loaded between requests

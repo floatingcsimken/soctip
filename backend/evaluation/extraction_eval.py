@@ -5,7 +5,11 @@ assigned, which gives a labelled dataset for free.
 
     retrieval:  is the true technique among the search candidates? (no LLM, all cases)
     candidates: the same with the LLM's behaviour decomposition first (random sample)
-    full:       the whole pipeline incl. the selection step (random sample, slow on CPU)
+    full:       the whole pipeline incl. the selection step (random sample; slow with the
+                local model)
+
+Since ADR 0006 the language of each text decides whether the model translates it; the
+full stage reports which path every case took (column "translated").
 
 Each description has exactly one label, although it may describe more behaviour, so
 precision is a lower bound.
@@ -110,6 +114,7 @@ def full_metrics(
     evaluation.compare_runs reads for paired tests.
     """
     exact, family_hit, offered, selected_counts, precision, llm, seconds = [], [], [], [], [], [], []
+    languages: list[str | None] = []  # the path each case took (ADR 0006): hu = translated
     for number, case in enumerate(cases, start=1):
         started = time.perf_counter()
         result = extract(case)
@@ -122,11 +127,17 @@ def full_metrics(
         selected_counts.append(len(selected))
         precision.append(selected.count(case.technique_id) / len(selected) if selected else 0.0)
         llm.append(result.llm_used)
+        languages.append(result.language)
         line = (f"  [{number}/{len(cases)}] {seconds[-1]:5.0f}s  {'HIT ' if exact[-1] else '    '}"
                 f"{case.technique_id:10} -> {', '.join(selected) or '-'}")
         print(line)
         if case_lines is not None:
             case_lines.append(line)
+    # Not in the case lines: evaluation.compare_runs reads them up to the line end
+    for language in sorted({lang for lang in languages if lang}):
+        numbers = [str(n) for n, lang in enumerate(languages, start=1) if lang == language]
+        path = "translated" if language == "hu" else "not translated"
+        print(f"  language {language} ({path}): cases {', '.join(numbers)}")
     return {
         "cases": len(cases),
         "exact_hit": statistics.fmean(exact),
@@ -135,6 +146,8 @@ def full_metrics(
         "mean_selected": statistics.fmean(selected_counts),
         "precision_lower_bound": statistics.fmean(precision),
         "llm_used": statistics.fmean(llm),
+        # Share of the cases on the translating (Hungarian) path, ADR 0006
+        "translated": statistics.fmean(lang == "hu" for lang in languages),
         # Median: one stalled request (e.g. the machine went to sleep) ruins the mean
         "median_seconds": statistics.median(seconds),
         "mean_seconds": statistics.fmean(seconds),
