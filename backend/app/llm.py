@@ -259,9 +259,12 @@ def _post_with_retries(
         else:
             if response.status_code not in RETRY_STATUSES or attempt == RETRIES:
                 if response.is_error:
-                    log.warning("Cloud model %s answered %d: %s", model, response.status_code, response.text[:300])
-                    # The body says why (bad model name, invalid schema, no credit, ...)
-                    raise LLMError(f"{url} answered {response.status_code}: {response.text[:300]}")
+                    # The status says enough (401 key, 402 credit, 404 model, 400 request);
+                    # the body could quote the request, i.e. the incident text, so it is
+                    # logged only on DEBUG and never passed on (logging_config)
+                    log.warning("Cloud model %s answered %d", model, response.status_code)
+                    log.debug("Cloud model %s error body: %s", model, response.text[:300])
+                    raise LLMError(f"{model} answered {response.status_code}")
                 log.info("Cloud model %s: answered in %.1f s", model, time.perf_counter() - started)
                 try:
                     return response.json()
@@ -360,7 +363,9 @@ class OpenRouterChatClient:
             "max_tokens": MAX_OUTPUT_TOKENS,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}},
-            "provider": {"require_parameters": True},
+            # require_parameters: no provider that would drop the schema; data_collection:
+            # no provider that stores or trains on the request (the incident text)
+            "provider": {"require_parameters": True, "data_collection": "deny"},
         }
         if "temperature" in self.parameters:
             payload["temperature"] = 0

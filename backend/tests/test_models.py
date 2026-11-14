@@ -49,6 +49,18 @@ def test_local_first_then_cloud_models_with_their_availability(store):
     assert "ANTHROPIC_API_KEY" in options[2].reason
 
 
+def test_there_is_no_global_switch_to_a_cloud_model(monkeypatch):
+    # The "local" option must be local: an old CHAT_PROVIDER in .env cannot reroute it
+    import inspect
+
+    from app.config import Settings
+    from app.service import build_extractor
+
+    monkeypatch.setenv("CHAT_PROVIDER", "openrouter")
+    assert not hasattr(Settings(), "chat_provider")
+    assert inspect.signature(build_extractor).parameters["chat_provider"].default == "ollama"
+
+
 def test_nothing_is_available_without_the_search_index(store):
     service, _ = _service(store, with_extractor=False)
     assert not any(o.available for o in service.models())

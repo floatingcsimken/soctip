@@ -1,3 +1,5 @@
+import logging
+
 import httpx
 import pytest
 
@@ -66,7 +68,8 @@ def test_openrouter_asks_for_a_json_schema_answer(monkeypatch):
     sent = calls[0]["json"]
     assert calls[0]["headers"]["Authorization"] == "Bearer secret"
     assert sent["response_format"]["json_schema"]["schema"] == SCHEMA
-    assert sent["provider"] == {"require_parameters": True}  # no silent free-text fallback
+    # No silent free-text fallback, and no provider that keeps or trains on the incident text
+    assert sent["provider"] == {"require_parameters": True, "data_collection": "deny"}
     assert [m["role"] for m in sent["messages"]] == ["system", "user"]
     assert (client.usage.input_tokens, client.usage.output_tokens) == (90, 7)
     assert sent["temperature"] == 0 and sent["seed"] == llm.SEED and "reasoning" not in sent
@@ -95,7 +98,7 @@ def test_temporary_errors_are_retried(monkeypatch):
 
 def test_permanent_errors_and_bad_answers_raise_llm_error(monkeypatch):
     _capture(monkeypatch, [_Response(400, text="unknown model")])
-    with pytest.raises(LLMError, match="400: unknown model"):
+    with pytest.raises(LLMError, match="nope answered 400"):
         AnthropicChatClient("nope", api_key="k").complete_json("s", "u", SCHEMA)
 
     _capture(monkeypatch, [_Response(200, {"content": [{"type": "text", "text": "free text"}]})])
@@ -105,6 +108,17 @@ def test_permanent_errors_and_bad_answers_raise_llm_error(monkeypatch):
     _capture(monkeypatch, [_Response(200, {"choices": [{"message": {"content": "not json"}}]})])
     with pytest.raises(LLMError, match="no structured answer"):
         OpenRouterChatClient("m", api_key="k", parameters=()).complete_json("s", "u", SCHEMA)
+
+
+def test_an_error_body_quoting_the_request_reaches_neither_the_log_nor_the_error(monkeypatch, caplog):
+    secret = "Kovacs Anna jelszava"  # incident text the provider echoes in its error
+    caplog.set_level(logging.INFO, logger="app")
+    _capture(monkeypatch, [_Response(400, text=f'{{"error": "invalid request: {secret}"}}')])
+    with pytest.raises(LLMError) as raised:
+        OpenRouterChatClient("m", api_key="k", parameters=()).complete_json("s", secret, SCHEMA)
+    assert secret not in str(raised.value)
+    assert not any(secret in r.getMessage() for r in caplog.records)
+    assert any(r.getMessage() == "Cloud model m answered 400" for r in caplog.records)
 
 
 def test_missing_key_is_reported_without_a_request(monkeypatch):

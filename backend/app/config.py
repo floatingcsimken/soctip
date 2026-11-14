@@ -55,10 +55,10 @@ class Settings(BaseSettings):
     # ATT&CK procedure examples added to the search index per technique (0 = off);
     # docs/experiments.md, F3: needed by the plain-language decomposition
     procedure_examples_per_technique: int = 5
-    # Cloud chat models, for the local-vs-cloud comparison (requirement B3). The app stays
-    # local by default: a cloud provider would receive the analyst's incident text.
+    # Cloud chat models (requirement B3, ADR 0006). The default is always the local model:
+    # a cloud provider receives the incident text, so it is used only when the analyst
+    # picks it for an extraction - there is deliberately no global switch.
     # The keys belong in .env only (git-ignored): ANTHROPIC_API_KEY, OPENROUTER_API_KEY
-    chat_provider: Literal["ollama", "anthropic", "openrouter"] = "ollama"
     anthropic_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
     # Offered in the UI next to the local model; usable only with the provider's key.

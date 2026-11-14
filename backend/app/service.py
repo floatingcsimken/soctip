@@ -405,9 +405,12 @@ def build_extractor(
     embedding_model: str = settings.embedding_model,
     chat_model: str = settings.chat_model,
     decompose: bool = settings.extraction_decompose,
-    chat_provider: Provider = settings.chat_provider,
+    chat_provider: Provider = "ollama",
 ) -> TechniqueExtractor | None:
-    """Embed technique descriptions and procedure examples (cached); None if Ollama is down."""
+    """Embed technique descriptions and procedure examples (cached); None if Ollama is down.
+
+    The app always builds it with the local model: a cloud model is used only when the
+    analyst picks it for an extraction (ADR 0006). chat_provider is for the evaluation."""
     started = time.perf_counter()
     descriptions = load_technique_descriptions(driver)
     names = {t: info.name for t, info in store.techniques.items()}
