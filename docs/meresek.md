@@ -17,7 +17,7 @@ készült, és hol van a kimenete. A parancsok a `backend/` mappából futnak
 
 Egy korábbi kódállapot: `git checkout <commit>`, a mérés után `git checkout main`.
 
-## Rangsor (1–10. kísérlet)
+## Rangsor (1–11. kísérlet)
 
 | Kísérlet | Commit | Parancs | Kimenet |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Egy korábbi kódállapot: `git checkout <commit>`, a mérés után `git checkou
 | 8. Sorrend-modell | `d7fd51b` | `--mode flow --fractions 1.0 --seeds 1 --methods popularity idf_cosine_knn cooccurrence hybrid hybrid_sequence_0.25 hybrid_sequence_0.5 hybrid_sequence_0.75 hybrid_sequence_0.9 hybrid_sequence_1.0 --tag sequence`; szimulált: `--mode random\|early --fractions 1.0 --seeds 3 --methods popularity hybrid hybrid_sequence_0.5 hybrid_sequence_0.75 --tag sequence` | `ranking_flow_sequence.csv`, `ranking_flow_sequence_ci.csv` (bootstrap + beágyazott γ), `ranking_{random,early}_sequence.csv` |
 | 9. Platformszűrés | jelenlegi | `--mode flow --fractions 1.0 --seeds 1 --methods hybrid hybrid_sequence_0.5`, egyszer `--filter-platforms`-szal, egyszer anélkül | csak a terminál |
 | 10. Mitigációk | jelenlegi | `evaluation.mitigation_eval` (statikus és popularitás elleni páros összevetéssel) | `mitigation_flow.csv` |
+| 11. Mintatár mérete | jelenlegi | `--mode flow --fractions 0.1 0.25 0.5 1.0 --seeds 5 --methods popularity hybrid hybrid_sequence_0.5 --tag size`; `--mode early`, ugyanígy, `--seeds 3` | `ranking_flow_size.csv`, `ranking_flow_size_ci.csv`, `ranking_early_size.csv` |
 
 \* Az azonos nevű kimenetet a későbbi futások felülírták; a fájl a legutóbbi futás eredménye. A
 napló táblázatainak számai az adott kísérlet futásából valók, a fenti commiton reprodukálhatók.
@@ -38,6 +39,9 @@ napló táblázatainak számai az adott kísérlet futásából valók, a fenti 
 A „jelenlegi” jelölésű sorok a mostani kódállapoton futnak. A 9. kísérlet kapcsolója és a 10.
 kísérlet popularitás elleni összevetése később került a szkriptekbe; ellenőrizve, hogy a naplóban
 közölt számokat pontosan visszaadják. A 10. kísérlet mérése a `8d13a47` commiton készült.
+
+A dolgozat 8. és 11. kísérletből készült ábráit (`dokumentum/images/meret.tex`,
+`sorrend_ci.tex`) az `evaluation.figures` állítja elő a fenti CSV-kből.
 
 ## Technika-felismerés (F1–F9. kísérlet)
 

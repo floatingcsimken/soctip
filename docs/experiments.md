@@ -342,6 +342,44 @@ cov@5 vs. statikus: saját +0,121 [+0,073; +0,168]. Saját vs. popularitás (pá
 
 **Döntés:** a kritikus pontok számítása minden jelöltet, a teljes eloszlást figyelembe veszi.
 
+## 11. kísérlet – A mintatár méretének hatása a végleges modellel
+
+**Kérdés (KK2):** mennyire függ a rangsor a mintatár méretétől, és mennyit pótol a sorrend-adat? A
+korábbi mérések (3., 5. kísérlet) csak 25 és 100%-on futottak, és még sorrend-modell nélkül. A
+háttér-mintatár (ATT&CK-csoportok és -kampányok) 10/25/50/100%-át véletlenszerűen megtartva;
+**a sorrend-modell tanítóadata (Attack Flow) nem ritkul**. Held-out seedek; `flow` mód 5, `early`
+mód 3 véletlen ritkítással (100%-nál nincs ritkítás, ezért ott nincs szórás).
+
+P@10 (± a ritkítások szórása):
+
+| Mintatár | Popularitás `flow` | Hibrid `flow` | Hibrid + sorrend `flow` | Popularitás `early` | Hibrid `early` | Hibrid + sorrend `early` |
+|---|---|---|---|---|---|---|
+| 10% | 0,104 ± 0,008 | 0,114 ± 0,006 | **0,147** ± 0,009 | 0,328 ± 0,011 | 0,341 ± 0,012 | **0,371** ± 0,008 |
+| 25% | 0,114 ± 0,006 | 0,118 ± 0,010 | **0,157** ± 0,011 | 0,349 ± 0,004 | 0,361 ± 0,008 | **0,381** ± 0,003 |
+| 50% | 0,109 ± 0,006 | 0,116 ± 0,006 | **0,153** ± 0,003 | 0,356 ± 0,006 | 0,379 ± 0,005 | **0,394** ± 0,002 |
+| 100% | 0,108 | 0,129 | **0,161** | 0,359 | 0,386 | **0,396** |
+
+A 100%-os sorok a 7–8. kísérlet számait adják vissza (a `flow` bootstrap-intervallumai is
+azonosak), a mérés tehát reprodukálható.
+
+**Megfigyelések:**
+
+- **Szimulált felosztáson (`early`) minden módszer javul a mintatárral**, és a hibrid előnye a
+  popularitáshoz képest a mérettel nő (10%-nál +0,013, 100%-nál +0,027): a hasonlóságalapú
+  modellnek több minta kell.
+- **A sorrend-modell a hiányzó mintatár nagy részét pótolja:** `early` módban a 10%-os mintatárral
+  a sorrend-modell (0,371) annyit ér, mint a hibrid 25–50%-os mintatárral (0,361–0,379).
+- **Valós incidenseken (`flow`) a mintatár mérete alig számít:** a popularitás és a sorrend-modell
+  a ritkítások szórásán belül marad; a hibrid csak a teljes mintatárral emelkedik (0,116 → 0,129).
+  Ezzel szemben **a sorrend-modell minden méretnél felette van a teljes mintatárral futó hibridnek**
+  (10%-nál is 0,147 vs. 0,129). Óvatosan: a méretek között nincs bootstrap-intervallum, a
+  különbségek egy része a szórás (~0,01) nagyságrendjébe esik.
+- **Következtetés (KK2):** kis, nyilvános adatból a mintatár bővítése lassan és csak a szimulált
+  felosztáson ad, valós incidenseken a 38 sorrendes incidens többet ér, mint a csoport- és
+  kampányprofilok 90%-a.
+
+**Döntés:** nincs változás; a mérés a KK2 megválaszolásához kellett. Ábra: `dokumentum/images/meret.tex`.
+
 ---
 
 # Technika-felismerés

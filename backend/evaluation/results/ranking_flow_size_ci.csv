@@ -1,0 +1,4 @@
+method,precision@10,precision@10_low,precision@10_high,mrr,mrr_low,mrr_high
+hybrid,0.0211,-0.0026,0.0474,-0.0353,-0.0997,0.0234
+hybrid_sequence_0.5,0.0526,0.0289,0.0763,0.0632,0.0371,0.0926
+hybrid_sequence_nested,0.0526,0.0316,0.0763,0.0632,0.037,0.0917
