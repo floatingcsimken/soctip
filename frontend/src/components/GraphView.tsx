@@ -9,9 +9,13 @@ import { AttackText, CandidateDetails } from './AttackText'
 interface Props {
   analysis: AnalyzeResponse
   tactics: Tactic[]
+  /** Node IDs new since the analysis shown before: drawn with a highlight ring. */
+  fresh?: Set<string>
 }
 
-export function GraphView({ analysis, tactics }: Props) {
+const NO_FRESH = new Set<string>()
+
+export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const graph = useMemo(() => buildGraph(analysis, tactics), [analysis, tactics])
@@ -25,7 +29,14 @@ export function GraphView({ analysis, tactics }: Props) {
       container: container.current,
       elements: [
         ...graph.nodes.map((n) => ({
-          data: { id: n.id, label: n.label, kind: n.kind, p: n.probability ?? 0, critical: n.critical ? 1 : 0 },
+          data: {
+            id: n.id,
+            label: n.label,
+            kind: n.kind,
+            p: n.probability ?? 0,
+            critical: n.critical ? 1 : 0,
+            fresh: fresh.has(n.id) ? 1 : 0,
+          },
           position: { x: n.x, y: n.y },
         })),
         ...graph.edges.map((e) => ({ data: e })),
@@ -105,6 +116,11 @@ export function GraphView({ analysis, tactics }: Props) {
             opacity: 0.55,
           },
         },
+        // After the kind-specific styles, so the ring also replaces the dashed border of a missed step
+        {
+          selector: 'node[fresh = 1]',
+          style: { 'border-width': 4, 'border-style': 'solid', 'border-color': color('--fresh') },
+        },
         { selector: 'node:selected', style: { 'border-width': 3, 'border-color': color('--accent') } },
       ],
     })
@@ -114,7 +130,7 @@ export function GraphView({ analysis, tactics }: Props) {
     })
     cy.fit(undefined, 30)
     return () => cy.destroy()
-  }, [graph])
+  }, [graph, fresh])
 
   return (
     <section className="card">
@@ -129,6 +145,9 @@ export function GraphView({ analysis, tactics }: Props) {
         <li><span className="dot missed" /> valószínűleg megtörtént, de nem látott</li>
         <li><span className="dot mitigation" /> mitigáció</li>
         <li><span className="dot critical" /> kritikus védekezési pont</li>
+        {fresh.size > 0 && (
+          <li><span className="dot fresh" /> új a legutóbbi módosítás óta</li>
+        )}
       </ul>
       {selected && <Details id={selected} analysis={analysis} />}
     </section>

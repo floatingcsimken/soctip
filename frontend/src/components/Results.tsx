@@ -1,5 +1,6 @@
 import { Fragment, useState, type CSSProperties } from 'react'
 
+import { describeChange, freshIds, type AnalysisChange } from '../changes'
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
 import { DEFAULT_LIMITS } from '../graph'
 import { summarize } from '../summary'
@@ -12,9 +13,11 @@ interface Props {
   tactics: Tactic[]
   loading: boolean
   error: string | null
+  /** What changed since the analysis shown before (null: nothing to report). */
+  change?: AnalysisChange | null
 }
 
-export function Results({ result, tactics, loading, error }: Props) {
+export function Results({ result, tactics, loading, error, change = null }: Props) {
   if (error)
     return (
       <section className="card error" role="alert">
@@ -29,8 +32,15 @@ export function Results({ result, tactics, loading, error }: Props) {
     )
   }
 
+  const fresh = freshIds(change)
+
   return (
-    <div className={`results ${loading ? 'stale' : ''}`} aria-busy={loading}>
+    <div id="results" className={`results ${loading ? 'stale' : ''}`} aria-busy={loading}>
+      {change && (
+        <p role="status" className="update-note small">
+          {describeChange(change, result.observed.length)}
+        </p>
+      )}
       <dl className="summary card">
         {summarize(result, tactics).map((item) => (
           <div key={item.label}>
@@ -42,12 +52,13 @@ export function Results({ result, tactics, loading, error }: Props) {
         ))}
       </dl>
 
-      <GraphView analysis={result} tactics={tactics} />
+      <GraphView analysis={result} tactics={tactics} fresh={fresh} />
 
       <CandidateTable
         title="Valószínű következő lépések"
         hint="A támadó jelenlegi fázisa utáni technikák, valószínűség szerint."
         candidates={result.next_steps}
+        fresh={fresh}
       />
 
       <section className="card">
@@ -81,6 +92,7 @@ export function Results({ result, tactics, loading, error }: Props) {
         title="Valószínűleg megtörtént, de nem látott"
         hint="Korábbi fázisok technikái, amelyek a hasonló támadásokban jellemzően előfordultak."
         candidates={result.missed_steps}
+        fresh={fresh}
       />
 
       <section className="card">
@@ -108,7 +120,18 @@ export function Results({ result, tactics, loading, error }: Props) {
   )
 }
 
-function CandidateTable({ title, hint, candidates }: { title: string; hint: string; candidates: Candidate[] }) {
+function CandidateTable({
+  title,
+  hint,
+  candidates,
+  fresh,
+}: {
+  title: string
+  hint: string
+  candidates: Candidate[]
+  /** Candidates new since the analysis shown before: highlighted and marked. */
+  fresh: Set<string>
+}) {
   const [open, setOpen] = useState<string | null>(null)
 
   return (
@@ -131,7 +154,7 @@ function CandidateTable({ title, hint, candidates }: { title: string; hint: stri
             <tbody>
               {candidates.map((c) => (
                 <Fragment key={c.technique_id}>
-                <tr>
+                <tr className={fresh.has(c.technique_id) ? 'fresh' : undefined}>
                   <td>
                     <button
                       type="button"
@@ -141,6 +164,7 @@ function CandidateTable({ title, hint, candidates }: { title: string; hint: stri
                     >
                       <span className="tid">{c.technique_id}</span> {c.name}
                     </button>
+                    {fresh.has(c.technique_id) && <span className="badge badge-new">új</span>}
                   </td>
                   <td>
                     <div className="bar" style={{ '--value': c.probability } as CSSProperties}>

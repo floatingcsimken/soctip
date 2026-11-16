@@ -21,6 +21,8 @@ interface Props {
   llmUsed: boolean | null // null: no extraction yet, or tags only
   notes: ExtractionNotes
   onChange: (observed: Observed[]) => void
+  /** The results below were recomputed after an edit of this list (or of the environment). */
+  updated?: boolean
 }
 
 const SOURCE_LABELS: Record<Observed['source'], string> = {
@@ -30,7 +32,16 @@ const SOURCE_LABELS: Record<Observed['source'], string> = {
   manual: 'kézi',
 }
 
-export function ObservedList({ observed, suggestions, behaviors, translation, llmUsed, notes, onChange }: Props) {
+export function ObservedList({
+  observed,
+  suggestions,
+  behaviors,
+  translation,
+  llmUsed,
+  notes,
+  onChange,
+  updated = false,
+}: Props) {
   const present = new Set(observed.map((o) => o.technique_id))
   const open = suggestions.filter((s) => !present.has(s.technique_id))
 
@@ -158,6 +169,12 @@ export function ObservedList({ observed, suggestions, behaviors, translation, ll
           )
         }
       />
+      {/* The results may be out of sight below; the status bar there tells what changed */}
+      {updated && (
+        <p className="small">
+          <a href="#results">Az eredmény frissült ↓</a>
+        </p>
+      )}
     </section>
   )
 }

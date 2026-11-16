@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { EnvironmentItem, ModelOption } from '../types'
+import { diffAnalysis, type Shown } from '../changes'
+import type { AnalyzeResponse, Candidate, EnvironmentItem, ModelOption } from '../types'
 import { EnvironmentPicker } from './EnvironmentPicker'
 import { IncidentInput } from './IncidentInput'
 import { ModelPicker } from './ModelPicker'
@@ -20,6 +21,11 @@ vi.mock('../api', async (importOriginal) => {
     },
   }
 })
+
+// Cytoscape needs a real canvas; the graph only receives the highlighted IDs here
+vi.mock('./GraphView', () => ({
+  GraphView: ({ fresh }: { fresh?: Set<string> }) => <div data-testid="graph">{[...(fresh ?? [])].join(',')}</div>,
+}))
 
 const MODELS: ModelOption[] = [
   { id: 'local', label: 'Lokális (qwen3:4b)', cloud: false, available: true, reason: '' },
@@ -119,4 +125,42 @@ describe('Results', () => {
     rerender(<Results result={null} tactics={[]} loading={false} error={null} />)
     expect(screen.getByText(/Adj meg legalább egy megfigyelt technikát/)).toBeTruthy()
   })
+
+  it('tells what an edit changed and marks the new rows and graph nodes', () => {
+    const step = (id: string, phase: 'next' | 'missed'): Candidate => ({
+      technique_id: id, name: id, probability: 0.3, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: [],
+    })
+    const before: Shown = {
+      input: { observed: [{ technique_id: 'T1566.001', confidence: 1 }], environment: [] },
+      result: { ...EMPTY_RESULT, next_steps: [step('T1105', 'next')] },
+    }
+    const input = { observed: [...before.input.observed, { technique_id: 'T1059.001', confidence: 1 }], environment: [] }
+    const result: AnalyzeResponse = {
+      ...EMPTY_RESULT,
+      observed: [
+        { id: 'T1566.001', name: 'Spearphishing Attachment', parent: 'T1566', tactic_orders: [2], platforms: [], description: '' },
+        { id: 'T1059.001', name: 'PowerShell', parent: 'T1059', tactic_orders: [3], platforms: [], description: '' },
+      ],
+      next_steps: [step('T1105', 'next'), step('T1082', 'next')],
+    }
+    const change = diffAnalysis(before, input, result)
+    render(<Results result={result} tactics={[]} loading={false} error={null} change={change} />)
+
+    expect(screen.getByRole('status').textContent).toBe(
+      'Frissítve: + T1059.001 hozzáadva · 1 új jelölt a rangsorban.',
+    )
+    const rows = screen.getAllByRole('row').filter((row) => row.classList.contains('fresh'))
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('T1082')])
+    expect(rows[0].textContent).toContain('új')
+    expect(screen.getByTestId('graph').textContent).toBe('T1059.001,T1082')
+  })
+
+  it('reports the first analysis without highlighting anything', () => {
+    const result = { ...EMPTY_RESULT, next_steps: [] }
+    render(<Results result={result} tactics={[]} loading={false} error={null} change={diffAnalysis(null, { observed: [], environment: [] }, result)} />)
+    expect(screen.getByRole('status').textContent).toBe('Elemzés kész: 0 megfigyelt technika.')
+    expect(screen.getByTestId('graph').textContent).toBe('')
+  })
 })
+
+const EMPTY_RESULT: AnalyzeResponse = { observed: [], similar_patterns: [], next_steps: [], missed_steps: [], mitigations: [] }

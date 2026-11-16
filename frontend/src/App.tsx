@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { api } from './api'
+import { diffAnalysis, type AnalysisChange, type AnalysisInput, type Shown } from './changes'
 import { EnvironmentPicker } from './components/EnvironmentPicker'
 import { IncidentInput } from './components/IncidentInput'
 import { ObservedList } from './components/ObservedList'
@@ -37,6 +38,10 @@ export default function App() {
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [analysisError, setAnalysisError] = useState<string | null>(null)
+  // What changed since the analysis shown before: the rerun takes milliseconds, so without
+  // this an edit would leave no visible trace
+  const [change, setChange] = useState<AnalysisChange | null>(null)
+  const shown = useRef<Shown | null>(null)
 
   useEffect(() => {
     api
@@ -59,17 +64,24 @@ export default function App() {
 
   // The analysis takes milliseconds, so it reruns automatically on every edit
   useEffect(() => {
-    if (observed.length === 0) return
+    if (observed.length === 0) {
+      // An emptied list starts over: the next result is a first analysis again (the old
+      // change is not shown meanwhile, as there is no result without observed techniques)
+      shown.current = null
+      return
+    }
     const controller = new AbortController()
     const timer = setTimeout(() => {
       setAnalyzing(true)
+      const input: AnalysisInput = {
+        observed: observed.map((o) => ({ technique_id: o.technique_id, confidence: o.confidence })),
+        environment,
+      }
       api
-        .analyze(
-          observed.map((o) => ({ technique_id: o.technique_id, confidence: o.confidence })),
-          environment,
-          controller.signal,
-        )
+        .analyze(input.observed, input.environment, controller.signal)
         .then((result) => {
+          setChange(diffAnalysis(shown.current, input, result))
+          shown.current = { input, result }
           setAnalysis(result)
           setAnalysisError(null)
         })
@@ -131,6 +143,7 @@ export default function App() {
           llmUsed={llmUsed}
           notes={notes}
           onChange={setObserved}
+          updated={change !== null && !change.first && observed.length > 0}
         />
         {/* An emptied list shows no stale result from before */}
         <Results
@@ -138,6 +151,7 @@ export default function App() {
           tactics={tactics}
           loading={analyzing}
           error={observed.length > 0 ? analysisError : null}
+          change={change}
         />
       </main>
     </div>

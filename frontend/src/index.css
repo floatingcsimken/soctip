@@ -15,6 +15,8 @@
   --node-next: #d9822b;
   --node-missed: #8a6fb5;
   --node-mitigation: #2c8a85;
+  --fresh: #c2185b; /* new since the last edit: apart from every node colour */
+  --fresh-soft: rgba(194, 24, 91, 0.14);
   --radius: 8px;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   color-scheme: light;
@@ -43,6 +45,8 @@
     --node-next: #f0a35c;
     --node-missed: #b39ddb;
     --node-mitigation: #5cbdb7;
+    --fresh: #f48fb1;
+    --fresh-soft: rgba(244, 143, 177, 0.16);
     color-scheme: dark;
   }
 }
@@ -300,6 +304,44 @@ button.icon {
 
 .results.stale {
   opacity: 0.6;
+}
+
+/* What the last edit changed: a status line on top, a fading highlight on the new rows */
+.update-note {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-left: 3px solid var(--fresh);
+  background: var(--fresh-soft);
+  border-radius: 4px;
+}
+
+tr.fresh > td {
+  animation: fresh-fade 2.5s ease-out;
+}
+
+@keyframes fresh-fade {
+  from {
+    background: var(--fresh-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  tr.fresh > td {
+    animation: none;
+  }
+}
+
+.badge-new {
+  margin-left: 0.4rem;
+  background: var(--fresh-soft);
+  color: var(--fresh);
+}
+
+.dot.fresh {
+  border: 3px solid var(--fresh);
 }
 
 .table-wrap {
