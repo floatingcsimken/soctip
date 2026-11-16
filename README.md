@@ -85,6 +85,74 @@ lépésmondatok csak `LOG_LEVEL=DEBUG` mellett (`.env`).
 npm test
 ```
 
+## Hogyan működik a kód
+
+### Egy elemzés útja
+
+1. **Indulás.** A backend egyszer betölti a Neo4j-ből a mintatárat (csoportok és kampányok
+   technika-profiljai), az Attack Flow-incidenseket, a mitigációkat és a technikák leírásait,
+   felépíti a keresési indexet, majd bezárja a kapcsolatot. Kérés közben az adatbázist nem éri el,
+   minden számítás memóriában fut ([ADR 0004](docs/adr/0004-memoriabeli-szamitas.md)).
+2. **Technikafelismerés** (`/api/extract/stream`, 30–70 s). A riasztás ATT&CK-tagjei modell
+   nélkül, teljes bizonyossággal kerülnek be. A szabad szöveget a nyelvi modell legfeljebb 5
+   egyszerű angol lépésre bontja (magyarnál előbb fordít), lépésenként szemantikus keresés fut a
+   technikaleírások és az eljárás-példák között, a 15 jelöltből pedig a modell választ, és a
+   JSON-séma csak jelöltazonosítót enged ([ADR 0005](docs/adr/0005-technika-felismeres.md)). A
+   folyamat lépésenként jelzi az állapotát, és leállítható.
+3. **Elemzés** (`/api/analyze`, ~60 ms). A megfigyelt technikákból a rangsoroló minden további
+   technikára valószínűséget becsül (kNN + együttes előfordulás + sorrend-modell), a jelölteket a
+   taktikájuk alapján „következő” és „kimaradt” listára bontja, a környezet platformjaira szűri,
+   majd a mitigációkat a várhatóan blokkolt lépések szerint pontozza. Minden javaslathoz sablonos,
+   számokból összeállított indoklás tartozik.
+4. **Felület.** A felismert technikák szerkeszthető listába kerülnek; a lista minden módosítására
+   az elemzés magától újrafut, és a felület jelzi, mi változott.
+
+### Backend (`backend/app/`)
+
+| Modul | Feladat |
+|---|---|
+| `api/main.py` | REST API (FastAPI): végpontok, Host-fejléc-ellenőrzés, kérésnaplózás |
+| `api/schemas.py`, `api/convert.py` | a kérések és válaszok modelljei (a felülettel kötött szerződés), és az átalakításuk |
+| `service.py` | az alkalmazás magja: induláskor egyszer mindent betölt, és összeköti a felismerést, a rangsort, a mitigációkat és az indoklást |
+| `analysis/patterns.py` | a mintatár memóriában: technikák (szülő, taktikák, platformok) és a profilok (saját technikák, szoftveren keresztüliek) |
+| `analysis/similarity.py` | IDF-súlyozott koszinusz-hasonlóság az incidens és a profilok között (a szülő–altechnika viszonnyal) |
+| `analysis/ranking.py` | a rangsor: kNN, együttes előfordulás, hibrid, a sorrend-modell bekeverése, a lift, a következő és kimaradt lépések szétválasztása |
+| `analysis/sequence.py` | a sorrend-modell: mi következik valamikor később a valós incidensekben (technika → család → taktika visszalépéssel) |
+| `analysis/flows.py` | az Attack Flow-incidensek mint rendezett technikasorozatok |
+| `analysis/mitigation.py` | a mitigációk pontozása: a lefedett jelöltek valószínűségének összege |
+| `explain.py` | az indoklás: rögzített angol mondatsablonok, az algoritmus számaival kitöltve |
+| `extraction/extractor.py` | a felismerés három lépése (felbontás, keresés, kiválasztás) és a tartalék út, ha a modell nem elérhető |
+| `extraction/index.py` | a szemantikus keresési index (embeddingek, lemezre gyorsítótárazva) |
+| `extraction/language.py`, `extraction/tags.py` | a szöveg nyelvének felismerése; a riasztás ATT&CK-tagjeinek kiolvasása modell nélkül |
+| `environment.py` | a környezet-katalógus: terméknevek → ATT&CK-platformok, szűréshez és a felismerés tippjeihez |
+| `llm.py` | cserélhető nyelvi- és embedding-kliensek (Ollama; a kódban még felhős kliens is van, kivezetésre vár) |
+| `cancellation.py`, `logging_config.py` | a felismerés leállítása (a futó modellhívást is megszakítja); naplózás az incidens szövege nélkül |
+| `ingest/attack_import.py`, `ingest/attack_flow_import.py` | egyszeri betöltés a Neo4j-be: ATT&CK v20.0 (verzió-ellenőrzéssel) és az Attack Flow-korpusz (rögzített commit) |
+| `config.py`, `db.py` | beállítások (`.env`), Neo4j-kapcsolat |
+
+### Felület (`frontend/src/`)
+
+| Fájl | Feladat |
+|---|---|
+| `App.tsx` | az állapot: a megfigyelt technikák, a környezet és az eredmény; minden módosításra újraelemez |
+| `api.ts` | a backend hívása, a felismerés lépésenkénti válaszának feldolgozása, a leállítás |
+| `components/IncidentInput.tsx`, `TagPicker.tsx`, `EnvironmentPicker.tsx` | bevitel: szöveg, tagek legördülő listából, opcionális környezet, folyamatjelző és leállítás |
+| `components/ObservedList.tsx`, `TechniqueSearch.tsx` | a megfigyelt technikák szerkeszthető listája, javaslatok, kézi keresés |
+| `components/Results.tsx`, `GraphView.tsx`, `AttackText.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), táblázatok indoklással, mitigációk, hasonló támadók |
+| `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás |
+| `language.ts`, `environment.ts`, `tagPicker.ts`, `models.ts` | a backenddel közös nyelvszabály, a környezet és a választások megjegyzése, a tagválasztó logikája |
+
+### Mérések (`backend/evaluation/`)
+
+| Szkript | Feladat |
+|---|---|
+| `evaluate.py` | a rangsor kiértékelése (random, early, flow mód; P@k, R@k, MRR; bootstrap-intervallum) |
+| `sweep.py` | paramétersöprés (k, β, szülő-súly) |
+| `flow_leakage.py` | szivárgás-kezelés: az incidensekhez tartozó ATT&CK-minták és a rokon incidensek kizárása |
+| `mitigation_eval.py` | lefedik-e a javasolt mitigációk a támadás valódi folytatását |
+| `extraction_eval.py`, `compare_runs.py` | a felismerés mérése (angol és magyar készlet), két futás páros összevetése (McNemar) |
+| `figures.py`, `results_io.py` | a dolgozat ábrái a CSV-kből; a kimenetek írása |
+
 A kiértékelés módjait és eredményeit a [kísérleti napló](docs/experiments.md) írja le; azt, hogy
 melyik kísérlet melyik commiton és paranccsal reprodukálható, a [meresek.md](docs/meresek.md).
 
