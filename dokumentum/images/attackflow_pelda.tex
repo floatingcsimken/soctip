@@ -1,0 +1,39 @@
+% Egy valós Attack Flow-incidens lépései: Uber Breach (Lapsus$, 2022), a korpusz rögzített
+% commitjából (5c8bf4c), a feldolgozás utáni sorrendben. Az eszköz- és operátor-csomópontok
+% nélkül (a feldolgozás ezeket átlépi, 3.3.2).
+% Beillesztés: \input{images/attackflow_pelda.tex}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\small,
+		act/.style={
+			draw=blue!60!black, fill=blue!8, rounded corners=3pt, thick,
+			align=center, inner sep=3pt, text width=3.05cm, minimum height=1.45cm,
+			execute at begin node={\hyphenpenalty=10000}
+		},
+		seq/.style={-{Stealth[length=2mm]}, thick, blue!60!black},
+	]
+	\newcommand{\tid}[1]{\texttt{\footnotesize #1}}
+	\newcommand{\tac}[1]{{\scriptsize\color{black!60} #1}}
+
+	\node[act] (a1) at (0, 0) {\tid{T1586}\\Compromise Accounts\\[-1pt]\tac{erőforrás-szerzés}};
+	\node[act, right=0.45cm of a1] (a2) {\tid{T1078}\\Valid Accounts\\[-1pt]\tac{kezdeti hozzáférés, \ldots}};
+	\node[act, right=0.45cm of a2] (a3) {\tid{T1621}\\Multi-Factor Authentication Request Generation\\[-1pt]\tac{hitelesítőadat-szerzés}};
+	\node[act, right=0.45cm of a3] (a4) {\tid{T1135}\\Network Share Discovery\\[-1pt]\tac{felderítés}};
+
+	\node[act, below=0.8cm of a4] (a5) {\tid{T1552.001}\\Credentials In Files\\[-1pt]\tac{hitelesítőadat-szerzés}};
+	\node[act, left=0.45cm of a5] (a6) {\tid{T1078}\\Valid Accounts\\[-1pt]\tac{jogosultság-emelés, \ldots}};
+	\node[act, left=0.45cm of a6] (a7) {\tid{T1555}\\Credentials from Password Stores\\[-1pt]\tac{hitelesítőadat-szerzés}};
+
+	\draw[seq] (a1) -- (a2);
+	\draw[seq] (a2) -- (a3);
+	\draw[seq] (a3) -- (a4);
+	\draw[seq] (a4) -- (a5);
+	\draw[seq] (a5) -- (a6);
+	\draw[seq] (a6) -- (a7);
+	\end{tikzpicture}
+	\caption{Egy valós incidens az Attack Flow-korpuszból (Uber, 2022) a lépések sorrendjében,
+		az eszköz- és operátor-csomópontok nélkül. A taktikák sorrendje nem követi a kill chaint:
+		a hitelesítőadat-szerzés a felderítés előtt és után is előfordul, a \texttt{T1078} pedig kétszer.}
+	\label{fig:lit:attackflow}
+\end{figure}

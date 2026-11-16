@@ -36,7 +36,7 @@ adathalmazokon} % title
 % Add bibliography file
 % Ábrák (gráfséma)
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 
@@ -71,10 +71,9 @@ adathalmazokon} % title
 \input{samples_hu/data.tex}
 \cleardoublepage
 
+% A tervezés és a megvalósítás egy fejezet (2026-11-14): a megvalósítás a plan.tex
+% utolsó szakasza
 \input{samples_hu/plan.tex}
-\cleardoublepage
-
-\input{samples_hu/impl.tex}
 \cleardoublepage
 
 \input{samples_hu/findings.tex}

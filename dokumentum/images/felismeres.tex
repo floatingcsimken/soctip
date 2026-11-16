@@ -1,0 +1,43 @@
+% A technikafelismerés folyamata ("keresd meg, aztán válassz"), ADR 0005 és 0006 alapján.
+% Beillesztés: \input{images/felismeres.tex}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\small,
+		box/.style={
+			draw=black!70, fill=black!5, rounded corners=3pt, thick,
+			align=center, inner sep=3pt, text width=2.95cm, minimum height=1.55cm
+		},
+		llm/.style={box, draw=orange!80!black, fill=orange!10},
+		io/.style={box, draw=blue!60!black, fill=blue!8},
+		flow/.style={-{Stealth[length=2mm]}, thick, black!75},
+		alt/.style={-{Stealth[length=2mm]}, thick, black!50, dashed},
+		lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center},
+	]
+	\newcommand{\sub}[1]{{\scriptsize\color{black!65} #1}}
+
+	% --- Első sor: a szöveg útja ---------------------------------------------
+	\node[io] (txt) at (0, 0) {\textbf{Leírás}\\\sub{riasztás vagy saját szöveg, magyarul vagy angolul}};
+	\node[llm, right=0.55cm of txt] (dec) {\textbf{1. Felbontás}\\\sub{legfeljebb 5 egyszerű angol lépésmondat; magyarnál előbb fordítás}};
+	\node[box, right=0.55cm of dec] (ret) {\textbf{2. Keresés}\\\sub{lépésenként, a technikák leírásai és eljárás-példái között}};
+	\node[box, right=0.55cm of ret] (cand) {\textbf{15 jelölt}\\\sub{felváltva a lépések kereséseiből; a környezet szűri}};
+
+	% --- Második sor: a kiválasztás és a tagek -------------------------------
+	\node[llm, anchor=north] (sel) at ([yshift=-1.2cm]cand.south) {\textbf{3. Kiválasztás}\\\sub{csak jelöltazonosító választható (JSON-séma); bizonyosság + indoklás}};
+	\node[io, anchor=north] (out) at ([yshift=-1.2cm]ret.south) {\textbf{Megfigyelt technikák}\\\sub{a kiválasztottak; a többi jelölt javaslatként; szerkeszthetők}};
+	\node[io, anchor=north] (tags) at ([yshift=-1.2cm]txt.south) {\textbf{ATT\&CK-tagek}\\\sub{a riasztásból vagy a listából választva}};
+
+	\draw[flow] (txt) -- (dec);
+	\draw[flow] (dec) -- (ret);
+	\draw[flow] (ret) -- (cand);
+	\draw[flow] (cand) -- (sel);
+	\draw[flow] (sel) -- (out);
+	\draw[flow] (tags.east) -- node[lbl, above] {modell nélkül,\\bizonyosság 1} (tags.east -| out.west);
+	\draw[alt] (ret) -- node[lbl, right] {ha a modell\\nem elérhető} (out);
+	\end{tikzpicture}
+	\caption{A technikafelismerés folyamata. Narancssárgával a nyelvi modell két hívása
+		(lokálisan összesen kb.\ 30--70 s). A riasztás tagjei modell nélkül, teljes bizonyossággal
+		kerülnek a megfigyelt technikák közé; ha a modell nem elérhető, a keresés legjobb találatai
+		jelennek meg, jelölve.}
+	\label{fig:plan:extraction}
+\end{figure}

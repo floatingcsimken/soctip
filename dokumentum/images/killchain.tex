@@ -1,0 +1,34 @@
+% A Cyber Kill Chain hét fázisa (Hutchins, Cloppert és Amin, 2011).
+% Beillesztés: \input{images/killchain.tex}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\footnotesize,
+		phase/.style={
+			draw=black!70, fill=black!5, rounded corners=3pt, thick,
+			align=center, inner sep=2pt, text width=1.86cm, minimum height=1.25cm
+		},
+		arr/.style={-{Stealth[length=1.8mm]}, thick, black!70},
+	]
+	\foreach \i/\hu/\en in {
+		1/Felderítés/Reconnaissance,
+		2/Fegyverkezés/Weaponization,
+		3/Célba\\juttatás/Delivery,
+		4/Kihasználás/Exploitation,
+		5/Telepítés/Installation,
+		6/Vezérlés/Command and Control,
+		7/Cselekvés\\a célon/Actions on Objectives} {
+		\node[phase] (p\i) at ({(\i-1)*2.15}, 0)
+			{\textbf{\i.}\\[1pt]\hu\\[1pt]{\scriptsize\itshape\color{black!60}\hyphenpenalty=10000 \en}};
+	}
+	\foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,6} {
+		\draw[arr] (p\i) -- (p\j);
+	}
+	\draw[decorate, decoration={brace, mirror, amplitude=5pt}, thick, black!55]
+		([yshift=-0.15cm]p1.south west) -- ([yshift=-0.15cm]p7.south east)
+		node[midway, below=7pt, font=\footnotesize, text=black!70]
+		{a támadónak mindegyiken át kell jutnia, a védekezőnek elég egy láncszemet megszakítania};
+	\end{tikzpicture}
+	\caption{A Cyber Kill Chain hét fázisa Hutchins, Cloppert és Amin (2011) alapján}
+	\label{fig:lit:killchain}
+\end{figure}

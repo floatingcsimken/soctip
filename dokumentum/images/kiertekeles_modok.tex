@@ -1,0 +1,39 @@
+% A rangsor kiértékelésének három felosztása (random, early, flow), sematikusan.
+% Beillesztés: \input{images/kiertekeles_modok.tex}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\small,
+		cell/.style={draw=black!60, thick, minimum size=0.5cm, inner sep=0pt},
+		obs/.style={cell, fill=blue!35, draw=blue!60!black},
+		hid/.style={cell, fill=white, draw=orange!80!black, dashed},
+		mode/.style={font=\small\bfseries, anchor=east},
+		note/.style={font=\footnotesize, anchor=west, text=black!75, align=left},
+	]
+	% Each row: 10 techniques of one test case; 1 = observed, 0 = hidden
+	\foreach \row/\name/\cells/\txt [count=\r] in {
+		0/random/{1,0,0,1,0,0,0,1,0,0}/{véletlen 30\% megfigyelt;\\a minta egy ismert támadó},
+		1/early/{1,1,1,0,0,0,0,0,0,0}/{a legkorábbi taktikák 30\%-a;\\a minta egy ismert támadó},
+		2/flow/{1,1,1,0,0,0,0,0,0,0}/{az incidens első 30\%-a a valódi\\sorrendben; 38 Attack Flow-incidens}} {
+		\node[mode] at (-0.35, -\row*1.0) {\name};
+		\foreach \c [count=\i] in \cells {
+			\ifnum\c=1
+				\node[obs] at ({(\i-1)*0.56}, -\row*1.0) {};
+			\else
+				\node[hid] at ({(\i-1)*0.56}, -\row*1.0) {};
+			\fi
+		}
+		\node[note] at (5.75, -\row*1.0) {\txt};
+	}
+	\draw[-{Stealth[length=2mm]}, thick, black!55] (0, 0.5) -- (5.1, 0.5)
+		node[midway, above, font=\footnotesize, text=black!65]
+		{sorrend: taktikák (early), valódi (flow), nincs (random)};
+	\node[obs, label={[font=\footnotesize]right:megfigyelt}] at (0, -3.0) {};
+	\node[hid, label={[font=\footnotesize]right:rejtett: ezt kell visszajósolni}] at (2.4, -3.0) {};
+	\end{tikzpicture}
+	\caption{A rangsor kiértékelésének három felosztása, egy-egy tesztesetre sematikusan. A
+		szimulált módokban (random, early) egy ismert támadó profiljának 30\%-a a bemenet; a valós
+		módban (flow) egy Attack Flow-incidens első 30\%-a, és a rejtett technikák azok, amelyek a
+		valóságban utána következtek.}
+	\label{fig:res:modes}
+\end{figure}

@@ -1,0 +1,60 @@
+% Futó példa: egy adathalász-incidens és a rendszer válasza (Windows-munkaállomás környezet).
+% A számok a rendszer valódi kimenetéből valók (POST /api/analyze, 2026-11-14, ATT&CK v20.0).
+% Beillesztés: \input{images/peldaincidens.tex}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\small,
+		box/.style={
+			draw=black!70, fill=black!5, rounded corners=3pt, thick,
+			align=center, inner sep=3pt, text width=2.9cm, minimum height=1.5cm
+		},
+		obs/.style={box, draw=blue!60!black, fill=blue!8},
+		nxt/.style={box, draw=orange!80!black, fill=orange!10, text width=5.2cm, align=left, minimum height=0.9cm},
+		mis/.style={box, draw=black!55, fill=black!4, dashed, text width=5.2cm, align=left, minimum height=0.9cm},
+		seq/.style={-{Stealth[length=2.2mm]}, thick, blue!60!black},
+		pred/.style={-{Stealth[length=2.2mm]}, thick, dashed},
+		head/.style={font=\small\bfseries, anchor=west, inner sep=0pt},
+	]
+	\newcommand{\tid}[1]{\texttt{\footnotesize #1}}
+	\newcommand{\tac}[1]{{\scriptsize\color{black!60} #1}}
+
+	% --- Megfigyelt lépések ------------------------------------------------
+	\node[obs] (o1) at (0,0) {\tid{T1566.001}\\Spearphishing Attachment\\[-1pt]\tac{kezdeti hozzáférés}};
+	\node[obs, right=0.5cm of o1] (o2) {\tid{T1204.002}\\Malicious File\\[-1pt]\tac{végrehajtás}};
+	\node[obs, right=0.5cm of o2] (o3) {\tid{T1059.001}\\PowerShell\\[-1pt]\tac{végrehajtás}};
+	\node[obs, right=0.5cm of o3] (o4) {\tid{T1053.005}\\Scheduled Task\\[-1pt]\tac{perzisztencia}};
+	\node[head] at ([yshift=0.35cm]o1.north west) {Megfigyelt lépések (bemenet)};
+	\draw[seq] (o1) -- (o2);
+	\draw[seq] (o2) -- (o3);
+	\draw[seq] (o3) -- (o4);
+
+	% --- Kimaradt lépések (bal) --------------------------------------------
+	\node[mis, anchor=north west] (m1) at ([yshift=-2.1cm]o1.south west)
+		{\tid{T1059.005} Visual Basic\\[-1pt]\tac{végrehajtás}\hfill $p = 0{,}33$};
+	\node[mis, below=0.25cm of m1] (m2)
+		{\tid{T1059.003} Windows Command Shell\\[-1pt]\tac{végrehajtás}\hfill $p = 0{,}32$};
+	\node[head] at ([yshift=0.35cm]m1.north west) {Valószínűleg megtörtént, de nem látott};
+
+	% --- Következő lépések (jobb) ------------------------------------------
+	\node[nxt, anchor=north east] (n1) at ([yshift=-2.1cm]o4.south east)
+		{\tid{T1105} Ingress Tool Transfer\\[-1pt]\tac{parancs és vezérlés}\hfill $p = 0{,}61$};
+	\node[nxt, below=0.25cm of n1] (n2)
+		{\tid{T1082} System Information Discovery\\[-1pt]\tac{felderítés}\hfill $p = 0{,}38$};
+	\node[nxt, below=0.25cm of n2] (n3)
+		{\tid{T1140} Deobfuscate/Decode Files\\[-1pt]\tac{álcázás}\hfill $p = 0{,}36$};
+	\node[head] at ([yshift=0.35cm]n1.north west) {Valószínű következő lépések};
+
+	% A rangsor a megfigyelt lépések egészéből indul: egy közös nyíl a sor alól lefelé
+	\coordinate (mid) at ([yshift=-0.4cm]o1.south);
+	\draw[thick, black!45] (mid -| o1.west) -- (mid -| o4.east);
+	\draw[pred, black!55] (mid -| m1.north) -- ([yshift=0.55cm]m1.north);
+	\draw[pred, orange!80!black] (mid -| n1.north) -- ([yshift=0.55cm]n1.north);
+	\end{tikzpicture}
+	\caption{A fejezet futó példája: egy adathalász e-mailből induló incidens négy megfigyelt
+		lépése (felül) és a rendszer válasza Windows-munkaállomás környezetben, a rangsor első
+		elemeivel. A $p$ a becsült valószínűség, hogy a technika az incidens része; a kimaradt
+		és a következő lépések szétválasztását a \ref{sec:plan:nextmissed}., a becslést a
+		\ref{sec:plan:ranking}.~szakasz mutatja be.}
+	\label{fig:plan:example}
+\end{figure}

@@ -1,0 +1,82 @@
+% A rendszer felépítése: komponensek és egy elemzés adatfolyama.
+% Beillesztés: \input{images/architektura.tex}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\small,
+		comp/.style={
+			draw=black!70, fill=black!5, rounded corners=3pt, thick,
+			align=center, inner sep=4pt, text width=6.2cm
+		},
+		ui/.style={comp, draw=blue!60!black, fill=blue!8, text width=13.6cm},
+		llm/.style={comp, draw=orange!80!black, fill=orange!10},
+		store/.style={comp, draw=teal!70!black, fill=teal!8},
+		src/.style={comp, fill=white, text width=2.9cm, font=\footnotesize},
+		flow/.style={-{Stealth[length=2.2mm]}, thick, black!75},
+		once/.style={-{Stealth[length=2.2mm]}, thick, black!45, dashed},
+		lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center},
+	]
+	\newcommand{\archsub}{\scriptsize\color{black!65}}
+
+	% --- Felület és API ----------------------------------------------------
+	\node[ui] (ui) at (0,0)
+		{\textbf{Webes felület} {\archsub(React, TypeScript, Cytoscape.js)}\\[1pt]
+		 {\footnotesize leírás vagy tagek $\cdot$ a megfigyelt technikák listája (szerkeszthető) $\cdot$ rangsor, mitigációk, gráf}};
+	\node[ui, below=1.1cm of ui] (api) {\textbf{REST API} {\archsub(FastAPI)}};
+
+	% --- A két szakasz -------------------------------------------------------
+	\node[comp, anchor=north east] (ext) at ([xshift=-0.3cm, yshift=-1.1cm]api.south)
+		{\textbf{1. Technikafelismerés}\\[1pt]
+		 {\footnotesize nyelv felismerése $\rightarrow$ felbontás lépésekre $\rightarrow$
+		 keresés $\rightarrow$ kiválasztás}\\[1pt]
+		 {\archsub lokálisan kb.\ 30--70 s, leállítható}};
+	\node[comp, anchor=north west] (ana) at ([xshift=0.3cm, yshift=-1.1cm]api.south)
+		{\textbf{2. Elemzés}\\[1pt]
+		 {\footnotesize rangsor (hasonlóság, együttes előfordulás, sorrend-modell) $\rightarrow$
+		 kimaradt / következő lépések $\rightarrow$ mitigációk, indoklás}\\[1pt]
+		 {\archsub kb.\ 60 ms, determinisztikus}};
+
+	% --- Modellek és memóriabeli adatok --------------------------------------
+	\node[llm, below=1.0cm of ext] (ollama)
+		{\textbf{Lokális nyelvi modellek} {\archsub(Ollama)}\\[1pt]
+		 {\footnotesize \texttt{qwen3:4b} (felbontás, kiválasztás)\\
+		 \texttt{qwen3-embedding:0.6b} (keresési index)}};
+	\node[store, below=1.0cm of ana] (mem)
+		{\textbf{Memóriabeli mintatár}\\[1pt]
+		 {\footnotesize csoportok és kampányok profiljai, sorrend-adat, mitigációk}\\[1pt]
+		 {\archsub indításkor egyszer betöltve}};
+
+	% --- Tárolás és betöltés -------------------------------------------------
+	\node[store, below=1.0cm of mem] (neo)
+		{\textbf{Neo4j tudásgráf} {\archsub(Docker)}\\[1pt]
+		 {\footnotesize technikák, taktikák, támadók, szoftverek, mitigációk, incidensek}};
+	\node[src, anchor=east] (attack) at ([xshift=-3.6cm, yshift=0.65cm]neo.west)
+		{MITRE ATT\&CK\\Enterprise v20.0 (STIX)};
+	\node[src, anchor=east] (af) at ([xshift=-3.6cm, yshift=-0.65cm]neo.west)
+		{Attack Flow\\(rögzített commit)};
+	\node[src, anchor=east, text width=2.4cm] (ing) at ([xshift=-0.6cm]neo.west) {betöltő\\szkriptek};
+
+	% --- Nyilak: egy elemzés ---------------------------------------------------
+	% Bal pár: a felismerés oda-vissza; jobb pár: az elemzés oda-vissza
+	\draw[flow] ([xshift=-4.6cm]ui.south) -- node[lbl, left] {leírás / tagek} ([xshift=-4.6cm]api.north);
+	\draw[flow] ([xshift=-3.0cm]api.north) -- node[lbl, right] {felismert technikák} ([xshift=-3.0cm]ui.south);
+	\draw[flow] ([xshift=3.0cm]ui.south) -- node[lbl, left] {megfigyelt technikák\\(azonnal és minden\\módosításkor)} ([xshift=3.0cm]api.north);
+	\draw[flow] ([xshift=4.6cm]api.north) -- node[lbl, right] {eredmény} ([xshift=4.6cm]ui.south);
+
+	\draw[flow] (api.south -| ext.north) -- (ext.north);
+	\draw[flow] (api.south -| ana.north) -- (ana.north);
+	\draw[flow, orange!80!black, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (ext.south) -- (ollama.north);
+	\draw[flow, teal!70!black] (mem.north) -- (ana.south);
+
+	% --- Nyilak: egyszer, indításkor / betöltéskor ----------------------------
+	\draw[once] (neo.north) -- node[lbl, right] {indításkor} (mem.south);
+	\draw[once] (ing.east) -- (neo.west);
+	\draw[once] (attack.east) -- (attack.east -| ing.west);
+	\draw[once] (af.east) -- (af.east -| ing.west);
+	\end{tikzpicture}
+	\caption{A rendszer felépítése. A folytonos nyilak egy elemzés útját mutatják: a felismert
+		technikák (1.) bekerülnek a felület listájába, és az elemzés (2.) ezeken azonnal lefut;
+		ha az elemző a listát módosítja, az elemzés magától újrafut. A szaggatott nyilak egyszeri lépések: az adatok betöltése a Neo4j-be, és a mintatár
+		felépítése a szerver indításakor. Minden modell lokálisan fut.}
+	\label{fig:plan:architecture}
+\end{figure}

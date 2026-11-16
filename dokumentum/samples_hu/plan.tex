@@ -1,147 +1,494 @@
 % !TEX root = ../elteikthesis_hu.tex
-\chapter{A rendszer tervezése és módszerei}
+\chapter{A rendszer tervezése és megvalósítása}
 \label{ch:plan}
-% TERJEDELEM: kb. 10 oldal (a saját munka legfontosabb fejezete)
-% Források: docs/requirements.md, docs/adr/0001-0005, docs/megfontolasok.md 3-4. pont
+% TERJEDELEM: kb. 11-11,5 oldal (a saját munka legfontosabb fejezete): tervezés kb. 10 oldal,
+% megvalósítás (utolsó szakasz) kb. 1,5 oldal.
+% KERET (2026-11-15, mérés után): 4.1 ~1,8 (táblázattal) | 4.2 ~1,4 (ábrával) | 4.3 ~4,5
+% (4.3.1 ~2 a jelöléstáblázattal, 4.3.2 ~1,25, 4.3.3 ~1, 4.3.4 ~0,5) | 4.4 ~1 | 4.5 ~1,5 | 4.6 ~1,5.
+% A PDF oldalszáma most nem mérvadó: a lebegő ábrák/táblázatok és a todo-dobozok felfújják.
 
-% Bevezető bekezdés: mit old meg a rendszer, és milyen sorrendben mutatom be.
 
-% =====================================================================
-\section{Követelmények}
+A rendszer egy incidensleírásból technikákat ismer fel, majd hasonló ismert támadások alapján 
+rangsorolja, mi történhetett, illetve mi jöhet még. Mitigációs lépéseket javasol és hasonló ismert támadókat 
+is felsorol. 
+
+Ebben a fejezetben bemutatom a követelményeket és a rendszer felépítését, majd az előrejelzés működését. 
+Ezután a mitigációkról és az indoklásról lesz szó, majd a szövegből való technikafelismerésről, 
+végül pedig a megvalósításról. Mivel a dolgozat fő lényege a rangsor előállítása, ezt mutatom be előbb.
+
+A rendszer tervezése az én munkám, a kódot a terveim alapján egy MI-alapú kódoló asszisztens írta meg (\az{\ref{sec:impl:ai}}.~szakasz). 
+
+\section{Követelmények és tervezési elvek}
 \label{sec:plan:req}
-% kb. 1 oldal
+\label{sec:plan:principles}
+
+Ebben a szakaszban először bemutatom a rendszer használatát, a követelményeit, majd a tervezési elveket.
 
 \subsection{Felhasználói forgatókönyv}
 \label{sec:plan:scenario}
-% Egy SOC analyst bemásol egy riasztást / saját leírást -> felismert technikák ->
-% szerkeszti a listát -> rangsor, kritikus mitigációk, gráf. Érdemes egy rövid
-% példa-incidenst választani, amelyet a fejezeteken végig lehet vinni (futó példa).
 
-\subsection{Funkcionális követelmények}
+
+A rendszert elsősorban SOC-analystok használatára terveztem. A felhasználónak több lehetősége is van az 
+adatok bevitelére. Választhat, hogy szövegesen leírja, amit észlelt magyarul vagy angolul, vagy 
+kiválasztja a megfigyelt technikákat az ATT\&CK-listából. Ezenkívül lehetősége van 
+megadni a környezetet is, amelyben az incidenst tapasztalta, hogy a technikák szűrését segítse, ez opcionális.
+Miután megadta az adatokat, elindíthatja az elemzés folyamatát.
+A felhasználó nyomon is követheti, illetve le is állíthatja a technikafelismerés folyamatát. 
+
+A technikák felismerése után megjelenik az eredmény, illetve a felhasználónak lehetősége van módosítani rajtuk, hozzáadni további 
+technikákat. Minden változtatás után újraszámolódik az eredmény, a felület jelzi, mi változott.
+
+Eredményként öt szekció jelenik meg: egy támadási gráf, a valószínű következő lépések, 
+a kritikus védekezési pontok, a 
+valószínűleg megtörtént, de nem látott lépések és a hasonló ismert támadók. 
+Minden szekció adatai magyarázatokkal vannak ellátva, illetve ahol releváns, ott indoklás is van arra, hogy miért 
+került oda az adott lépés.
+
+A támadási gráfon taktikák szerint oszlopokban, a kill chain sorrendjében 
+láthatóak a megfigyelt lépések, a valószínű következő lépések, a valószínűleg megtörtént, 
+de nem látott lépések, mitigációk, köztük kiemelve a kritikus védekezési pontok.
+
+
+\todo{példa}
+
+\subsection{Követelmények} 
 \label{sec:plan:func}
-% Táblázat: F1-F6 (+ F7 elvetve, B1 MCP, B3 lokális-felhős összevetés).
-
-\subsection{Nem funkcionális követelmények}
 \label{sec:plan:nonfunc}
-% Lokális futás (költség, adatvédelem), reprodukálhatóság, magyarázhatóság,
-% elfogadható válaszidő CPU-n. Nem cél: SIEM-integráció, felhasználókezelés.
 
-% =====================================================================
-\section{A rendszer magas szintű áttekintése}
-\label{sec:plan:overview}
-% kb. 1,5 oldal, architektúra-ábra kötelező
 
-\subsection{Komponensek}
-\label{sec:plan:components}
-% Ábra: szöveg -> felismerés (LLM + keresés) -> megfigyelt technikák -> rangsor
-% (mintatár + sorrend-modell) -> REST API / webes felület / MCP szerver.
+A követelmények \az{\ref{ch:intro}}.~fejezetben leírt problémából erednek. Olyan eszközt akartam létrehozni, amelynek 
+a fenntartási költsége alacsony és nincs kitéve a felhős szolgáltatások biztonsági kockázatainak, és az előző 
+szakaszban leírt munkát kell támogatnia (\ref{sec:plan:scenario}).
+\Az{\ref{tab:plan:requirements}}.~táblázat a kiinduló követelmények mellett azt is mutatja, hogyan változtak 
+az elvárások, mely igények merültek még fel fejlesztés közben. 
 
-\subsection{Adatfolyam egy elemzés során}
-\label{sec:plan:dataflow}
-% Lépésenként (szekvencia-diagram is lehet), a két szakasz időigényével
-% (felismerés 30-70 s, elemzés kb. 60 ms).
+\begin{table}[htbp]
+	\centering
+	\caption{A funkcionális követelmények és megvalósulásuk (F: alapkövetelmény, B: bővítés)}
+	\label{tab:plan:requirements}
+	\small
+	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{5.2cm}|>{\raggedright\arraybackslash}p{5.0cm}|c|}
+		\hline
+		\textbf{ID} & \textbf{Követelmény} & \textbf{Állapot} & \textbf{Szakasz} \\
+		\hline
+		F1 & Bevitel: szabad szöveg (riasztás vagy saját leírás) vagy ATT\&CK-tagek & kész & \ref{sec:plan:tags} \\
+		F2 & Technikafelismerés bizonyossággal; a lista szerkeszthető & kész & \ref{sec:plan:extraction} \\
+		F3 & Hasonló ismert támadók, indoklással & kész & \ref{sec:plan:knn} \\
+		F4 & Valószínűségi rangsor a következő és a kimaradt lépésekről & kész & \ref{sec:plan:ranking} \\
+		F5 & Mitigációk, kritikus védekezési pontok & kész & \ref{sec:plan:mitigation} \\
+		F6 & Interaktív gráf & kész & \ref{sec:impl:ui} \\
+		F7 & Generált szöveges magyarázat (GraphRAG) & elvetve: a lokális modellek magyar szövege a vak értékelésen gyenge volt; helyette strukturált indoklás & \ref{sec:res:ext:blind} \\
+		\hline
+		B1 & Ugyanez MCP-szerverként & elvetve: elkészült, de nem volt rá szükség & -- \\
+		B2 & Lokális és felhős nyelvi modell összevetése & mérésként & \ref{sec:res:ext:cloud} \\
+		\hline
+		\multicolumn{4}{|l|}{\textit{Menet közben felmerült igények}} \\
+		\hline
+		-- & Környezet megadása, a javaslatok szűrése & kész & \ref{sec:plan:platform} \\
+		-- & A felismerés leállítása & kész & \ref{sec:impl:api} \\
+		-- & A bevitel nyelvének felismerése & kész & \ref{sec:plan:language} \\
+		\hline
+	\end{tabular}
+\end{table}
 
-\subsection{Tárolás: gráf-adatbázis és memóriabeli számítás}
-\label{sec:plan:storage}
-% ADR 0001, 0004: a Neo4j a tudásgráfot tárolja, a hasonlóságot és a rangsort
-% induláskor felépített memóriabeli indexek számolják (sebesség, egyszerűség).
+A kezdeti tervben a nyelvi modell szöveges magyarázatot adott volna a rangsorhoz, viszont ezt elvetettem, mivel 
+a lokális modellek magyar szövege nem volt megfelelő minőségű (\ref{sec:res:ext:blind}). 
+Helyette az adatokból strukturált indoklás készül. 
+A funkciók mellett a rendszernek a következő tulajdonságokkal kell rendelkeznie: \todo{ai mondat}
 
-% =====================================================================
-\section{Tervezési elvek}
-\label{sec:plan:principles}
-% kb. 0,75 oldal
+\begin{itemize}
+	\item \textbf{Lokális futás:} az érzékeny adatok ne kerüljenek harmadik félhez és a használata ingyenes legyen. 
+	\item \textbf{Reprodukálhatóság:} mérhető és ellenőrizhető legyen az eredmény.
+	\item \textbf{Magyarázhatóság:} az elemző ellenőrizheti az eredmény mögötti logikát.
+	\item \textbf{Elfogadható válaszidő:} egy riasztás során ne lassítsa az elemzőt.
+\end{itemize}
 
-\subsection{Determinisztikus rangsor, a nyelvi modell csak felismer}
+A rendszernek nem célja a SIEM-integráció, a felhasználókezelés és az éles üzemeltetés.
+
+\subsection{Tervezési elvek}
 \label{sec:plan:deterministic}
-% ADR 0002: egy LLM által adott rangsor nem mérhető és nem megismételhető.
-
-\subsection{Cserélhető modell-interfész}
 \label{sec:plan:interface}
-% ADR 0003: Ollama alapértelmezésben, felhős szolgáltató csak .env-ből kapcsolható.
-
-\subsection{Reprodukálhatóság}
 \label{sec:plan:repro}
-% Rögzített ATT&CK v20.0 és Attack Flow commit, fix seed, sorba állított LLM-kérések.
 
-% =====================================================================
+
+Az előző szakasz követelményeiből három tervezési elv következik.
+
+Az első és legfontosabb az, hogy a nyelvi modell csak a technikafelismerésben vesz részt, 
+a rangsort viszont egy determinisztikus algoritmus adja. Ez amiatt 
+fontos, mert egy nyelvi modell ugyanarra a leírásra néha más választ ad, emiatt 
+nem lenne reprodukálható az eredmény. 
+
+A második tervezési elv a lokális és cserélhető modell használata. A lokális modell előnye, hogy ingyenes a használata 
+és érzékeny adatok nem hagyják el a felhasználó gépét. A cserélhetőséget egy interfész használatával teszem lehetővé. 
+
+A harmadik elv pedig a reprodukálhatóság. Ahhoz, hogy a mérések megismételhetőek legyenek, 
+betöltéskor a rendszer az ATT\&CK verzióját ellenőrzi, az Attack Flow-t pedig ugyanabból a rögzített változatból tölti le. 
+
+
+\section{A rendszer felépítése}
+\label{sec:plan:overview}
+\label{sec:plan:components}
+\label{sec:plan:dataflow}
+\label{sec:plan:storage}
+
+
+A rendszer felépítését \az{\ref{fig:plan:architecture}}.~ábra mutatja. 
+A felhasználó egy webes felületen dolgozik. Itt adhatja meg az incidens leírását, 
+kiválaszthat további technikákat, és itt tekintheti meg az eredményt. A webes felület REST API-n keresztül éri el 
+a háttérrendszert (backend). A backend két szakaszból áll, a technikafelismerésből (\az{\ref{sec:plan:extraction}}.~szakasz) 
+és az elemzésből (\az{\ref{sec:plan:ranking}}.~szakasz). 
+A lokális nyelvi modell csak a technikafelismerés folyamatában vesz részt, 
+ahogy az első tervezési elv előírja (\az{\ref{sec:plan:deterministic}}.~szakasz). 
+Az adatok pedig a Neo4j tudásgráfból származnak (\az{\ref{ch:data}}.~fejezet). 
+
+Miután a felhasználó megadta a leírást vagy kiválasztotta a technikákat és elindította a technikafelismerést, 
+a felület elküldi azokat a backend számára. A kiválasztott technikák teljes bizonyossággal bekerülnek 
+a felismert technikák közé, míg a leírás feldolgozása több lépésből áll. Először a rendszer felismeri a nyelvét, 
+ezután lépésekre bontja, majd keres megfelelő technikákat és kiválasztja közülük a relevánsakat 
+(\az{\ref{sec:plan:extraction}}.~szakasz). Ez a folyamat kb. fél--egy percig tart, 
+a felületen nyomon követhető a haladása, és le is állítható. 
+
+A felismert technikák megjelennek a felületen, lefut rajtuk az elemzés, és megjelenik az eredmény. 
+Mivel az elemzés kb. 60 ms-ig tart, a lista minden módosítása után automatikusan újrafut, 
+így az elemző azonnal láthatja a hatását.
+
+Ahogy \az{\ref{fig:plan:architecture}}.~ábrán is látható, a Neo4j tudásgráf mellett megtalálható egy 
+memóriabeli mintatár is. Az adatbázis összefoglalja és rendezi az adatokat, összeköti az ATT\&CK és 
+az Attack Flow-korpusz adatait, és egy közös forrást biztosít a szerver, a mérések és a felismerés számára. 
+A szerver indulásakor a rendszer egyszer betölti a 
+mintatárat az adatbázisból, majd ebből dolgozik az elemzés során, az adatbázist már nem éri el. 
+Emiatt az elemzés gyorsabb, és adatbázis nélkül is futtatható, így tesztelhetőbb is, és az 5. fejezet 
+mérései sokszor egymás után lefuttathatók (\az{\ref{sec:res:method:sim}}.~szakasz).
+
+\input{images/architektura.tex}
+
 \section{Előrejelzés korlátozott adathalmazon}
 \label{sec:plan:ranking}
-% kb. 3,5 oldal - képletekkel, esetleg algoritmus-környezettel
+% kb. 4,5 oldal - képletekkel (4.3.1 ~2 a jelöléstáblázattal, 4.3.2 ~1,25, 4.3.3 ~1, 4.3.4 ~0,5)
+
+Az adathalmaz korlátozott, mivel csak a MITRE ATT\&CK mátrixot és az Attack Flow-korpuszt használja fel.
+\todo{később}
+\todo[inline]{ELŐLEKTORÁLÁS -- a 4.3 bevezetője (2--3 mondat, a 4.3.1--4.3.4 megírása után a legkönnyebb). MIT KELL ÁTADNI: a szakasz a rendszer fő módszerét írja le, vagyis azt, hogyan becsüli a megfigyelt technikákból, mi lehet még része az incidensnek. A cím másik fele, a \enquote{korlátozott adathalmaz} a kulcs, és a mostani mondat ezt még nem fogja meg: nem az a korlát, hogy két forrás van, hanem hogy KEVÉS adat van bennük, és a kettő MÁS-MÁS hiányt szenved. A mintatár viszonylag nagy (230 csoport- és kampányprofil), de nincs benne időrend; az Attack Flow-ban van időrend, de csak 38 incidens. Ez a kettősség adja a szakasz szerkezetét: a 4.3.1 kimondja a feladatot, a 4.3.2 a nagy, sorrend nélküli adatból dolgozó modelleket írja le, a 4.3.3 a kicsi, sorrendes adatból tanuló modellt, a 4.3.4 pedig a kimenet szétválogatását. Ha a bevezető ezt a kettősséget kimondja, az olvasó végig érti, miért jön az, ami jön, és a 4.3.3 nem meglepetés, hanem a várt folytatás. A bevezető végén elég egy félmondat a felépítésről, a négy alszakaszt nem kell egyenként felsorolni. ELLENŐRZŐ KÉRDÉSEK: Miben korlátozott az adathalmaz: a mennyiségben vagy a forrásokban? Mi hiányzik a mintatárból, és mi az Attack Flow-ból? Miért ebből a kettősségből következik a 4.3 szerkezete?}
+
 
 \subsection{A feladat formalizálása}
 \label{sec:plan:formal}
-% Megfigyelt halmaz O, jelöltek T \ O, cél: P(t | O) becslése;
-% a szülő-altechnika viszony kezelése.
+% T, a mintatár (súlyozott profilok), O bizonyossággal, prior(t); cél: P(t | O) becslése
+% (az incidens része-e, nem "a következő lépés"); a szülő-altechnika viszony kezelése.
 
-\subsection{Hasonlóság-alapú becslés}
+A rendszer nem a következő lépést számolja ki, hanem azt, hogy egy technika mekkora valószínűséggel része 
+a vizsgált incidensnek, akár az elemző által megfigyeltek előtt, akár után. Azt, hogy a technika már megtörtént, 
+vagy még várható, külön lépésben, később dönti el a rendszer a taktikák alapján (\az{\ref{sec:plan:nextmissed}}.~szakasz). 
+Ennek az az oka, hogy csak néhány Attack Flow-incidens rendelkezik időrenddel, a mintatár profiljai nem. 
+Ezért először azt a kérdést válaszolom meg, hogy mely technikák részei az incidensnek. 
+
+\Az{\ref{tab:plan:notation}}.~táblázat összefoglalja a rendszer megértéséhez szükséges jelöléseket. 
+
+
+
+% Jelölés-összefoglaló: a 4.3 minden jele egy helyen. A 4.3.2-4.3.3 megírása után
+% ellenőrizni, hogy minden itt szereplő jel előfordul-e a szövegben, és fordítva.
+\begin{table}[htbp]
+	\centering
+	\caption{A \ref{sec:plan:ranking}.~szakasz jelölései}
+	\label{tab:plan:notation}
+	\small
+	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{7.6cm}|l|}
+		\hline
+		\textbf{Jel} & \textbf{Jelentés} & \textbf{Érték} \\
+		\hline
+		\multicolumn{3}{|l|}{\textit{Adat és bemenet}} \\
+		\hline
+		$T$ & az ATT\&CK technikái, altechnikákkal együtt & 706 \\
+		$\mathcal{P}$ & a mintatár: az ismert csoportok és kampányok & 230 \\
+		$w_P(t)$ & a $t$ technika súlya a $P \in \mathcal{P}$ minta profiljában & 1; 0,25; 0 \\
+		$O$ & az incidensben megfigyelt technikák & \\
+		$c(o)$ & az $o \in O$ megfigyelés bizonyossága & $(0, 1]$ \\
+		$w_O(t)$ & az incidens vektora: $c(t)$, ha $t \in O$, különben 0 & \\
+		\hline
+		\multicolumn{3}{|l|}{\textit{Kimenet}} \\
+		\hline
+		$\Pr(t \mid O)$ & annak becsült valószínűsége, hogy $t$ is része az incidensnek & \\
+		$\mathrm{prior}(t)$ & $t$ átlagos súlya a mintatárban (mennyire gyakori általában) & \\
+		$\mathrm{lift}(t)$ & $\Pr(t \mid O) / \mathrm{prior}(t)$: hányszor valószínűbb, mint átlagosan & \\
+		\hline
+		\multicolumn{3}{|l|}{\textit{A becslés módszerei (\ref{sec:plan:knn}., \ref{sec:plan:sequence}.~szakasz)}} \\
+		\hline
+		$\mathrm{idf}(t)$ & a technika ritkasága: a ritka technika többet számít & \\
+		$\mathrm{sim}(O, P)$ & az incidens és egy minta IDF-súlyozott koszinusz-hasonlósága & $[0, 1]$ \\
+		$k$ & a figyelembe vett leghasonlóbb minták száma & 40 \\
+		$N_k(O)$ & az $O$-hoz leghasonlóbb $k$ minta (a szomszédok) & \\
+		$\beta$ & a simítás erőssége a prior felé & 1 \\
+		$\Pr_{\mathrm{kNN}}, \Pr_{\mathrm{együtt}}, \Pr_{\mathrm{hib}}$ & a kNN, az együttes előfordulás és a hibrid becslése & \\
+		$\alpha$ & a két alapmodell keverési aránya a hibridben & 0,5 \\
+		$\Pr_{\mathrm{after}}(b \mid a)$ & annak valószínűsége, hogy $a$ után valamikor $b$ is következik (Attack Flow) & \\
+		$\kappa$ & a technika $\rightarrow$ család $\rightarrow$ taktika visszalépés erőssége & 1 \\
+		$\gamma$ & a sorrend-modell súlya a keverésben & 0,5 \\
+		$J(m)$ & az $m$ mitigáció által lefedett jelöltek (\ref{sec:plan:mitigation}.~szakasz) & \\
+		$\mathrm{coverage}(m)$ & az $m$ által várhatóan blokkolt lépések száma & \\
+		\hline
+	\end{tabular}
+\end{table}
+
+
+
+Az ATT\&CK technikáinak a halmazát $T$-vel jelölöm, 
+$\mathcal{P}$ pedig a mintatár, vagyis az ismert csoportok és kampányok halmazának a jelölése (\az{\ref{ch:data}}.~fejezet).
+
+Minden $P \in \mathcal{P}$ a mintatár egy mintája, mely egy csoportot vagy kampányt jelöl, és tartozik 
+hozzá egy profil, $w_P$. A profil mind a 706 technikához rendel egy súlyt, amelyet $w_P(t)$ jelöl. 
+Egy $w_P$ profil ezen súlyokból álló számsor, avagy vektor.
+A súly értéke lehet:
+\[
+  w_P(t) =
+  \begin{cases}
+    1      & \text{ha } P \text{ maga használja } t\text{-t},\\
+    0{,}25 & \text{ha csak a szoftverén keresztül},\\
+    0      & \text{ha nincs rá bizonyíték, hogy használja.}
+  \end{cases}
+\]
+A szoftverek technikái amiatt kerülnek be, mert a csoportok profiljai hiányosak, és főleg a támadás elejét tartalmazzák, 
+míg a szoftverek a későbbi fázisokat. Ezek a technikák kisebb súlyt kapnak, mivel 
+szoftveres adatokból jóval több van, így felülreprezentáltak lennének, ha teljes súlyt kapnának. A profilok 
+túlságosan is hasonlítanának egymáshoz, emiatt nem lehetne közöttük különbséget tenni. 
+A 0,25-ös értéket mérések alapján választottam (\az{\ref{sec:res:baselines}}.~szakasz).  
+
+Az $O$ a megfigyelt technikák halmaza. A $c(o)$ a megfigyelt technika bizonyosságát tartalmazza, és a 
+$w_O$ az összes technikának a bizonyosságát tartalmazó vektor, ahol a bizonyosság 0, ha az a 
+technika nincs benne az $O$-ban.
+Ha a felhasználó kiválasztja a technikát a listából, vagy felismerés után ad hozzá még, 
+akkor 1-es bizonyossággal kerül 
+az $O$-ba, ha viszont a nyelvi modell ismeri fel, akkor az általa eldöntött bizonyossággal kerül be. Egy bizonytalan 
+megfigyelés kisebb súllyal számít a becslésnél (\az{\ref{sec:plan:knn}}.~szakasz).
+
+A kimeneti adatokat aszerint rangsorolom, hogy mekkora a valószínűsége, hogy része az incidensnek, 
+amelynek jelölése $\Pr(t \mid O)$. A $\mathrm{prior(t)}$ azt jelöli, hogy mennyire gyakori a $t$ technika.
+\[
+  \mathrm{prior}(t) = \frac{1}{|\mathcal{P}|} \sum_{P \in \mathcal{P}} w_P(t)
+ \]
+Ez az adat szükséges a $\mathrm{lift(t)}$ kiszámításához, amely megadja, hogy hányszor nagyobb eséllyel része 
+az incidensnek. 
+\[
+  \mathrm{lift}(t) = \frac{\Pr(t \mid O)}{\mathrm{prior}(t)}
+\]
+A $\mathrm{lift}$ értéke azt adja meg, hogy az áltaghoz képest mekkora eséllyel része az incidensnek, ha 1-nél nagyobb, 
+gyakoribb, mint általában, ha kisebb, ritkább mint általában. \todo{mondat újra}
+
+A $\mathrm{lift}$ nem szerepel a sorrend kialakításában, csupán az elemző segítségére szolgál, mivel a ritka 
+technikák esetében a $\mathrm{prior}$ egy nagyon 
+kicsi szám, így már egy kis, véletlenszerű valószínűség és óriási liftet adna (\az{\ref{sec:res:baselines}}.~szakasz).
+
+A technikák nem függetlenek egymástól, az ATT\&CK-ban a technikákhoz altechnikák tartozhatnak. Ezt akkor 
+kell figyelembe venni, amikor a rendszer az incidenst a profilokkal veti össze, minden altechnika mindkét oldalon 
+fél súllyal a szülőjét is jelenti. Így egyezik az altechnika a szülővel (A csoport esete) és a testvér 
+a testvérrel (a Visual Basic és a PowerShell esete). \todo{ai mondat}
+
+
+
+\subsection{Hasonlóság-alapú becslés és együttes előfordulás}
 \label{sec:plan:knn}
-% IDF-súlyozott koszinusz-hasonlóság a mintaprofilokkal, k legközelebbi minta (k = 40),
-% súlyozás (beta), szülő-súly; miért ez és nem Jaccard.
-
-\subsection{Együttes előfordulás}
 \label{sec:plan:cooc}
-% P(t | o) a technika-párok együttes előfordulásából; a lift csak magyarázó érték.
-
-\subsection{Hibrid modell}
 \label{sec:plan:hybrid}
-% A két becslés keverése; miért egészítik ki egymást.
+% - kNN: IDF-súlyozott koszinusz-hasonlóság a mintaprofilokkal, k = 40, simítás a prior
+%   felé (beta), szülő-súly 0,5; miért ez és nem Jaccard.
+% - Együttes előfordulás: P(t | o) a technika-párokból, a ritka megfigyelés nagyobb súllyal.
+% - Hibrid: a kettő átlaga; miért egészítik ki egymást.
+
+A rangsor létrehozásához két alapmodellt használtam, a hasonlóság-alapú becslést (k nearest neighbours, kNN) és az 
+együttes előfordulást. 
+
+A kNN megkeresi a mintatárból a leghasonlóbb ismert támadókat, és megnézi, mit használnak még. 
+A hasonlóság méréséhez a legegyszerűbb ötlet a közös technikák megszámolása volt. 
+A gyakori közös technika (pl. PowerShell) nem mindig segít hozzá további összefüggések felfedezéséhez, 
+de ha ritka a technika (pl. Downgrade Attack), az többet elmond.
+Emiatt elláttam a technikákat egy ritkasági súllyal $\mathrm{idf}(t)$ (inverse document frequency). 
+
+Egy másik probléma ezzel a módszerrel az, hogy a nagy profilok több technikáival egyszerűbb több közöset találni. 
+Emiatt a profilok koszinusz-hasonlóságát alkalmaztam, ezáltal nem csak a közös technikák számát vettem figyelembe,  
+hanem azt is, hogy a profilok mennyire mutatnak ugyanarra.
+
+Ez a kettő adja az IDF-súlyozott koszinusz-hasonlóságot, a $\mathrm{sim}(O, P)$-t.
+\[
+  \mathrm{sim}(O, P) = \cos\bigl(\mathrm{idf} \odot w_O,\; \mathrm{idf} \odot w_P\bigr)
+\]
+Ennek az értéke 1 (ha teljesen azonos) és 0 
+(ha semmi közös nincs) között van. Bár a méréseknél az IDF-koszinusz és a Jaccard hasonlósági mérték között nem volt 
+érdemi különbség (\az{\ref{sec:res:baselines}}.~szakasz), mégis az IDF-koszinusz mértéknél maradtam, 
+mert a hasonló támadók indoklása az IDF-súlyokra épül. 
+
+A kNN kiválasztja a 230 támadóból a 40 leghasonlóbbat az IDF-koszinusz segítségével, ezeket az $N_k(O)$ jelöli. 
+\[
+  \Pr_{\mathrm{kNN}}(t \mid O) =
+  \frac{\sum_{P \in N_k(O)} \mathrm{sim}(O, P)\, w_P(t) + \beta\, \mathrm{prior}(t)}
+       {\sum_{P \in N_k(O)} \mathrm{sim}(O, P) + \beta}
+\]
+A $\Pr_{\mathrm{kNN}}(t \mid O)$ megadja a valószínűségét a $t$ technikának az előfordulására az $O$ incidensben
+a szomszédok profilsúlyainak hasonlósággal súlyozott átlagával. 
+\todo{ai mondat}A mérések alapján a $k = 40$ és $\beta = 1$  értékek lettek meghatározva (\az{\ref{sec:res:baselines}}.~szakasz).
+
+A kNN mellett az együttes előfordulás modellt is vizsgáltam. A módszer megkeresi azokat a támadókat, akik 
+használták az $o$ technikát, majd vizsgálja mind a 706, $t$ technika előfordulását ezen csoportoknál, ezt a $Pr_{együtt}(t | o)$
+jelöli. A becsléseket pedig átlagolja $c(o) \times \mathrm{idf}(o)$ súllyal, hogy a bizonytalan 
+megfigyelés kevesebbet, míg a ritka többet számítson.
+
+Míg a kNN az incidens egészét vizsgálja, és ehhez keres hasonlóságokat, az együttes előfordulás már néhány lépés 
+után is tud adni eredményeket, emiatt a közös használatuk a célszerű a felismeréshez. 
+
+A két modell ötvözetét hibridnek neveztem el, a következő képlet adja meg:
+\[
+  \Pr_{\mathrm{hib}}(t \mid O) = \alpha\, \Pr_{\mathrm{kNN}}(t \mid O) + (1 - \alpha)\, \Pr_{\mathrm{együtt}}(t \mid O),
+  \qquad \alpha = 0{,}5
+\]
+
+A mérések elvégzése után a hibrid meg tudta előzni a popularitást, emiatt erre esett a választás.\todo{utalás}
 
 \subsection{Sorrend-modell valós incidensekből}
 \label{sec:plan:sequence}
 % P_after(b | a), háromszintű visszalépés (technika -> család -> taktika, n/(n+kappa)),
 % keverés: P = (1-gamma) P_hibrid + gamma P_after, gamma = 0,5.
 % Miért "valamikor később" és nem "közvetlenül utána" (848 átmenetből 791 különböző pár).
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.3.3 (kb. 1 oldal, 2 képlet). EZ A DOLGOZAT FŐ HOZZÁJÁRULÁSA, ezért a gondolatmenet legyen világos: miért kell, mit csinál, és mit ad. (1) MIÉRT KELL? A 4.3.2 modelljei a mintatárból dolgoznak, amelyben nincs időrend: tudják, mi szokott EGYÜTT előfordulni, de azt nem, mi mi UTÁN jön. Kézenfekvő ötlet volna az ATT\&CK taktikáinak sorrendjét (kill chain) idővonalnak tekinteni, de a mérés szerint ez nem működik (6. kísérlet): ha a taktikailag közeli technikákat előnyben részesíted, a pontosság már kis súlynál is romlik. Az ok szemléletes: az Ingress Tool Transfer és a Web Protocols a C2 taktikába tartozik (a 15 taktika közül a 13., vagyis az utolsók egyike), pedig a gyakorlatban a C2-csatorna közvetlenül a bejutás után épül ki. A taktika tehát azt mondja meg, MIRE való egy technika, nem azt, MIKOR használják. Valódi időrend kell, és ezt az Attack Flow adja: 38 valós incidens, 787 lépés a végrehajtás sorrendjében, 848 átmenet (\ref{sec:data:flow}). HASONLAT: a mintatár olyan, mint egy szakácskönyv hozzávalólistái (mi kerül egy ételbe), az Attack Flow pedig olyan, mint néhány lejegyzett főzés lépésről lépésre (mi után mi jön). (2) MIT BECSÜL? $\Pr_{\mathrm{after}}(b \mid a)$: azon incidensek aránya, amelyekben az $a$ után VALAMIKOR később a $b$ is előfordult (a nevező azok az incidensek, ahol az $a$ után egyáltalán jött még lépés). MIÉRT \enquote{valamikor később}, és nem \enquote{közvetlenül utána}? Mert a közvetlen átmenetek túl ritkák: 848 átmenetből 791 különböző pár, ebből 742 csak egyetlen incidensben fordul elő, így statisztikát nem lehet rájuk építeni; a \enquote{valamikor később} sokkal több bizonyítékot ad. Második előny: így ez is ELŐFORDULÁSI valószínűség (része lesz-e a későbbiekben), ugyanazon a skálán, mint a $\Pr_{\mathrm{hib}}$, ezért a kettő keverhető. (3) A RITKASÁG KEZELÉSE: VISSZALÉPÉS. Sok technikáról még a \enquote{valamikor később} értelemben is kevés a bizonyíték. Ezért három szint van: technika (pl. T1059.001) $\rightarrow$ technika-család (a szülő, T1059) $\rightarrow$ taktika (pl. végrehajtás). Egy szint súlya $n/(n+\kappa)$, ahol $n$ azon incidensek száma, amelyekben az adott technika (család, taktika) után jött még lépés, és $\kappa = 1$. Ha a technikát 9 incidensben látták, a súly 0,9, szinte csak a technika-szint számít; ha 1-ben, a súly 0,5, és a maradék a családra, onnan a taktikára jut. A család- és taktikaszinten a csoport valószínűsége a tagjai között a prior arányában oszlik el (a gyakoribb tag többet kap). A szemlélet: ha a konkrét eset ritka, a tágabb kategória tapasztalatára hagyatkozunk, de csak annyira, amennyire a szűkebbről nincs elég adat. (4) TÖBB MEGFIGYELÉS: minden megfigyelt technika ad egy becslést, ezek a bizonyosság ($c(o)$) szerint súlyozva átlagolódnak. A megfigyelések SORRENDJE nem kell: az elemző egy halmazt ad meg, nem idővonalat. (5) KEVERÉS: $\Pr = (1-\gamma)\Pr_{\mathrm{hib}} + \gamma \Pr_{\mathrm{after}}$, $\gamma = 0{,}5$. A $\gamma$-t beágyazott leave-one-out választotta (minden incidensnél csak a többi 37 alapján), és mind a 38 esetben ugyanaz jött ki, tehát a választás stabil. A tisztán sorrend-alapú modell ($\gamma = 1$) rosszabb a kevertnél: a két forrás kiegészíti egymást. A $\gamma = 0{,}75$ a valós incidenseken kissé jobb, de 38 incidensre nem optimalizálsz, és szimulált felosztáson már ront. (6) EGY MONDAT AZ EREDMÉNYRŐL, hivatkozással (\ref{sec:res:sequence}): valós incidenseken a P@10 0,129-ről 0,161-re nő, és ez az EGYETLEN változat, amely 95\%-os biztonsággal jobb a popularitásnál. A részletek és a konfidencia-intervallumok az 5. fejezetbe tartoznak. KÉPLETEK (a táblázat jelei): $\Pr_{\mathrm{after}}(b \mid a)$ definíciója egy törttel (szavakkal a számláló és a nevező), és a keverés. A visszalépés képletét NE írd ki, elég a $n/(n+\kappa)$ súly szavakkal. NE KERÜLJÖN BELE: a mérési táblázat, a bootstrap részletei, a szivárgás-kezelés (az a kiértékelés módszertana, 5.1). ELLENŐRZŐ KÉRDÉSEK: Miért nem elég az ATT\&CK taktika-sorrendje időrendnek? Miért \enquote{valamikor később} és nem \enquote{közvetlenül utána}? Mit csinál a visszalépés, és mikor számít a családszint? Miért nem kell a megfigyelések sorrendje? Hogyan választottad a $\gamma$-t, és miért nem a valós incidenseken legjobb 0,75-öt? Miért rosszabb a tisztán sorrend-alapú modell a kevertnél?}
 
-\subsection{Rendezési pontszám és megjelenített valószínűség}
-\label{sec:plan:score}
-% Külön score és probability; a felület valószínűséget mutat.
+% --- KÉPLETEK A 4.3.3-HOZ ------------------------------------------------------------
+\[
+  \Pr_{\mathrm{after}}(b \mid a) =
+  \frac{\text{azon incidensek száma, amelyekben } a \text{ után valamikor } b \text{ is előfordul}}
+       {\text{azon incidensek száma, amelyekben } a \text{ után még következik lépés}}
+\]
+\todo[inline]{KÉPLET KÖRÜLÖTTE -- a sorrend-modell alapja. HELYE: ott, ahol leírod, mit becsül a modell (a todo (2) pontja). A képlet szándékosan szavakkal írja a számlálót és a nevezőt, mert így olvasható; halmazjelöléssel ugyanez hosszabb és nehezebb. MIT MONDJ EL MELLETTE: (1) miért \enquote{valamikor később} (a közvetlen átmenetek túl ritkák: 848-ból 791 különböző pár, ebből 742 egyszeri); (2) hogy ez is előfordulási valószínűség, ezért keverhető a hibriddel. A RITKA ESETEK (visszalépés): közvetlenül a képlet után, szavakkal, a $n/(n+\kappa)$ súllyal (lásd a todo (3) pontját); a három szint képletét nem kell kiírni.}
 
-\subsection{Platformszűrés}
-\label{sec:plan:platform}
-% Felhasználói beállítás, a PRE platform kezelése.
+\[
+  \Pr_{\mathrm{after}}(t \mid O) = \frac{\sum_{o \in O} c(o)\, \Pr_{\mathrm{after}}(t \mid o)}{\sum_{o \in O} c(o)}
+\]
+\[
+  \Pr(t \mid O) = (1 - \gamma)\, \Pr_{\mathrm{hib}}(t \mid O) + \gamma\, \Pr_{\mathrm{after}}(t \mid O)
+\]
+\todo[inline]{KÉPLET KÖRÜLÖTTE -- több megfigyelés és a keverés. HELYE: a todo (4) és (5) pontjánál. AZ ELSŐ KÉPLET: minden megfigyelt technika ad egy becslést, és ezek a bizonyosság szerint súlyozva átlagolódnak (ugyanaz a gondolat, mint az együttes előfordulásnál); a megfigyelések sorrendje nem kell, az elemző halmazt ad meg. A MÁSODIK KÉPLET: ez a rendszer VÉGSŐ becslése, ezt rendezi és jeleníti meg; $\gamma = 0{,}5$, beágyazott leave-one-out-tal választva, mind a 38 esetben ugyanaz. Mondd ki, hogy ez a $\Pr(t \mid O)$ ugyanaz, amelyet a 4.3.1-ben célként kitűztél: így zárul be a kör.}
 
-% =====================================================================
-\section{Mitigációk és kritikus pontok}
-\label{sec:plan:mitigation}
-% kb. 1 oldal
-
-\subsection{Várhatóan blokkolt lépések}
-\label{sec:plan:blocked}
-% Mitigációnként a lefedett jelöltek valószínűségének összege, a teljes eloszlásra.
-
-\subsection{Következő és kimaradt lépések}
+\subsection{A javaslatok szétválasztása és szűrése}
 \label{sec:plan:nextmissed}
-% A két lista jelentése; miért nem a taktika-sorrend alapján számolunk (6. és 10. kísérlet).
+\label{sec:plan:score}
+\label{sec:plan:platform}
+% - Következő és kimaradt lépések: a jelölt legkésőbbi taktikája a legutóbb megfigyelthez képest;
+%   miért nem a taktika-sorrend szerint rendezünk (6. és 10. kísérlet).
+% - Rendezés a valószínűség szerint; a lift csak magyarázó érték (a lift szerinti rendezés zajos,
+%   3. kísérlet).
+% - Platformszűrés: felhasználói beállítás.
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.3.4 (kb. fél oldal, képlet nélkül). Ez az alszakasz azt írja le, mi történik a kiszámolt valószínűségekkel, mielőtt az elemző elé kerülnek: két listára válnak, rendeződnek és szűrődnek. (1) KÖVETKEZŐ VAGY KIMARADT LÉPÉS. A valószínűség azt mondja meg, része-e a technika az incidensnek (4.3.1), de az elemzőnek két külön kérdése van: mi jöhet még (ellene védekezni kell), és mi történhetett már észrevétlenül (azt keresni kell). A szabály: a \enquote{jelenlegi fázis} a megfigyelt technikák legkésőbbi taktikája; egy jelölt \enquote{következő}, ha a legkésőbbi taktikája nem korábbi ennél, különben \enquote{kimaradt}. PÉLDA A FUTÓ PÉLDÁBÓL: a megfigyelt Scheduled Task taktikái között a jogosultság-emelés a legkésőbbi, így az Ingress Tool Transfer (C2) következő lépés, a Visual Basic (végrehajtás) pedig kimaradt. ŐSZINTE KORLÁT, ezt mondd ki: ez a szétválasztás a taktika-sorrendre épül, amely nem idővonal (6. kísérlet, 4.3.3), tehát közelítés. A VALÓSZÍNŰSÉGBEN a sorrendet a sorrend-modell kezeli, a szétválasztás csak a MEGJELENÍTÉST szolgálja. A 10. kísérlet meg is mutatta a veszélyét: amikor a mitigációk csak a \enquote{következő} listát nézték, rosszabbak lettek egy statikus listánál (4.4). Továbbfejlesztés: egy fordított irányú modell ($\Pr_{\mathrm{before}}$) a kimaradt listához (5. vagy 6. fejezet). (2) RENDEZÉS: a valószínűség szerint. Két alternatívát mértél és elvetettél: a taktikai közelség szerinti súlyozást (6. kísérlet: már kis súlynál is romlik a pontosság) és a lift szerinti rendezést (3. kísérlet; ezt a 4.3.1-ben már leírtad, itt elég visszautalni). (3) SZŰRÉS A KÖRNYEZETRE. Az elemző megadhatja a környezetét egy 16 elemű katalógusból (pl. Windows-munkaállomások, Microsoft 365, VMware ESXi); a katalógus a termékneveket ATT\&CK-platformokra fordítja, mert az ATT\&CK elvont platformokat ismer (\enquote{Office Suite}), az elemző viszont termékeket. Ha megadta, kiesnek azok a jelöltek, amelyek egyik platformján sem futnak (a platform nélküli technikák maradnak). MIÉRT FELHASZNÁLÓI BEÁLLÍTÁS, és miért nem következteti ki a rendszer? A 9. kísérletben a megfigyelt technikákból kikövetkeztetett platform semmit nem szűrt, mert a technikák többsége több platformon fut (38-ból 19 esetben \enquote{Linux + Windows + macOS} jött ki); az elemző viszont tudja, mi van a hálózatán. A környezet a felismerést is segíti (4.5). (4) A TÁMADÓ ELŐKÉSZÜLETEI. A felderítés és az erőforrás-szerzés technikái (ATT\&CK-platformjuk csak \enquote{PRE}) sosem kerülnek a javaslatok közé: ezek a támadó saját rendszerein történnek, az elemző a saját hálózatán nem láthatja őket, így a javaslat nem volna használható. (5) A megfigyelt technikák és a szülőik kizárását a 4.3.1-ben már leírtad, itt nem kell megismételni. ELLENŐRZŐ KÉRDÉSEK: Miért kell két lista, ha egy valószínűség van? Mi alapján dől el, melyik listára kerül egy technika, és miért csak közelítés ez? Miért a valószínűség szerint rendezel, és mit mértél még? Miért nem következteti ki a rendszer a platformot? Miért nem javasol felderítési technikákat?}
 
 % =====================================================================
-\section{Technika-felismerés szövegből}
-\label{sec:plan:extraction}
-% kb. 2 oldal, folyamatábra. Forrás: ADR 0005
-
-\subsection{A „keresd meg, aztán válassz” megközelítés}
-\label{sec:plan:retrieveselect}
-% Kis modell nem emlékszik megbízhatóan ~700 azonosítóra -> jelöltlista keresésből.
-
-\subsection{Felbontás viselkedésekre}
-\label{sec:plan:decompose}
-% Az LLM egyszerű angol kifejezésekre bontja a leírást; felváltott jelöltlista.
-
-\subsection{Többnyelvű szemantikus keresés}
-\label{sec:plan:retrieval}
-% qwen3-embedding:0.6b, technika-leírások + eljárás-példák indexe.
-
-\subsection{Kiválasztás strukturált kimenettel}
-\label{sec:plan:select}
-% JSON-séma enum, a válasz ellenőrzése, visszaesés a keresés találataira.
-
-\subsection{Riasztások ATT\&CK-tagjei}
-\label{sec:plan:tags}
-% Technika-tagek modell nélkül, taktika-tagek tippként.
-
-% =====================================================================
-\section{Az eredmények indoklása}
+\section{Mitigációk és az eredmények indoklása}
+\label{sec:plan:mitigation}
+\label{sec:plan:blocked}
 \label{sec:plan:explain}
-% kb. 0,5 oldal
-% Miért nincs generált szöveg (F8. kísérlet), helyette strukturált indoklás:
-% modellenkénti hozzájárulás, lift, alátámasztó támadók, Attack Flow-bizonyíték,
-% blokkolt technikák.
+% kb. 1 oldal, alfejezetek nélkül:
+% - Kritikus védekezési pontok: mitigációnként a lefedett jelöltek valószínűségének összege
+%   (várhatóan blokkolt lépések), a teljes eloszlásra.
+% - Indoklás generált szöveg nélkül (F8. kísérlet): modellenkénti hozzájárulás, lift,
+%   alátámasztó támadók, Attack Flow-bizonyíték, blokkolt technikák.
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.4 (kb. 1 oldal, 1 képlet, alfejezetek nélkül, két bekezdéscsoport). ELSŐ RÉSZ: KRITIKUS VÉDEKEZÉSI PONTOK. A kérdés, amire felel: a sok valószínű lépés ellen hol érdemes védekezni? Az ATT\&CK minden mitigációhoz megadja, mely technikákat fékezi meg (a \texttt{MITIGATES} kapcsolat). A pontszám: $\mathrm{coverage}(m) = \sum_{t} \Pr(t \mid O)$ azokra a jelöltekre, amelyeket az $m$ mitigáció lefed. MIT JELENT EZ A SZÁM? Valószínűségek összege, vagyis a VÁRHATÓAN blokkolt támadói lépések száma: ha egy mitigáció három, egyenként 0,5 valószínűségű lépést fed le, várhatóan másfél lépést állít meg. HASONLAT: ha egy épületbe sok úton lehet bejutni, és mindegyiknek más az esélye, akkor nem a legnagyobb ajtót zárod be először, hanem azt a kulcsrendszert cseréled le, amely a legtöbb VALÓSZÍNŰ utat egyszerre zárja. A legnagyobb pontszámú mitigációk a kritikus védekezési pontok (a gráfon az első három kiemelve). FONTOS TERVEZÉSI DÖNTÉS, a mérés hozta (10. kísérlet): az összeg MINDEN jelöltre vonatkozik, a teljes eloszlásra és mindkét listára. Az első változat csak a \enquote{következő} lista első 20 jelöltjét számolta, és rosszabb lett egy statikus, mindig ugyanazt ajánló listánál. Két elvi hiba volt benne: (a) a \enquote{következő} lista a taktika-sorrendre épül, amely nem idővonal, így a valóban később jövő lépések egy része a \enquote{kimaradt} listára került; (b) a top 20-as vágás a sok kis valószínűséget lefedő, széles mitigációkat büntette. Ez jó történet a dolgozatba: mutatja, hogy a mérés javított a terven. Az eredmény egy mondatban, hivatkozással (\ref{sec:res:mitigation}): a javított számítással a top 5 mitigáció a támadás folytatásának 58\%-át fedi le, a statikus lista 46\%-át. MÁSODIK RÉSZ: AZ INDOKLÁS. Kiinduló terv volt, hogy a nyelvi modell szöveges magyarázatot ír (F7 követelmény), de a vak értékelésen (F8) mind a 12 lokálisan generált magyar szöveg elfogadhatatlan volt, és CPU-n percekig készült (\ref{sec:res:ext:blind}). Helyette az indoklás az algoritmus SAJÁT SZÁMAIBÓL áll, rögzített mondatsablonokba töltve, ezért determinisztikus, és nem állíthat többet a bizonyítéknál. HASONLAT: nem egy szakértő véleményét kapod, hanem az aktát a bizonyítékokkal. Mit lát az elemző egy jelöltnél: a valószínűség megoszlását a három modell között (hasonló támadók, együttes előfordulás, sorrend); hogy a 40 hasonló támadóból hány használja, és melyik a leghasonlóbb; melyik megfigyelt technikával fordul elő együtt a leggyakrabban; az Attack Flow-ban hány incidensben jött egy megfigyelt technika után; miért került a következő vagy a kimaradt listára; és a liftet. A hasonló támadóknál: a közös technikák és mindegyik hozzájárulása a hasonlósághoz (itt hasznos az IDF, lásd 4.3.2). A felismert technikáknál: a nyelvi modell legfeljebb 12 szavas indoklása, idézőjelben és a modellnek tulajdonítva, a keresési bizonyíték mellett; ez az egyetlen hely, ahol a modell szavai megjelennek. A mitigációknál: mely jelölteket blokkolja. EGY ŐSZINTE MEGJEGYZÉS: a sablonos mondatok angolok (a technikák nevei is angolok); ha a felület magyar, ezt érdemes egy félmondatban megindokolni. NE KERÜLJÖN BELE: a lefedettségi mérés táblázata (5.2.3), a vak értékelés részletei (5.3). ELLENŐRZŐ KÉRDÉSEK: Mit jelent a lefedettség száma, és miért valószínűségek összege? Miért minden jelöltet számolsz, és mi volt a baj az első változattal? Miért nem a nyelvi modell írja az indoklást? Miért nem állíthat többet a sablonos indoklás a bizonyítéknál? Hol jelennek meg mégis a modell szavai, és miért ott?}
+
+\[
+  \mathrm{coverage}(m) = \sum_{t \,\in\, J(m)} \Pr(t \mid O)
+\]
+\todo[inline]{KÉPLET KÖRÜLÖTTE -- a mitigáció lefedettsége (4.4, első rész). $J(m)$: azok a jelöltek (mindkét listáról), amelyeket az $m$ mitigáció lefed az ATT\&CK \texttt{MITIGATES} kapcsolata szerint. HELYE: ahol a kritikus pontokat definiálod. MIT MONDJ EL MELLETTE: hogy ez a VÁRHATÓAN blokkolt lépések száma (valószínűségek összege = várható érték), és hogy MINDEN jelöltre összegez, nem csak a lista elejére (10. kísérlet). A $J(m)$ és a $\mathrm{coverage}(m)$ a jelöléstáblázatban már szerepel; a szövegben az első előfordulásnál egy félmondattal vezesd be.}
+
+% =====================================================================
+\section{Technikafelismerés szövegből}
+\label{sec:plan:extraction}
+% kb. 1,5 oldal, folyamatábra (a mérések az 5. fejezetben). Forrás: ADR 0005, 0006
+
+\subsection{A „keresd meg, aztán válassz” folyamat}
+\label{sec:plan:retrieveselect}
+\label{sec:plan:decompose}
+\label{sec:plan:retrieval}
+\label{sec:plan:select}
+% - Miért: kis modell nem emlékszik megbízhatóan ~700 azonosítóra -> jelöltlista keresésből.
+% - Felbontás egyszerű angol lépésmondatokra; lépésenkénti keresés, felváltott jelöltlista.
+% - Kiválasztás strukturált kimenettel (JSON-séma enum), a válasz ellenőrzése, visszaesés a
+%   keresés találataira. A keresési index adatai: 3.6. szakasz.
+\input{images/felismeres.tex}
+\todo[inline]{ÁBRA KÖRÜLÖTTE -- \az{\ref{fig:plan:extraction}}.~ábra (a felismerés folyamata). Ez a 4.5.1 gerince: hivatkozz rá a bekezdés elején, és a szöveg kövesse az ábra számozását (1.~felbontás, 2.~keresés, 3.~kiválasztás). Amit az ábra NEM tud elmondani, és ezért a szövegre marad: MIÉRT van így (miért nem kéri a rendszer egyszerűen a modelltől az azonosítókat; miért egyszerű mondatok, technikanév nélkül; miért lépésenként keres) -- ezeket a lenti ELŐLEKTORÁLÁS todo írja le. Az ábra három részletére érdemes külön rámutatni: (a) a narancssárga dobozok a két modellhívás, ezért lassú a folyamat; (b) a tagek útja megkerüli a modellt (4.5.2); (c) a szaggatott tartalék út az ember-dönt elvhez kapcsolódik: a rendszer akkor is ad valamit, ha a modell nem elérhető, de jelöli, hogy az csak keresési találat.}
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.5.1 (kb. 1 oldal a folyamatábrával; a 4.5 egésze kb. 1,5 oldal). A 4.5 bevezetőjébe 1--2 mondat: ez a rész a rangsor BEMENETÉT állítja elő, ezért került a rangsor után; a mérései az 5.3-ban vannak. (1) MIÉRT NEM ELÉG MEGKÉRDEZNI A MODELLT? Egy kis, lokális nyelvi modell nem emlékszik megbízhatóan a kb. 700 technika azonosítójára: ha fejből kéred, gyakran kitalál vagy elcserél egyet. A tisztán keresésen alapuló megoldás pedig pontatlan (az első találat csak 17\%-ban helyes, F1). A megoldás a kettő kombinációja. HASONLAT: a modellnek nem kell fejből felidéznie a választ (nyílt kérdés), elég egy rövid listából kiválasztania (feleletválasztós teszt); a listát a keresés állítja össze. (2) A HÁROM LÉPÉS. (a) FELBONTÁS: a modell a leírást legfeljebb 5 egyszerű angol mondatra bontja (mit csinált a támadó: eszköz, protokoll, célpont), technikanév NÉLKÜL; magyar szöveget előbb lefordít (4.5.2). Miért nem kér technikanevet? Mert a kis modell rossz szakkifejezést választ, az illesztést a keresés jobban végzi (F3). Miért bont lépésekre? Mert egy incidens több technikából áll, és egy összefoglaló elmossa őket: a lépésenkénti felbontás a pontos találatot 10\%-ról 33\%-ra emelte (F2), és magyar szövegen az elhagyása szignifikánsan ront (F7). (b) KERESÉS: lépésenként egy szemantikus (embedding-alapú) keresés a technikák szövegei között (leírások és technikánként legfeljebb 5 ATT\&CK-eljáráspélda, \ref{sec:data:texts}), többnyelvű modellel (\texttt{qwen3-embedding:0.6b}). A 15 jelölt felváltva kerül ki a lépések kereséseiből, hogy egyik lépés se szoruljon ki. Ha az elemző megadta a környezetet, a más platformú technikák nem lehetnek jelöltek. (c) KIVÁLASZTÁS: a modell a jelöltek közül választ, mindegyikhez bizonyossággal és egy legfeljebb 12 szavas indoklással. A kimenetet egy JSON-séma köti, amelynek az \texttt{enum}-ja csak a jelöltek azonosítóit engedi, ezért a modell nem tud kitalálni azonosítót; a választ a rendszer ellenőrzi is. A riasztás taktika-tagjei és a környezet terméknevei tippként kerülnek a kérdésbe. (3) HA VALAMI NEM SIKERÜL: ha a modell nem elérhető vagy hibás választ ad, a keresés legjobb találatai jelennek meg, jelölve; a nem kiválasztott közeli jelöltek javaslatként látszanak, és egy kattintással felvehetők. Ez köti össze a felismerést az ember-dönt elvvel (4.1). (4) IDŐ: két modellhívás, lokálisan kb. 30--70 s, ezért van folyamatjelző és leállítás (4.2). ÁBRA: egy folyamatábra (szöveg $\rightarrow$ felbontás $\rightarrow$ lépésenkénti keresés $\rightarrow$ 15 jelölt $\rightarrow$ kiválasztás $\rightarrow$ felismert technikák és javaslatok); ha kéred, elkészítem. NE KERÜLJÖN BELE: a modellek összehasonlítása és a mérési számok részletei (5.3), az index felépítése (3.5). ELLENŐRZŐ KÉRDÉSEK: Miért nem kéri a rendszer egyszerűen a modelltől az azonosítókat? Mi a felbontás szerepe, és miért nem kér technikanevet? Hogyan akadályozza meg a rendszer, hogy a modell kitaláljon egy azonosítót? Mi történik, ha a modell nem elérhető? Miért lassú a felismerés, és ennek mi a következménye a felületen?}
+
+\subsection{Nyelv és tagek}
+\label{sec:plan:tags}
+\label{sec:plan:language}
+% - Nyelv szerinti út (ADR 0006): magyar szöveg fordítással, angol fordítás nélkül (F11).
+% - A riasztás tagjei modell nélkül (részletesen: 3.6.2), a taktika-tagek tippként.
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.5.2 (kb. fél oldal). Két rövid téma: a nyelv és a tagek. (1) NYELV. Az elemzők magyarul is írnak, a technikák szövegei viszont angolok, és a kis modell angolul pontosabb. A rendszer egy egyszerű szabállyal dönti el, magyar-e a szöveg (a magyar ékezetes betűk és a gyakori magyar szavak aránya). Magyar szövegnél a felbontás előbb lefordít angolra, és a keresés az eredeti szöveggel és a fordítással is fut; angol szövegnél a fordítás kimarad. MIÉRT NE FORDÍTSON MINDIG? Angol szöveget fordítani felesleges: az F11 szerint a fordítás elhagyása angolon nem rontott (az első választás 8 vs.\ 7 helyes, $p = 1{,}0$), viszont a medián idő 17\%-kal csökkent. KÉTES ESETBEN (pl. magyar jegyzet angol logsorokkal) magyarnak veszi, mert a fordító út az angolt is kezeli, fordítva nem; ez egy szép, egyszerűen megindokolható tervezési döntés. A felület ugyanezzel a szabállyal, gépelés közben jelzi a nyelvet, és magyar szövegnél figyelmeztet, hogy ez lassabb és kevésbé pontos (5.3). A két szabályt (a böngészőben és a szerveren) közös tesztesetek tartják egyezésben; ez a megvalósítás részlete, ide legfeljebb fél mondat. (2) TAGEK. A riasztások gyakran már tartalmaznak ATT\&CK-tageket (pl. \texttt{attack.t1059.001}), ezeket a rendszer nyelvi modell NÉLKÜL olvassa ki, és teljes bizonyossággal veszi fel, mert ezek a riasztás állításai, nem találgatás (\ref{sec:data:texts:tags}). A felületen az elemző tageket legördülő listából is választhat, így nem kell ismernie a formátumot. A TAKTIKA-tagek (pl. \enquote{végrehajtás}) nem technikák, ezért nem kerülnek a megfigyeltek közé, csak tippként a kiválasztás kérdésébe. Az ismeretlen tagekről (pl. régebbi ATT\&CK-kiadás azonosítója) a felület szól. MIÉRT JÓ EZ? Ha az elemző már tudja a technikát, nem kell várnia a lassú felismerésre, és nem kell kockáztatnia, hogy a modell téved. NE KERÜLJÖN BELE: a nyelvszabály pontos küszöbei, a fordítás promptja. ELLENŐRZŐ KÉRDÉSEK: Miért fordít a rendszer magyar szövegnél, és miért nem angolnál? Mit tesz kétes esetben, és miért éppen azt? Miért teljes bizonyosságú egy tag? Mi a különbség a technika-tag és a taktika-tag kezelése között, és miért?}
+
+% =====================================================================
+\section{Megvalósítás}
+\label{sec:plan:implementation}
+\label{ch:impl}
+% kb. 1,5 oldal. Korábban külön fejezet volt (impl.tex); a régi címkék megmaradtak.
+
+\subsection{Munkamegosztás és MI-támogatás}
+\label{sec:impl:ai}
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.6.1 (kb. fél oldal). Ez a bekezdés a dolgozat hitelességéhez fontos, ezért pontosan és tárgyilagosan fogalmazz. MI KELL BELE: (1) A munkamegosztás: a problémafelvetés, a követelmények, az architektúra és a módszerek (rangsorolás, sorrend-modell, felismerési folyamat), a kísérletek megtervezése, az eredmények értelmezése és a döntések a te munkád; ezekben MI-asszisztenssel konzultáltál. A kódot egy MI-alapú kódoló asszisztens (Claude Code, Anthropic) írta meg a tervek alapján. (2) Hogyan tartottad kézben: rögzített munkafolyamat (a repó CLAUDE.md fájlja): minden funkció előtt rövid terv, amelyet jóváhagytál; kis, áttekinthető változtatások; minden kódot jóváhagytál; az algoritmikus kódhoz tesztek tartoznak, és le is futnak (a végén kb. 210 backend- és 50 frontendteszt); minden architekturális döntés ADR-ben, minden mérés és buktató naplóban (docs/experiments.md, docs/megfontolasok.md); commit csak jóváhagyás után. (3) Mi következik ebből a dolgozatra: a fejezet a tervezésre és a módszerekre koncentrál; a megvalósításból csak az szerepel, ami a módszerek megértéséhez vagy a mérések megismételhetőségéhez kell. (4) Utalás a hivatalos nyilatkozatra, ha az egyetem MI-használati nyilatkozatot kér (a \enquote{ai mondat mehet a nyilatkozatba} jelölések is ide kapcsolódnak: a szöveg MI-segítséggel lektorált részeit is ott érdemes feltüntetni). ELLENŐRIZD: a szakod és az ELTE IK aktuális szabályait az MI-eszközök használatáról és annak jelöléséről (szakdolgozati útmutató, témavezető). KÉRDÉSEK: Ha a bíráló megkérdezi, mi a te hozzájárulásod, mit mondasz? Honnan tudod, hogy a kód azt csinálja, amit terveztél (tesztek, mérések, átnézés)?}
+
+\subsection{Technológiák és felépítés}
+\label{sec:impl:stack}
+\label{sec:impl:backend}
+\label{sec:impl:ingest}
+\label{sec:impl:analysis}
+\label{sec:impl:extraction}
+\label{sec:impl:service}
+\label{sec:impl:interfaces}
+\label{sec:impl:api}
+\label{sec:impl:security}
+\label{sec:impl:testing}
+% kb. 0,75 oldal, egy táblázat + 2 rövid bekezdés:
+% - Táblázat: komponens - technológia - indok (Python + FastAPI + Pydantic, Neo4j (Docker),
+%   Ollama (qwen3:4b, qwen3-embedding:0.6b), React + TypeScript +
+%   Vite, Cytoscape.js; ADR 0001, 0003).
+% - A 3. fejezetből ide kerülő betöltési részletek röviden: verzió-ellenőrzés, a két menet,
+%   MERGE (idempotens betöltés), a két Attack Flow-formátum, újratöltés előtti törlés.
+% - REST API egy mondatban; a lépésenkénti visszajelzés és a leállítás (a kapcsolat bontása a
+%   modellhívást is megszakítja).
+% - Biztonság és adatvédelem: csak 127.0.0.1, Host-fejléc ellenőrzése, CSP; minden
+%   modellhívás lokális; naplózás az incidens szövege nélkül (végponttól végpontig tesztelve).
+% - Tesztelés: egységtesztek, végponttól végpontig tartó tesztek (leállítás valódi szerveren,
+%   adatvédelem), komponenstesztek; számokkal.
+\begin{table}[htbp]
+	\centering
+	\caption{A rendszer technológiái és választásuk indoka}
+	\label{tab:impl:stack}
+	\small
+	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{6.0cm}|}
+		\hline
+		\textbf{Komponens} & \textbf{Technológia} & \textbf{Miért} \\
+		\hline
+		Háttérrendszer & Python, FastAPI, Pydantic & az MI- és adatfeldolgozó eszközök Pythonban a legérettebbek; a Pydantic rögzíti az API szerződését \\
+		Adatbázis & Neo4j (Docker-konténerben) & gráf alakú adat, két forrás egy modellben (\ref{sec:plan:storage}.~szakasz) \\
+		Nyelvi modellek & Ollama: \texttt{qwen3:4b}, \texttt{qwen3-embedding:0.6b} & lokális futás (\ref{sec:plan:interface}.~szakasz); a választást a mérések indokolják (\ref{sec:res:extraction}.~szakasz) \\
+		Felület & React, TypeScript, Vite & típusos, komponensekre bontott felület \\
+		Gráf & Cytoscape.js & rugalmas stílusozás, a taktika-oszlopok saját elrendezése \\
+		Tesztelés & pytest, Vitest, Testing Library & a háttérrendszer és a felület tesztjei \\
+		\hline
+	\end{tabular}
+\end{table}
+\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:impl:stack}}.~táblázat (technológiák). A táblázat az ADR 0001 és 0003 döntéseit foglalja össze; a \enquote{Miért} oszlop a lényeg, mert a bíráló nem azt kérdezi, mit használtál, hanem hogy miért. A SZÖVEGBEN: egy mondattal vezesd be (a választások két szempontot követtek: a lokális futást és azt, hogy az MI-eszközök Pythonban a legérettebbek), és ne ismételd meg a táblázat sorait. Ha a táblázat fölöslegesen hosszú, a \enquote{Tesztelés} sor elhagyható, mert a tesztekről a szövegben úgyis számokkal írsz. ELLENŐRIZD: a Vite és a Testing Library nevét és szerepét, ha a bíráló rákérdez.}
+
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.6.2 (kb. 0,75 oldal: egy táblázat és két rövid bekezdés). Mivel a kódot nem te írtad (4.6.1), ez a rész nem a kód leírása, hanem annak bemutatása, MIBŐL épül a rendszer és MIÉRT abból, valamint hogy honnan tudod, hogy jól működik. (1) TÁBLÁZAT (ha kéred, elkészítem): komponens -- technológia -- indok. Backend: Python, FastAPI, Pydantic (az MI- és adatfeldolgozó eszközök Pythonban a legérettebbek; a Pydantic rögzíti az API szerződését). Adatbázis: Neo4j Dockerben (gráf alakú adat, 4.2). Nyelvi modellek: Ollama, \texttt{qwen3:4b} és \texttt{qwen3-embedding:0.6b} (lokális futás, 4.1.3; a választást az 5.3 mérései indokolják). Felület: React, TypeScript, Vite, a gráfhoz Cytoscape.js (rugalmas stílusozás, a kill-chain oszlopok elrendezése). Forrás: ADR 0001, 0003. (2) BETÖLTÉS, a 3. fejezetből ide átkerülő részletek, röviden: a betöltő ellenőrzi az ATT\&CK verzióját; idempotens (újra futtatva nem duplikál); az Attack Flow két fájlformátumát is kezeli. Egy-két mondat elég. (3) BIZTONSÁG ÉS ADATVÉDELEM (egy SOC-eszköznél ez fontos, és jó pont): a szerver csak a saját gépről érhető el (\texttt{127.0.0.1}), a Host-fejlécet ellenőrzi, a felület szigorú tartalombiztonsági szabályzattal (CSP) fut; minden modellhívás lokális; a napló sosem tartalmazza az incidens szövegét, és ezt teszt is ellenőrzi. A felismerés leállításakor a háttérben futó modellhívás is megszakad. (4) TESZTELÉS, számokkal: kb. 210 backendteszt (egységtesztek az algoritmusokra; végponttól végpontig tartó tesztek valódi szerverrel, pl. a leállításra és arra, hogy a szöveg nem kerül a naplóba) és kb. 60 frontendteszt (komponensek, a folyamatjelzés feldolgozása, a nyelvszabály közös esetei). ELLENŐRIZD a végén a pontos számokat (\texttt{pytest}, \texttt{vitest}). Ez válasz a 4.6.1 kérdésére: honnan tudod, hogy a kód azt csinálja, amit terveztél? NE KERÜLJÖN BELE: kódrészletek, fájlnevek listája, az API végpontjainak felsorolása. ELLENŐRZŐ KÉRDÉSEK: Miért Python és nem egy nyelv az egész? Mitől biztonságos, hogy az incidens leírása nem kerül ki a gépről, és nem kerül a naplóba? Honnan tudod, hogy a kód azt csinálja, amit terveztél?}
+
+\subsection{A felhasználói felület}
+\label{sec:impl:ui}
+\label{sec:impl:ui:input}
+\label{sec:impl:ui:graph}
+\label{sec:impl:ui:platform}
+% kb. fél oldal, 1-2 képernyőkép. Egy oszlop a munka sorrendjében: szöveg és
+% tagek, opcionális környezet, megfigyelt technikák, majd az eredmények (kill-chain gráf,
+% kritikus mitigációk, indoklások).
+\begin{figure}[htbp]
+	\centering
+	\fbox{\parbox[c][5cm][c]{0.9\textwidth}{\centering
+		\textbf{IDE JÖN A KÉPERNYŐKÉP}\\[4pt]
+		a futó példa (\ref{sec:plan:scenario}.~szakasz) eredménye: összefoglaló sor, gráf, következő lépések}}
+	\caption{A felhasználói felület a futó példa eredményével}
+	\label{fig:impl:ui}
+\end{figure}
+\todo[inline]{ÁBRA KÖRÜLÖTTE -- \az{\ref{fig:impl:ui}}.~ábra (képernyőkép, HELYŐRZŐ). A képernyőképet még nem lehet elkészíteni, mert a felületen még látszik a felhős modellválasztó (lásd lent). TEENDŐ: (1) a modellválasztó kivétele a kódból (szólj, és megtervezem); (2) a futó példa lefuttatása a felületen (a négy tag és a Windows-munkaállomás környezet); (3) egy kép a gráfról és az összefoglaló sorról, és ha belefér, egy második a táblázatokról kinyitott indoklással. MIT MONDJ EL RÓLA: mutass rá a gráf olvasására (oszlopok = taktikák a kill chain sorrendjében; a csomópont mérete = valószínűség; szaggatott = kimaradt lépés; rombusz = mitigáció, kiemelve a kritikus), és arra, hol látszik az indoklás. Ne írd le a felület minden elemét, a kép magáért beszél; a szöveg azt mondja el, MIÉRT így néz ki (lásd a lenti todo-t).}
+
+\todo[inline]{ELŐLEKTORÁLÁS -- 4.6.3 (kb. fél oldal, 1--2 képernyőkép). Ez a rész a 4.1.1 forgatókönyvét mutatja meg a valódi felületen; ne ismételd meg a forgatókönyvet, hanem azt emeld ki, milyen FELÜLETI DÖNTÉSEK szolgálják az elemzőt. (1) EGY OSZLOP, A MUNKA SORRENDJÉBEN: bevitel (szöveg vagy tagek legördülő listából, opcionális környezet), a megfigyelt technikák szerkeszthető listája a közeli javaslatokkal és a \enquote{Miért ezek?} indoklással, majd az eredmény. Miért egy oszlop? Az elemző fentről lefelé haladva minden lépésen végigmegy, és semmi nem marad ki. (2) VISSZAJELZÉS: a lassú felismerésnél folyamatjelző és leállítás; a gyors elemzés minden módosításra magától újrafut, és a felület kiírja, mi változott (pl. hozzáadott technika, új jelöltek), az új sorokat és gráfcsomópontokat pedig kiemeli. Ez a második egy menet közbeni tanulság volt: az automatikus újraelemzés eleinte láthatatlan maradt, és az elemző azt hitte, a módosítás hatástalan. (3) AZ EREDMÉNY: egy összefoglaló sor (jelenlegi fázis, legvalószínűbb lépés, legfontosabb védekezési pont); a gráf a taktikák oszlopaiban (kill-chain sorrend), ahol a csomópont mérete a valószínűség, a kimaradt lépések szaggatottak, a mitigációk rombuszok, a kritikus pontok kiemeltek; a táblázatok kattintásra kinyíló indoklással; a hasonló ismert támadók. (4) KÉPERNYŐKÉP: legjobb a futó példa (4.1.1) eredménye, egy kép a gráfról és egy a táblázatokról. FIGYELEM: a felületen MÉG LÁTSZIK a felhős modellválasztó (a kódból még nincs kivéve); a képernyőkép előtt vagy vegyük ki a kódból, vagy úgy vágd a képet, hogy ne látsszon, különben ellentmond a 4.1.2-nek. NE KERÜLJÖN BELE: a komponensek kódszintű leírása, a színkódok részletei. ELLENŐRZŐ KÉRDÉSEK: Miért egy oszlopban, a munka sorrendjében van minden? Honnan tudja az elemző, hogy a módosítása hatott? Mit jelent a gráfon egy csomópont mérete és a szaggatott keret? Hol látja az elemző, miért javasolja a rendszer, amit javasol?}

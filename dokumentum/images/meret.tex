@@ -1,0 +1,55 @@
+% A mintatár méretének hatása (11. kísérlet). Generálva: ranking_flow_size.csv,
+% ranking_early_size.csv. Beillesztés: \input{images/meret.tex}
+\definecolor{c2A78D6}{HTML}{2A78D6}
+\definecolor{cEB6834}{HTML}{EB6834}
+\definecolor{c1BAF7A}{HTML}{1BAF7A}
+\begin{figure}[htbp]
+	\centering
+	\begin{minipage}[t]{0.49\textwidth}
+		\begin{tikzpicture}
+	\begin{axis}[
+		width=\linewidth, height=5.4cm, title={Valós incidensek (flow)}, title style={font=\small},
+		xmode=log, xtick={10,25,50,100}, xticklabels={10,25,50,100},
+		xlabel={a mintatár mérete (\%)}, ylabel={P@10}, ymin=0.08, ymax=0.2,
+		axis lines*=left, ymajorgrids, grid style={black!12},
+		tick label style={font=\footnotesize}, label style={font=\small},
+		legend style={font=\footnotesize, draw=none, fill=white, fill opacity=0.85, text opacity=1}, legend pos=north west, legend cell align=left,
+		y tick label style={/pgf/number format/.cd, fixed, fixed zerofill, precision=2, use comma},
+	]
+		\addplot[color=c2A78D6, mark=*, solid, thick, mark size=2pt,
+			error bars/.cd, y dir=both, y explicit] coordinates {(10,0.1474) +- (0,0.0087) (25,0.1574) +- (0,0.0111) (50,0.1532) +- (0,0.0034) (100,0.1605) +- (0,0.0000)};
+\addplot[color=cEB6834, mark=square*, dashed, thick, mark size=2pt,
+			error bars/.cd, y dir=both, y explicit] coordinates {(10,0.1137) +- (0,0.0057) (25,0.1179) +- (0,0.0099) (50,0.1158) +- (0,0.0056) (100,0.1289) +- (0,0.0000)};
+\addplot[color=c1BAF7A, mark=triangle*, dotted, thick, mark size=2pt,
+			error bars/.cd, y dir=both, y explicit] coordinates {(10,0.1042) +- (0,0.0084) (25,0.1137) +- (0,0.0057) (50,0.1095) +- (0,0.0061) (100,0.1079) +- (0,0.0000)};
+	\end{axis}
+\end{tikzpicture}
+	\end{minipage}\hfill
+	\begin{minipage}[t]{0.49\textwidth}
+		\begin{tikzpicture}
+	\begin{axis}[
+		width=\linewidth, height=5.4cm, title={Szimulált felosztás (early)}, title style={font=\small},
+		xmode=log, xtick={10,25,50,100}, xticklabels={10,25,50,100},
+		xlabel={a mintatár mérete (\%)}, ylabel={P@10}, ymin=0.3, ymax=0.46,
+		axis lines*=left, ymajorgrids, grid style={black!12},
+		tick label style={font=\footnotesize}, label style={font=\small},
+		legend style={font=\footnotesize, draw=none, fill=white, fill opacity=0.85, text opacity=1}, legend pos=north west, legend cell align=left,
+		y tick label style={/pgf/number format/.cd, fixed, fixed zerofill, precision=2, use comma},
+	]
+		\addplot[color=c2A78D6, mark=*, solid, thick, mark size=2pt,
+			error bars/.cd, y dir=both, y explicit] coordinates {(10,0.3708) +- (0,0.0083) (25,0.3809) +- (0,0.0029) (50,0.3943) +- (0,0.0024) (100,0.3957) +- (0,0.0024)};
+		\addlegendentry{Hibrid + sorrend-modell}
+\addplot[color=cEB6834, mark=square*, dashed, thick, mark size=2pt,
+			error bars/.cd, y dir=both, y explicit] coordinates {(10,0.3410) +- (0,0.0120) (25,0.3611) +- (0,0.0075) (50,0.3793) +- (0,0.0052) (100,0.3864) +- (0,0.0016)};
+		\addlegendentry{Hibrid}
+\addplot[color=c1BAF7A, mark=triangle*, dotted, thick, mark size=2pt,
+			error bars/.cd, y dir=both, y explicit] coordinates {(10,0.3284) +- (0,0.0113) (25,0.3487) +- (0,0.0038) (50,0.3556) +- (0,0.0063) (100,0.3586) +- (0,0.0021)};
+		\addlegendentry{Popularitás}
+	\end{axis}
+\end{tikzpicture}
+	\end{minipage}
+	\caption{A rangsor pontossága (P@10) a mintatár méretének függvényében. A ritkítás csak
+		az ATT\&CK-mintatárat érinti, a sorrend-modell tanítóadata (Attack Flow) változatlan. A
+		hibasáv a véletlen ritkítások szórása (flow: 5, early: 3 futás); 100\%-nál nincs ritkítás.}
+	\label{fig:res:size}
+\end{figure}

@@ -1,0 +1,26 @@
+% A popularitáshoz mért P@10-különbség 95%-os bootstrap konfidencia-intervallummal (8. kísérlet).
+% Generálva: ranking_flow_sequence_ci.csv. Beillesztés: \input{images/sorrend_ci.tex}
+\definecolor{c2A78D6}{HTML}{2A78D6}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}
+	\begin{axis}[
+		width=0.62\textwidth, height=6.2cm,
+		xlabel={$\Delta$P@10 a popularitáshoz képest}, xmin=-0.04, xmax=0.13,
+		ytick={0,...,6}, yticklabels={{Csak sorrend, $\gamma$ = 1},{Hibrid + sorrend, $\gamma$ = 0,75},{\textbf{Hibrid + sorrend, $\gamma$ = 0,5}},{Hibrid + sorrend, $\gamma$ = 0,25},{Hibrid},{Együttes előfordulás},{kNN}}, enlarge y limits=0.08,
+		y tick label style={font=\footnotesize}, ytick style={draw=none},
+		tick label style={font=\footnotesize}, label style={font=\small},
+		axis lines*=left, xmajorgrids, grid style={black!12},
+		x tick label style={/pgf/number format/.cd, fixed, precision=2, use comma},
+	]
+		\draw[black!60, thick] (axis cs:0,-1) -- (axis cs:0,7);
+		\addplot[only marks, mark=*, mark size=2.2pt, color=c2A78D6, thick,
+			error bars/.cd, x dir=both, x explicit] coordinates {(0.0605,0) += (0.0395,0) -= (0.0421,0) (0.0711,1) += (0.0289,0) -= (0.0290,0) (0.0526,2) += (0.0237,0) -= (0.0237,0) (0.0237,3) += (0.0210,0) -= (0.0211,0) (0.0211,4) += (0.0263,0) -= (0.0237,0) (0.0132,5) += (0.0210,0) -= (0.0211,0) (0.0158,6) += (0.0342,0) -= (0.0316,0)};
+	\end{axis}
+	\end{tikzpicture}
+	\caption{A rangsor pontosságának különbsége a popularitáshoz képest valós incidenseken
+		(38 Attack Flow-incidens, P@10), 95\%-os páros bootstrap konfidencia-intervallummal. Ahol
+		az intervallum metszi a 0-t, a különbség nem kimutatható: sorrend-modell nélkül egyik
+		módszernél sem az.}
+	\label{fig:res:sequence:ci}
+\end{figure}

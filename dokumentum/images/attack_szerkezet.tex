@@ -1,0 +1,49 @@
+% Az ATT&CK szerkezete a Kerberoasting példáján (valódi v20.0 adatok, a betöltött tudásgráfból).
+% Beillesztés: \input{images/attack_szerkezet.tex}
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[
+		font=\small,
+		lvl/.style={
+			draw=blue!60!black, fill=blue!8, rounded corners=3pt, thick,
+			align=center, inner sep=3pt, text width=4.3cm, minimum height=1.05cm
+		},
+		side/.style={
+			draw=black!70, fill=black!5, rounded corners=3pt, thick,
+			align=center, inner sep=3pt, text width=4.6cm, minimum height=1.05cm
+		},
+		down/.style={-{Stealth[length=2mm]}, thick, blue!60!black},
+		rel/.style={-{Stealth[length=2mm]}, thick, black!60},
+		lbl/.style={font=\scriptsize\ttfamily, fill=white, inner sep=1.5pt},
+		head/.style={font=\scriptsize, text=black!60, anchor=east},
+	]
+	\newcommand{\tid}[1]{\texttt{\footnotesize #1}}
+
+	% --- A hierarchia (bal oszlop) --------------------------------------------
+	\node[lvl] (tac) at (0, 0) {\tid{TA0006}\\Credential Access\\{\scriptsize\color{black!60}(a támadó célja)}};
+	\node[lvl, below=0.75cm of tac] (tech) {\tid{T1558}\\Steal or Forge Kerberos Tickets};
+	\node[lvl, below=0.75cm of tech] (sub) {\tid{T1558.003}\\Kerberoasting};
+	\node[lvl, below=0.75cm of sub, fill=white, dashed] (proc)
+		{eljárás-példa: rövid szöveg arról, hogyan használta egy csoport vagy szoftver};
+	\draw[down] (tac) -- (tech);
+	\draw[down] (tech) -- (sub);
+	\draw[down, dashed] (sub) -- (proc);
+
+	\node[head] at ([xshift=-0.25cm]tac.west) {taktika};
+	\node[head] at ([xshift=-0.25cm]tech.west) {technika};
+	\node[head] at ([xshift=-0.25cm]sub.west) {altechnika};
+	\node[head] at ([xshift=-0.25cm]proc.west) {eljárás};
+
+	% --- Kapcsolatok (jobb oszlop) --------------------------------------------
+	\node[side] (grp) at (6.6, -1.85) {\textbf{Csoportok}\\FIN7, Indrik Spider, Wizard Spider, \ldots};
+	\node[side, below=0.5cm of grp] (sw) {\textbf{Szoftverek}\\Rubeus, Impacket, Empire, \ldots};
+	\node[side, below=0.5cm of sw] (mit) {\textbf{Mitigációk}\\Password Policies, Privileged Account Management, \ldots};
+	\draw[rel] (grp.west) -- node[lbl, above] {uses} (sub.north east);
+	\draw[rel] (sw.west) -- node[lbl, above] {uses} (sub.east);
+	\draw[rel] (mit.west) -- node[lbl, below] {mitigates} (sub.south east);
+	\end{tikzpicture}
+	\caption{Az ATT\&CK szerkezete a Kerberoasting példáján: a taktika a támadó célja, a technika
+		és az altechnika a módszer, az eljárás-példa egy konkrét használat leírása. A technikához
+		csoportok, szoftverek és mitigációk kapcsolódnak (az ATT\&CK v20.0 adatai alapján).}
+	\label{fig:lit:attack}
+\end{figure}
