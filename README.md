@@ -56,14 +56,24 @@ Az első indításkor a backend kiszámolja a technika-leírások és eljárás-
 
 ## Futtatás
 
-```powershell
-# Backend (backend/ mappából)
-.\.venv\Scripts\python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
+Az Ollamának futnia kell. Minden egyben, egy terminálban (frontend/ mappából):
 
-# Felület (frontend/ mappából)
-npm install
-npm run dev        # http://127.0.0.1:5173
+```powershell
+npm install        # egyszer
+npm run start      # Neo4j + backend + felület: http://127.0.0.1:5173
 ```
+
+A Ctrl+C a backendet és a felületet is leállítja, a Neo4j fut tovább (`docker compose stop`).
+Külön-külön (frontend/ mappából):
+
+```powershell
+npm run neo4j      # docker compose up -d
+npm run backend    # uvicorn a backend/.venv Pythonjával, 127.0.0.1:8000
+npm run dev        # csak a felület
+```
+
+A `backend` script a Windows-os venv-útvonalat használja; Linuxon és macOS-en a backendet a
+`backend/` mappából kell indítani: `.venv/bin/python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000`.
 
 ### Napló
 

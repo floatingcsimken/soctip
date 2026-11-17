@@ -7,7 +7,10 @@ import { FRAME_HEADERS, cspPlugin } from './csp.ts'
 export default defineConfig({
   plugins: [react(), cspPlugin()],
   server: {
-    // 127.0.0.1 instead of localhost: avoids the ~2 s IPv6 fallback on Windows
+    // 127.0.0.1 instead of localhost: on Windows localhost resolves to ::1 first, so
+    // the dev server would listen on IPv6 only and the proxy would wait ~2 s for the
+    // IPv4 fallback
+    host: '127.0.0.1',
     proxy: { '/api': 'http://127.0.0.1:8000' },
     headers: FRAME_HEADERS,
   },
