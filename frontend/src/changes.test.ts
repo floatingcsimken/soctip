@@ -23,7 +23,7 @@ describe('diffAnalysis', () => {
     const change = diffAnalysis(null, BEFORE.input, BEFORE.result)
     expect(change.first).toBe(true)
     expect(freshIds(change).size).toBe(0)
-    expect(describeChange(change, 2)).toBe('Elemzés kész: 2 megfigyelt technika.')
+    expect(describeChange(change, 2)).toBe('Analysis done: 2 observed techniques.')
   })
 
   it('finds the added technique and the new candidates of both lists', () => {
@@ -37,7 +37,7 @@ describe('diffAnalysis', () => {
     expect(change.removed).toEqual([])
     expect(change.newCandidates).toEqual(['T1082', 'T1059.003'])
     expect([...freshIds(change)]).toEqual(['T1059.001', 'T1082', 'T1059.003'])
-    expect(describeChange(change, 3)).toBe('Frissítve: + T1059.001 hozzáadva · 2 új jelölt a rangsorban.')
+    expect(describeChange(change, 3)).toBe('Updated: + T1059.001 added · 2 new candidates in the ranking.')
   })
 
   it('counts a candidate that moved to the other list as new there', () => {
@@ -50,7 +50,7 @@ describe('diffAnalysis', () => {
     expect(change.removed).toEqual(['T1204.002'])
     expect(change.confidenceChanged).toBe(true)
     expect(describeChange(change, 1)).toBe(
-      'Frissítve: – T1204.002 eltávolítva · bizonyosság módosítva · a rangsor újraszámolva, új jelölt nincs.',
+      'Updated: – T1204.002 removed · confidence changed · ranking recomputed, no new candidates.',
     )
   })
 
@@ -63,6 +63,6 @@ describe('diffAnalysis', () => {
 
   it('summarises many IDs as a count', () => {
     const change = diffAnalysis(BEFORE, input(['T1566.001', 'T1204.002', 'T1', 'T2', 'T3', 'T4']), BEFORE.result)
-    expect(describeChange(change, 6)).toContain('+ 4 technika hozzáadva')
+    expect(describeChange(change, 6)).toContain('+ 4 techniques added')
   })
 })

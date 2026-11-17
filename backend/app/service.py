@@ -146,11 +146,11 @@ class AnalysisService:
 
     def models(self) -> list[ModelOption]:
         """The local model first, then the cloud models; unusable ones say why."""
-        no_index = "a technika-felismerés nem érhető el (fut az Ollama?)"
+        no_index = "technique extraction is not available (is Ollama running?)"
         options = [
             ModelOption(
                 LOCAL_MODEL,
-                f"Lokális ({settings.chat_model})",
+                f"Local ({settings.chat_model})",
                 "ollama",
                 settings.chat_model,
                 cloud=False,
@@ -162,7 +162,7 @@ class AnalysisService:
             if self.extractor is None:
                 reason = no_index
             elif not self._has_key(m.provider):
-                reason = f"nincs API-kulcs ({m.provider.upper()}_API_KEY a .env-ben)"
+                reason = f"no API key ({m.provider.upper()}_API_KEY in .env)"
             else:
                 reason = ""
             options.append(

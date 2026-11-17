@@ -23,9 +23,9 @@ describe('summarize', () => {
       { id: 'TA8', name: 'Credential Access', order: 8 },
     ]
     expect(summarize(analysis, tactics)).toEqual([
-      { label: 'Jelenlegi fázis', value: 'Credential Access' },
-      { label: 'Legvalószínűbb következő lépés', value: 'RDP (43%)', id: 'T3' },
-      { label: 'Legfontosabb védekezési pont', value: 'Privileged Account Management', id: 'M1026' },
+      { label: 'Current phase', value: 'Credential Access' },
+      { label: 'Most likely next step', value: 'RDP (43%)', id: 'T3' },
+      { label: 'Top defence point', value: 'Privileged Account Management', id: 'M1026' },
     ])
   })
 

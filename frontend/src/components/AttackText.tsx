@@ -2,7 +2,7 @@ import type { Candidate } from '../types'
 
 /** The ATT&CK description of a technique or mitigation, paragraph by paragraph. */
 export function AttackText({ text }: { text: string }) {
-  if (!text) return <p className="muted small">Nincs ATT&amp;CK leírás.</p>
+  if (!text) return <p className="muted small">No ATT&amp;CK description.</p>
   return (
     <div className="attack-text small" lang="en">
       {text.split('\n\n').map((paragraph, index) => (
@@ -28,9 +28,9 @@ export function Explanation({ lines }: { lines: string[] }) {
 export function CandidateDetails({ candidate }: { candidate: Candidate }) {
   return (
     <div className="candidate-details">
-      <h4>Miért itt?</h4>
+      <h4>Why here?</h4>
       <Explanation lines={candidate.explanation} />
-      <h4>ATT&amp;CK leírás</h4>
+      <h4>ATT&amp;CK description</h4>
       <AttackText text={candidate.description} />
     </div>
   )

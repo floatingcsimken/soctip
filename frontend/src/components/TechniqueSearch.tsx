@@ -44,11 +44,11 @@ export function TechniqueSearch({ onSelect }: Props) {
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Technika hozzáadása kézzel (azonosító vagy név, pl. T1021 vagy kerberos)"
-        aria-label="Technika keresése"
+        placeholder="Add a technique by hand (ID or name, e.g. T1021 or kerberos)"
+        aria-label="Search techniques"
       />
       {visible.length > 0 && (
-        <ul className="search-results" aria-label="Találatok">
+        <ul className="search-results" aria-label="Results">
           {visible.map((t) => (
             <li key={t.id}>
               <button type="button" onClick={() => select(t)}>

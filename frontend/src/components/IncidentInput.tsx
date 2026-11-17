@@ -89,18 +89,18 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
   const language = usesModel ? detectLanguage(text) : null
   const cloud = models.find((o) => o.id === model)?.cloud ?? false
   const stages: { stage: ExtractStage; label: string }[] = [
-    { stage: 'decompose', label: language === 'hu' ? 'Fordítás, lépésekre bontás' : 'Lépésekre bontás' },
-    { stage: 'search', label: 'Keresés a technikák között' },
-    { stage: 'select', label: 'Kiválasztás' },
+    { stage: 'decompose', label: language === 'hu' ? 'Translating, splitting into steps' : 'Splitting into steps' },
+    { stage: 'search', label: 'Searching the techniques' },
+    { stage: 'select', label: 'Selecting' },
   ]
   const current = stages.findIndex((s) => s.stage === stage)
 
   return (
     <section className="card">
-      <h2>1. Incidens leírása</h2>
+      <h2>1. Incident description</h2>
       <ModelPicker options={models} value={model} onChange={chooseModel} disabled={running} />
       <p className="muted small">
-        Másolj be egy logot vagy riasztást, vagy írd le a saját szavaiddal, mit látsz.
+        Paste a log or an alert, or describe in your own words what you see.
       </p>
       <textarea
         value={text}
@@ -111,55 +111,55 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
         placeholder="E.g.: A non-admin account queried SPN information from Active Directory…"
       />
       <p id="text-length" className={`small ${text.length >= MAX_TEXT_CHARS ? 'warning' : 'muted'}`}>
-        {text.length.toLocaleString('hu-HU')} / {MAX_TEXT_CHARS.toLocaleString('hu-HU')} karakter
-        {text.length >= MAX_TEXT_CHARS && ' – a szöveg ennél nem lehet hosszabb.'}
+        {text.length.toLocaleString('en-US')} / {MAX_TEXT_CHARS.toLocaleString('en-US')} characters
+        {text.length >= MAX_TEXT_CHARS && ' – the text cannot be longer.'}
       </p>
       {language === 'hu' && !cloud && (
         <p className="warning small">
-          Magyar szövegnek tűnik: a lokális modell előbb lefordítja, ez lassabb és kevésbé pontos.
-          Gyorsabb, ha angolul írod, vagy válassz felhős modellt. Így is elküldheted.
+          This looks like Hungarian: the local model translates it first, which is slower and less
+          accurate. Writing in English is faster, or choose a cloud model. You can still send it.
         </p>
       )}
       {language === 'hu' && cloud && (
-        <p className="muted small">Magyar szöveg: a modell előbb lefordítja, aztán lépésekre bontja.</p>
+        <p className="muted small">Hungarian text: the model translates it first, then splits it into steps.</p>
       )}
-      {language === 'en' && <p className="muted small">Angol szöveg: fordítás nélkül, közvetlenül lépésekre bontja.</p>}
-      <h3>A riasztás ATT&amp;CK tagjei (ha vannak)</h3>
+      {language === 'en' && <p className="muted small">English text: split into steps directly, without translation.</p>}
+      <h3>ATT&amp;CK tags of the alert (if any)</h3>
       <p className="muted small">
-        A detekciós szabályok (pl. Sigma, SIEM, EDR) tagjeiből a technikák modell nélkül, teljes
-        megbízhatósággal kerülnek be; a taktika-tagek a felismerést segítik. A legördülő listában
-        egy betű leütésével az első ilyen nevű elemre ugorhatsz.
+        Techniques from the tags of detection rules (e.g. Sigma, SIEM, EDR) are added without a model,
+        with full confidence; tactic tags help the extraction. In a drop-down list, typing a letter
+        jumps to the first item with that name.
       </p>
       <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
       <div className="row">
         {running ? (
           <button type="button" className="danger" onClick={stop}>
-            ■ Leállítás
+            ■ Stop
           </button>
         ) : (
           <button type="button" disabled={!usesModel && tags.length === 0} onClick={extract}>
-            {usesModel ? 'Technikák felismerése' : 'Tagek felvétele'}
+            {usesModel ? 'Extract techniques' : 'Add tags'}
           </button>
         )}
         {/* The ticking seconds are not in a live region: a screen reader would read them out
             every second. The current step below is announced instead. */}
         {running && usesModel && (
           <span className="muted small">
-            Felismerés folyamatban… {elapsed} s
-            {cloud ? ' (felhős modell, általában 10–20 s)' : ' (lokális modell, általában 30–70 s)'}
+            Extracting… {elapsed} s
+            {cloud ? ' (cloud model, usually 10–20 s)' : ' (local model, usually 30–70 s)'}
           </span>
         )}
         {!running && stopped !== null && (
           <span className="muted small" role="status">
-            Leállítva {stopped.seconds} s után.{' '}
+            Stopped after {stopped.seconds} s.{' '}
             {stopped.cloud
-              ? 'A már elküldött felhős kérés nem vonható vissza, de újabb lépés nem indul.'
-              : 'A modell is leállt, a következő felismerés nem vár rá.'}
+              ? 'The request already sent to the cloud cannot be recalled, but no further step starts.'
+              : 'The model stopped too; the next extraction does not wait for it.'}
           </span>
         )}
       </div>
       {running && usesModel && (
-        <ol className="stages small" aria-label="A felismerés lépései">
+        <ol className="stages small" aria-label="Steps of the extraction">
           {stages.map((s, index) => (
             <li key={s.stage} className={index < current ? 'done' : index === current ? 'active' : ''}>
               {s.label}
@@ -183,7 +183,7 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
 
 function describeError(error: unknown): string {
   if (error instanceof ApiError && error.status === 503) {
-    return `A felismerés most nem elérhető: ${error.message}. A technikákat lent kézzel is felveheted.`
+    return `The extraction is not available now: ${error.message}. You can add techniques by hand below.`
   }
-  return `A felismerés nem sikerült: ${error instanceof Error ? error.message : String(error)}`
+  return `The extraction failed: ${error instanceof Error ? error.message : String(error)}`
 }

@@ -17,11 +17,11 @@ export function ModelPicker({ options, value, onChange, disabled = false }: Prop
 
   return (
     <fieldset className="model-picker" disabled={disabled}>
-      <legend>Nyelvi modell a felismeréshez</legend>
+      <legend>Language model for the extraction</legend>
       <div className="row tight">
         <label className={`chip ${!isCloud ? 'chip-on' : ''}`}>
           <input type="radio" name="model-kind" checked={!isCloud} onChange={() => onChange(LOCAL_MODEL)} />
-          Lokális – a szöveg a gépen marad
+          Local – the text stays on this machine
         </label>
         <label className={`chip ${isCloud ? 'chip-on' : ''}`}>
           <input
@@ -31,10 +31,10 @@ export function ModelPicker({ options, value, onChange, disabled = false }: Prop
             disabled={usableCloud.length === 0}
             onChange={() => onChange(usableCloud[0].id)}
           />
-          Felhős
+          Cloud
         </label>
         {isCloud && (
-          <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Felhős modell">
+          <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Cloud model">
             {cloud.map((o) => (
               <option key={o.id} value={o.id} disabled={!o.available}>
                 {o.available ? o.label : `${o.label} – ${o.reason}`}
@@ -45,12 +45,12 @@ export function ModelPicker({ options, value, onChange, disabled = false }: Prop
       </div>
       {isCloud && (
         <p className="warning small">
-          Az incidens szövege a felhős szolgáltatóhoz kerül. Bizalmas adatot (neveket, belső címeket)
-          csak akkor küldj, ha ezt a szervezeted megengedi.
+          The incident text is sent to the cloud provider. Send confidential data (names, internal
+          addresses) only if your organisation allows it.
         </p>
       )}
       {cloud.length > 0 && usableCloud.length === 0 && (
-        <p className="muted small">Felhős modell most nem választható: {cloud[0].reason}.</p>
+        <p className="muted small">No cloud model can be chosen now: {cloud[0].reason}.</p>
       )}
     </fieldset>
   )

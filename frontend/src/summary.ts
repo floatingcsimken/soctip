@@ -15,17 +15,17 @@ export function summarize(analysis: AnalyzeResponse, tactics: Tactic[]): Summary
   const items: SummaryItem[] = []
   const current = Math.max(-1, ...analysis.observed.flatMap((t) => t.tactic_orders))
   const tactic = tactics.find((t) => t.order === current)
-  if (tactic) items.push({ label: 'Jelenlegi fázis', value: tactic.name })
+  if (tactic) items.push({ label: 'Current phase', value: tactic.name })
 
   const [next] = analysis.next_steps
   if (next) {
     items.push({
-      label: 'Legvalószínűbb következő lépés',
+      label: 'Most likely next step',
       value: `${next.name} (${formatProbability(next.probability)})`,
       id: next.technique_id,
     })
   }
   const [mitigation] = analysis.mitigations
-  if (mitigation) items.push({ label: 'Legfontosabb védekezési pont', value: mitigation.name, id: mitigation.id })
+  if (mitigation) items.push({ label: 'Top defence point', value: mitigation.name, id: mitigation.id })
   return items
 }

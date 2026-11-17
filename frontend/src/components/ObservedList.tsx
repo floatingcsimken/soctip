@@ -26,10 +26,10 @@ interface Props {
 }
 
 const SOURCE_LABELS: Record<Observed['source'], string> = {
-  llm: 'modell',
-  search: 'keresés',
+  llm: 'model',
+  search: 'search',
   tag: 'tag',
-  manual: 'kézi',
+  manual: 'manual',
 }
 
 export function ObservedList({
@@ -47,37 +47,37 @@ export function ObservedList({
 
   return (
     <section className="card">
-      <h2>2. Megfigyelt technikák</h2>
+      <h2>2. Observed techniques</h2>
       {llmUsed === false && (
         <p className="warning small">
-          A nyelvi modell nem volt elérhető, ezek csak a legközelebbi keresési találatok – ellenőrizd őket.
+          The language model was not available: these are only the closest search hits – check them.
         </p>
       )}
       {notes.truncated && (
-        <p className="warning small">A leírás hosszú volt: a modell csak az elejét olvasta el.</p>
+        <p className="warning small">The description was long: the model read only its beginning.</p>
       )}
       {notes.unknownTags.length > 0 && (
         <p className="warning small">
-          Nem technika vagy taktika az ATT&amp;CK v20.0-ban: {notes.unknownTags.join(', ')} (lehet egy régebbi
-          kiadás azonosítója, vagy csoport-, szoftvertag).
+          Not a technique or tactic in ATT&amp;CK v20.0: {notes.unknownTags.join(', ')} (perhaps an ID from an
+          older release, or a group or software tag).
         </p>
       )}
       {notes.tacticTags.length > 0 && (
-        <p className="muted small">Taktika-tagek (a felismerés ezt tippként kapta): {notes.tacticTags.join(', ')}</p>
+        <p className="muted small">Tactic tags (passed to the extraction as hints): {notes.tacticTags.join(', ')}</p>
       )}
       {(behaviors.length > 0 || translation) && (
         <details className="small">
-          <summary>Hogyan értette a modell a leírást? ({behaviors.length} lépés)</summary>
+          <summary>How did the model read the description? ({behaviors.length} {behaviors.length === 1 ? 'step' : 'steps'})</summary>
           {notes.language && (
             <p className="muted">
               {notes.language === 'hu'
-                ? 'Magyar szövegként kezelte: előbb angolra fordította.'
-                : 'Angol szövegként kezelte: fordítás nélkül bontotta lépésekre.'}
+                ? 'Treated as Hungarian text: translated to English first.'
+                : 'Treated as English text: split into steps without translation.'}
             </p>
           )}
           {translation && (
             <p>
-              <strong>Fordítás:</strong> {translation}
+              <strong>Translation:</strong> {translation}
             </p>
           )}
           <ul>
@@ -89,7 +89,7 @@ export function ObservedList({
       )}
 
       {observed.length === 0 ? (
-        <p className="muted">Még nincs technika. Indíts felismerést, vagy keress rá lent.</p>
+        <p className="muted">No techniques yet. Run the extraction, or search below.</p>
       ) : (
         <ul className="observed">
           {observed.map((o) => (
@@ -101,14 +101,14 @@ export function ObservedList({
                 <button
                   type="button"
                   className="icon"
-                  aria-label={`${o.name} eltávolítása`}
+                  aria-label={`Remove ${o.name}`}
                   onClick={() => onChange(removeObserved(observed, o.technique_id))}
                 >
                   ✕
                 </button>
               </div>
               <label className="confidence small">
-                Megbízhatóság
+                Confidence
                 <input
                   type="range"
                   min={0.05}
@@ -121,7 +121,7 @@ export function ObservedList({
               </label>
               {o.explanation && o.explanation.length > 0 && (
                 <details className="small">
-                  <summary>Miért?</summary>
+                  <summary>Why?</summary>
                   <Explanation lines={o.explanation} />
                 </details>
               )}
@@ -132,8 +132,8 @@ export function ObservedList({
 
       {open.length > 0 && (
         <div>
-          <h3>Javaslatok</h3>
-          <p className="muted small">Közeli technikák, amelyeket a modell nem választott ki.</p>
+          <h3>Suggestions</h3>
+          <p className="muted small">Close techniques the model did not choose.</p>
           <div className="chips">
             {open.map((s) => (
               <button
@@ -149,7 +149,7 @@ export function ObservedList({
           </div>
           {/* The tooltip is for the mouse; this list reaches keyboard and touch users too */}
           <details className="small">
-            <summary>Miért ezek?</summary>
+            <summary>Why these?</summary>
             <ul className="suggestion-reasons">
               {open.map((s) => (
                 <li key={s.technique_id}>
@@ -172,7 +172,7 @@ export function ObservedList({
       {/* The results may be out of sight below; the status bar there tells what changed */}
       {updated && (
         <p className="small">
-          <a href="#results">Az eredmény frissült ↓</a>
+          <a href="#results">The results were updated ↓</a>
         </p>
       )}
     </section>

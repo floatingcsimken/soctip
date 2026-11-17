@@ -56,21 +56,21 @@ export function freshIds(change: AnalysisChange | null): Set<string> {
   return new Set([...change.added, ...change.newCandidates])
 }
 
-/** One line for the status bar, e.g. "Frissítve: + T1059.005 hozzáadva · 2 új jelölt a rangsorban". */
+/** One line for the status bar, e.g. "Updated: + T1059.005 added · 2 new candidates in the ranking". */
 export function describeChange(change: AnalysisChange, observedCount: number): string {
-  if (change.first) return `Elemzés kész: ${observedCount} megfigyelt technika.`
+  if (change.first) return `Analysis done: ${observedCount} observed ${observedCount === 1 ? 'technique' : 'techniques'}.`
   const parts: string[] = []
-  if (change.added.length > 0) parts.push(`+ ${listIds(change.added)} hozzáadva`)
-  if (change.removed.length > 0) parts.push(`– ${listIds(change.removed)} eltávolítva`)
-  if (change.confidenceChanged) parts.push('bizonyosság módosítva')
+  if (change.added.length > 0) parts.push(`+ ${listIds(change.added)} added`)
+  if (change.removed.length > 0) parts.push(`– ${listIds(change.removed)} removed`)
+  if (change.confidenceChanged) parts.push('confidence changed')
   parts.push(
     change.newCandidates.length > 0
-      ? `${change.newCandidates.length} új jelölt a rangsorban`
-      : 'a rangsor újraszámolva, új jelölt nincs',
+      ? `${change.newCandidates.length} new ${change.newCandidates.length === 1 ? 'candidate' : 'candidates'} in the ranking`
+      : 'ranking recomputed, no new candidates',
   )
-  return `Frissítve: ${parts.join(' · ')}.`
+  return `Updated: ${parts.join(' · ')}.`
 }
 
 function listIds(ids: string[]): string {
-  return ids.length <= MAX_LISTED ? ids.join(', ') : `${ids.length} technika`
+  return ids.length <= MAX_LISTED ? ids.join(', ') : `${ids.length} techniques`
 }

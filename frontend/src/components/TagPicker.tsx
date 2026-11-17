@@ -64,16 +64,16 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
   }
 
   if (failed) {
-    return <p className="error small">A technikák listája nem tölthető be.</p>
+    return <p className="error small">The list of techniques could not be loaded.</p>
   }
 
   return (
     <div className="tag-picker">
       <div className="field small">
-        <label htmlFor={tacticId}>Taktika (szűrő)</label>
+        <label htmlFor={tacticId}>Tactic (filter)</label>
         <div className="row tight">
           <select id={tacticId} value={tactic} onChange={(e) => chooseTactic(e.target.value)}>
-            <option value="">Minden taktika</option>
+            <option value="">All tactics</option>
             {[...tactics]
               .sort((a, b) => a.order - b.order)
               .map((t) => (
@@ -88,14 +88,14 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
             disabled={!selectedTactic}
             onClick={() => selectedTactic && onChange(addTag(tags, tacticTag(selectedTactic)))}
           >
-            Taktika felvétele
+            Add tactic
           </button>
         </div>
       </div>
       <label className="field small">
-        Technika
+        Technique
         <select value={technique} onChange={(e) => chooseTechnique(e.target.value)} disabled={catalog.length === 0}>
-          <option value="">{catalog.length === 0 ? 'Betöltés…' : `– válassz (${parents.length}) –`}</option>
+          <option value="">{catalog.length === 0 ? 'Loading…' : `– choose (${parents.length}) –`}</option>
           {parents.map((t) => (
             <option key={t.id} value={t.id}>
               {optionLabel(t)}
@@ -104,9 +104,9 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
         </select>
       </label>
       <label className="field small">
-        Altechnika
+        Sub-technique
         <select value={sub} onChange={(e) => setSub(e.target.value)} disabled={subs.length === 0}>
-          <option value="">{technique && subs.length === 0 ? 'Nincs altechnikája' : '(nincs – a fő technika)'}</option>
+          <option value="">{technique && subs.length === 0 ? 'No sub-techniques' : '(none – the technique itself)'}</option>
           {subs.map((t) => (
             <option key={t.id} value={t.id}>
               {optionLabel(t)}
@@ -116,18 +116,18 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
       </label>
       <div className="row">
         <button type="button" className="secondary" disabled={!technique} onClick={add}>
-          + Hozzáadás
+          + Add
         </button>
       </div>
       {tags.length > 0 && (
-        <ul className="chips selected-tags" aria-label="Kiválasztott tagek">
+        <ul className="chips selected-tags" aria-label="Selected tags">
           {tags.map((t) => (
             <li key={t.id} className="chip chip-on">
               <span className="tid">{t.id}</span> {t.label}
               <button
                 type="button"
                 className="icon"
-                aria-label={`${t.label} eltávolítása`}
+                aria-label={`Remove ${t.label}`}
                 onClick={() => onChange(removeTag(tags, t.id))}
               >
                 ✕

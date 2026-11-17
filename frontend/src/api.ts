@@ -81,14 +81,14 @@ async function extractWithProgress(
   } finally {
     reader.cancel().catch(() => {}) // stop reading: the result is in, or something failed
   }
-  throw new ApiError(500, 'A felismerés váratlanul megszakadt.')
+  throw new ApiError(500, 'The extraction stopped unexpectedly.')
 }
 
 function parseEvent(line: string): ExtractEvent {
   try {
     return JSON.parse(line) as ExtractEvent
   } catch {
-    throw new ApiError(500, 'A felismerés hibás választ adott.')
+    throw new ApiError(500, 'The extraction returned an invalid response.')
   }
 }
 

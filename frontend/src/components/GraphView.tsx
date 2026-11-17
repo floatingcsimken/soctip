@@ -110,17 +110,17 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
 
   return (
     <section className="card">
-      <h2>Támadási gráf</h2>
+      <h2>Attack graph</h2>
       <p className="muted small">
-        Oszlopok: taktikák a kill chain sorrendjében. Kattints egy csomópontra a részletekért; görgetéssel nagyíthatsz.
+        Columns: tactics in kill-chain order. Click a node for details; scroll to zoom.
       </p>
-      <div ref={container} className="graph" role="img" aria-label="A megfigyelt és a valószínű lépések gráfja" />
+      <div ref={container} className="graph" role="img" aria-label="Graph of the observed and the likely steps" />
       <ul className="legend small">
-        <li><span className="dot observed" /> megfigyelt</li>
-        <li><span className="dot next" /> valószínű következő lépés (méret = valószínűség)</li>
-        <li><span className="dot missed" /> valószínűleg megtörtént, de nem látott</li>
+        <li><span className="dot observed" /> observed</li>
+        <li><span className="dot next" /> likely next step (size = probability)</li>
+        <li><span className="dot missed" /> probably happened, not observed</li>
         {fresh.size > 0 && (
-          <li><span className="dot fresh" /> új a legutóbbi módosítás óta</li>
+          <li><span className="dot fresh" /> new since the last edit</li>
         )}
       </ul>
       {selected && <Details id={selected} analysis={analysis} />}
@@ -140,12 +140,12 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
             <span className="tid">{candidate.technique_id}</span> {candidate.name}
           </h3>
           <p className="small">
-            {candidate.phase === 'next' ? 'Valószínű következő lépés' : 'Valószínűleg megtörtént, de nem látott'} ·
-            valószínűség {formatProbability(candidate.probability)} · lift {formatLift(candidate.lift)}
+            {candidate.phase === 'next' ? 'Likely next step' : 'Probably happened, not observed'} ·
+            probability {formatProbability(candidate.probability)} · lift {formatLift(candidate.lift)}
           </p>
           {candidate.supporting_patterns.length > 0 && (
             <p className="small muted">
-              Alátámasztja: {formatSupport(candidate.supporting_patterns.map((p) => p.name), 6)}
+              Supported by: {formatSupport(candidate.supporting_patterns.map((p) => p.name), 6)}
             </p>
           )}
           <CandidateDetails candidate={candidate} />
@@ -154,7 +154,7 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
       {observed && !candidate && (
         <>
           <h3>
-            <span className="tid">{observed.id}</span> {observed.name} <span className="muted small">(megfigyelt)</span>
+            <span className="tid">{observed.id}</span> {observed.name} <span className="muted small">(observed)</span>
           </h3>
           <AttackText text={observed.description} />
         </>

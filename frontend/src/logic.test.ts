@@ -34,11 +34,11 @@ describe('observed list', () => {
 describe('formatting', () => {
   it('uses Hungarian number format', () => {
     expect(formatProbability(0.543)).toBe('54%')
-    expect(formatLift(2.14)).toBe('2,1×')
+    expect(formatLift(2.14)).toBe('2.1×')
   })
 
   it('shortens long support lists', () => {
     expect(formatSupport(['A', 'B'])).toBe('A, B')
-    expect(formatSupport(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C és még 2')
+    expect(formatSupport(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more')
   })
 })

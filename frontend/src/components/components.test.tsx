@@ -27,9 +27,9 @@ vi.mock('./GraphView', () => ({
 }))
 
 const MODELS: ModelOption[] = [
-  { id: 'local', label: 'Lokális (qwen3:4b)', cloud: false, available: true, reason: '' },
+  { id: 'local', label: 'Local (qwen3:4b)', cloud: false, available: true, reason: '' },
   { id: 'openrouter:gemini', label: 'Gemini 3.8 Flash', cloud: true, available: true, reason: '' },
-  { id: 'openrouter:opus', label: 'Claude Opus 5.5', cloud: true, available: false, reason: 'nincs API-kulcs' },
+  { id: 'openrouter:opus', label: 'Claude Opus 5.5', cloud: true, available: false, reason: 'no API key' },
 ]
 
 afterEach(() => {
@@ -40,19 +40,19 @@ afterEach(() => {
 describe('ModelPicker', () => {
   it('warns that the text leaves the machine only for a cloud model', () => {
     const { rerender } = render(<ModelPicker options={MODELS} value="local" onChange={() => {}} />)
-    expect(screen.queryByText(/felhős szolgáltatóhoz kerül/)).toBeNull()
+    expect(screen.queryByText(/sent to the cloud provider/)).toBeNull()
     rerender(<ModelPicker options={MODELS} value="openrouter:gemini" onChange={() => {}} />)
-    expect(screen.getByText(/felhős szolgáltatóhoz kerül/)).toBeTruthy()
+    expect(screen.getByText(/sent to the cloud provider/)).toBeTruthy()
     // A model without its key cannot be chosen, and says why
-    const opus = screen.getByRole('option', { name: /Claude Opus 5\.5 – nincs API-kulcs/ }) as HTMLOptionElement
+    const opus = screen.getByRole('option', { name: /Claude Opus 5\.5 – no API key/ }) as HTMLOptionElement
     expect(opus.disabled).toBe(true)
   })
 
   it('cannot switch to cloud when no cloud model has a key', () => {
-    const noKeys = MODELS.map((m) => (m.cloud ? { ...m, available: false, reason: 'nincs API-kulcs' } : m))
+    const noKeys = MODELS.map((m) => (m.cloud ? { ...m, available: false, reason: 'no API key' } : m))
     render(<ModelPicker options={noKeys} value="local" onChange={() => {}} />)
-    expect((screen.getByRole('radio', { name: 'Felhős' }) as HTMLInputElement).disabled).toBe(true)
-    expect(screen.getByText(/most nem választható/)).toBeTruthy()
+    expect((screen.getByRole('radio', { name: 'Cloud' }) as HTMLInputElement).disabled).toBe(true)
+    expect(screen.getByText(/No cloud model can be chosen now/)).toBeTruthy()
   })
 })
 
@@ -67,8 +67,8 @@ describe('IncidentInput', () => {
   it('warns about Hungarian text with the local model, but lets it be sent', async () => {
     await renderInput()
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'A támadó letöltött egy fájlt.' } })
-    expect(screen.getByText(/Magyar szövegnek tűnik/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Technikák felismerése' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.getByText(/This looks like Hungarian/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Extract techniques' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('the Stop button aborts the request and says the model stopped too', async () => {
@@ -82,23 +82,23 @@ describe('IncidentInput', () => {
         }),
     )
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'The attacker ran PowerShell.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Technikák felismerése' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Extract techniques' }))
     // The request carries the model
     expect(vi.mocked(api.extractWithProgress).mock.calls[0][0]).toMatchObject({ model: 'local' })
 
-    fireEvent.click(await screen.findByRole('button', { name: /Leállítás/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Stop/ }))
     expect(signal?.aborted).toBe(true)
-    expect(await screen.findByText(/A modell is leállt/)).toBeTruthy()
+    expect(await screen.findByText(/The model stopped too/)).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull() // a stop is no error
   })
 })
 
 describe('Results', () => {
   it('shows an error as an alert, and a hint without a result', () => {
-    const { rerender } = render(<Results result={null} tactics={[]} loading={false} error="Az elemzés nem sikerült" />)
-    expect(screen.getByRole('alert').textContent).toContain('nem sikerült')
+    const { rerender } = render(<Results result={null} tactics={[]} loading={false} error="The analysis failed" />)
+    expect(screen.getByRole('alert').textContent).toContain('failed')
     rerender(<Results result={null} tactics={[]} loading={false} error={null} />)
-    expect(screen.getByText(/Adj meg legalább egy megfigyelt technikát/)).toBeTruthy()
+    expect(screen.getByText(/Add at least one observed technique/)).toBeTruthy()
   })
 
   it('tells what an edit changed and marks the new rows and graph nodes', () => {
@@ -122,18 +122,18 @@ describe('Results', () => {
     render(<Results result={result} tactics={[]} loading={false} error={null} change={change} />)
 
     expect(screen.getByRole('status').textContent).toBe(
-      'Frissítve: + T1059.001 hozzáadva · 1 új jelölt a rangsorban.',
+      'Updated: + T1059.001 added · 1 new candidate in the ranking.',
     )
     const rows = screen.getAllByRole('row').filter((row) => row.classList.contains('fresh'))
     expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('T1082')])
-    expect(rows[0].textContent).toContain('új')
+    expect(rows[0].textContent).toContain('new')
     expect(screen.getByTestId('graph').textContent).toBe('T1059.001,T1082')
   })
 
   it('reports the first analysis without highlighting anything', () => {
     const result = { ...EMPTY_RESULT, next_steps: [] }
     render(<Results result={result} tactics={[]} loading={false} error={null} change={diffAnalysis(null, { observed: [] }, result)} />)
-    expect(screen.getByRole('status').textContent).toBe('Elemzés kész: 0 megfigyelt technika.')
+    expect(screen.getByRole('status').textContent).toBe('Analysis done: 0 observed techniques.')
     expect(screen.getByTestId('graph').textContent).toBe('')
   })
 })

@@ -55,7 +55,7 @@ export function buildGraph(
   const nodes: GraphNode[] = orders.map((order) => ({
     id: `tactic-${order}`,
     kind: 'tactic',
-    label: tactics.find((t) => t.order === order)?.name ?? `Taktika ${order}`,
+    label: tactics.find((t) => t.order === order)?.name ?? `Tactic ${order}`,
     x: column.get(order)! * COLUMN_WIDTH,
     y: HEADER_Y,
   }))

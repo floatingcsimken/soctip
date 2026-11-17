@@ -44,12 +44,12 @@ describe('extractWithProgress', () => {
 
   it('reports a stream that ends without a result', async () => {
     serve(['{"stage":"decompose"}\n'])
-    await expect(api.extractWithProgress(INPUT, () => {})).rejects.toThrow('váratlanul megszakadt')
+    await expect(api.extractWithProgress(INPUT, () => {})).rejects.toThrow('stopped unexpectedly')
   })
 
   it('reports a broken line instead of a raw parse error', async () => {
     serve(['{"stage":\n'])
-    await expect(api.extractWithProgress(INPUT, () => {})).rejects.toThrow('hibás választ')
+    await expect(api.extractWithProgress(INPUT, () => {})).rejects.toThrow('invalid response')
   })
 
   it('shows the backend validation message of a rejected request', async () => {

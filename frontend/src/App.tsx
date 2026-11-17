@@ -60,7 +60,7 @@ export default function App() {
         })
         .catch((e) => {
           if (!(e instanceof DOMException && e.name === 'AbortError')) {
-            setAnalysisError(`Az elemzés nem sikerült: ${e instanceof Error ? e.message : String(e)}`)
+            setAnalysisError(`The analysis failed: ${e instanceof Error ? e.message : String(e)}`)
           }
         })
         .finally(() => setAnalyzing(false))
@@ -90,7 +90,7 @@ export default function App() {
       <header>
         <h1>SOC TIP</h1>
         <p className="muted">
-          Incidens-elemzés MITRE ATT&amp;CK alapon: mi történhetett még, mi jöhet ezután, és hol érdemes védekezni.
+          Incident analysis based on MITRE ATT&amp;CK: what may have happened, what may come next, and where to defend.
         </p>
       </header>
       {/* One column, in the order of the work: every input step comes before the

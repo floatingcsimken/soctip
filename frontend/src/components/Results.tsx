@@ -29,7 +29,7 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
   if (!result) {
     return (
       <section className="card muted">
-        Adj meg legalább egy megfigyelt technikát, és itt megjelenik, mi következhet.
+        Add at least one observed technique to see what may come next.
       </section>
     )
   }
@@ -57,31 +57,31 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
       <GraphView analysis={result} tactics={tactics} fresh={fresh} />
 
       <CandidateTable
-        title="Valószínű következő lépések"
-        hint="A támadó jelenlegi fázisa utáni technikák, valószínűség szerint."
+        title="Likely next steps"
+        hint="Techniques after the attacker's current phase, by probability."
         candidates={result.next_steps}
         fresh={fresh}
       />
 
       <section className="card">
-        <h2>Kritikus védekezési pontok</h2>
+        <h2>Critical defence points</h2>
         <p className="muted small">
-          Mitigációk aszerint, hogy a valószínű lépések közül (a gráfon jelölt nem látottakat is) várhatóan hányat
-          blokkolnak. A lefedettség ez a várható lépésszám.
+          Mitigations ranked by how many of the likely steps (including the unobserved ones marked in the graph)
+          they are expected to block. Coverage is this expected number of steps.
         </p>
         {result.mitigations.length === 0 ? (
-          <p className="muted">Nincs a valószínű lépésekhez kapcsolódó mitigáció.</p>
+          <p className="muted">No mitigation applies to the likely steps.</p>
         ) : (
           <ol className="mitigations">
             {result.mitigations.map((m, index) => (
               <li key={m.id} className={index < CRITICAL_POINTS ? 'critical' : ''}>
                 <div>
                   <span className="tid">{m.id}</span> <strong>{m.name}</strong>
-                  <span className="muted small"> – lefedettség {formatCoverage(m.coverage)}</span>
+                  <span className="muted small"> – coverage {formatCoverage(m.coverage)}</span>
                 </div>
-                <div className="muted small">Blokkolja: {formatSupport(m.covered_techniques, 6)}</div>
+                <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
                 <details className="small">
-                  <summary>ATT&amp;CK leírás</summary>
+                  <summary>ATT&amp;CK description</summary>
                   <AttackText text={m.description} />
                 </details>
               </li>
@@ -110,18 +110,18 @@ function CandidateTable({
   return (
     <section className="card">
       <h2>{title}</h2>
-      <p className="muted small">{hint} Kattints egy technikára az indoklásért és az ATT&amp;CK leírásért.</p>
+      <p className="muted small">{hint} Click a technique for the reasoning and the ATT&amp;CK description.</p>
       {candidates.length === 0 ? (
-        <p className="muted">Nincs jelölt.</p>
+        <p className="muted">No candidates.</p>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Technika</th>
-                <th>Valószínűség</th>
-                <th title="Hányszor valószínűbb ebben az esetben, mint átlagosan">Lift</th>
-                <th>Alátámasztja</th>
+                <th>Technique</th>
+                <th>Probability</th>
+                <th title="How many times more likely in this case than on average">Lift</th>
+                <th>Supported by</th>
               </tr>
             </thead>
             <tbody>
@@ -137,7 +137,7 @@ function CandidateTable({
                     >
                       <span className="tid">{c.technique_id}</span> {c.name}
                     </button>
-                    {fresh.has(c.technique_id) && <span className="badge badge-new">új</span>}
+                    {fresh.has(c.technique_id) && <span className="badge badge-new">new</span>}
                   </td>
                   <td>
                     <div className="bar" style={{ '--value': c.probability } as CSSProperties}>
