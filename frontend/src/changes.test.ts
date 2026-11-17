@@ -9,12 +9,12 @@ function candidate(id: string, phase: 'next' | 'missed'): Candidate {
   return { technique_id: id, name: id, probability: 0.1, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: [] }
 }
 
-function input(ids: string[], environment: string[] = [], confidence = 1): AnalysisInput {
-  return { observed: ids.map((id) => ({ technique_id: id, confidence })), environment }
+function input(ids: string[], confidence = 1): AnalysisInput {
+  return { observed: ids.map((id) => ({ technique_id: id, confidence })) }
 }
 
 const BEFORE: Shown = {
-  input: input(['T1566.001', 'T1204.002'], ['windows-workstations']),
+  input: input(['T1566.001', 'T1204.002']),
   result: { ...EMPTY, next_steps: [candidate('T1105', 'next')], missed_steps: [candidate('T1059.005', 'missed')] },
 }
 
@@ -32,7 +32,7 @@ describe('diffAnalysis', () => {
       next_steps: [candidate('T1105', 'next'), candidate('T1082', 'next')],
       missed_steps: [candidate('T1059.005', 'missed'), candidate('T1059.003', 'missed')],
     }
-    const change = diffAnalysis(BEFORE, input(['T1566.001', 'T1204.002', 'T1059.001'], ['windows-workstations']), result)
+    const change = diffAnalysis(BEFORE, input(['T1566.001', 'T1204.002', 'T1059.001']), result)
     expect(change.added).toEqual(['T1059.001'])
     expect(change.removed).toEqual([])
     expect(change.newCandidates).toEqual(['T1082', 'T1059.003'])
@@ -45,25 +45,24 @@ describe('diffAnalysis', () => {
     expect(diffAnalysis(BEFORE, BEFORE.input, result).newCandidates).toEqual(['T1059.005'])
   })
 
-  it('reports removal, confidence and environment changes', () => {
-    const change = diffAnalysis(BEFORE, input(['T1566.001'], [], 0.5), BEFORE.result)
+  it('reports removal and confidence changes', () => {
+    const change = diffAnalysis(BEFORE, input(['T1566.001'], 0.5), BEFORE.result)
     expect(change.removed).toEqual(['T1204.002'])
     expect(change.confidenceChanged).toBe(true)
-    expect(change.environmentChanged).toBe(true)
     expect(describeChange(change, 1)).toBe(
-      'Frissítve: – T1204.002 eltávolítva · bizonyosság módosítva · a környezet módosult · a rangsor újraszámolva, új jelölt nincs.',
+      'Frissítve: – T1204.002 eltávolítva · bizonyosság módosítva · a rangsor újraszámolva, új jelölt nincs.',
     )
   })
 
   it('sees no change in an unchanged input, whatever the order', () => {
-    const reordered = input(['T1204.002', 'T1566.001'], ['windows-workstations'])
+    const reordered = input(['T1204.002', 'T1566.001'])
     const change = diffAnalysis(BEFORE, reordered, BEFORE.result)
-    expect(change).toMatchObject({ added: [], removed: [], confidenceChanged: false, environmentChanged: false, newCandidates: [] })
+    expect(change).toMatchObject({ added: [], removed: [], confidenceChanged: false, newCandidates: [] })
     expect(freshIds(change).size).toBe(0)
   })
 
   it('summarises many IDs as a count', () => {
-    const change = diffAnalysis(BEFORE, input(['T1566.001', 'T1204.002', 'T1', 'T2', 'T3', 'T4'], ['windows-workstations']), BEFORE.result)
+    const change = diffAnalysis(BEFORE, input(['T1566.001', 'T1204.002', 'T1', 'T2', 'T3', 'T4']), BEFORE.result)
     expect(describeChange(change, 6)).toContain('+ 4 technika hozzáadva')
   })
 })

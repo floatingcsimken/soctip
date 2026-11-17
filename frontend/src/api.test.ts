@@ -18,7 +18,7 @@ describe('describeDetail', () => {
 
   it('keeps strings, shows objects and falls back to the status', () => {
     expect(describeDetail(503, 'no model')).toBe('no model')
-    expect(describeDetail(422, { unknown_environment: ['mainframe'] })).toBe('{"unknown_environment":["mainframe"]}')
+    expect(describeDetail(422, { unknown_techniques: ['T9999'] })).toBe('{"unknown_techniques":["T9999"]}')
     expect(describeDetail(500, null)).toBe('HTTP 500')
   })
 })

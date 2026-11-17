@@ -14,7 +14,6 @@ class ObservedTechnique(BaseModel):
 
 class AnalyzeRequest(BaseModel):
     observed: list[ObservedTechnique] = Field(min_length=1)
-    environment: list[str] = Field(default=[], max_length=50)  # catalog IDs (/api/environments)
 
 
 class PatternRef(BaseModel):
@@ -74,8 +73,6 @@ class ExtractRequest(BaseModel):
     tags: str = Field(default="", max_length=2_000)
     # The chat model for the text: "local" or a cloud model's ID from /api/models
     model: str = Field(default="local", max_length=200)
-    # The analyst's environment, catalog IDs from /api/environments (optional)
-    environment: list[str] = Field(default=[], max_length=50)
 
     @model_validator(mode="after")
     def text_or_tags(self) -> ExtractRequest:
@@ -120,13 +117,6 @@ class ModelOut(BaseModel):
     cloud: bool  # the incident text is sent to the provider
     available: bool
     reason: str  # why it is not available
-
-
-class EnvironmentItemOut(BaseModel):
-    id: str
-    label: str
-    group: str
-    platforms: list[str]  # the ATT&CK platforms it stands for
 
 
 class TacticOut(BaseModel):

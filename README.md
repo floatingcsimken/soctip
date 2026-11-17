@@ -111,8 +111,7 @@ npm test
    folyamat lépésenként jelzi az állapotát, és leállítható.
 3. **Elemzés** (`/api/analyze`, ~60 ms). A megfigyelt technikákból a rangsoroló minden további
    technikára valószínűséget becsül (kNN + együttes előfordulás + sorrend-modell), a jelölteket a
-   taktikájuk alapján „következő” és „kimaradt” listára bontja, a környezet platformjaira szűri,
-   majd a mitigációkat a várhatóan blokkolt lépések szerint pontozza. Minden javaslathoz sablonos,
+   taktikájuk alapján „következő” és „kimaradt” listára bontja, majd a mitigációkat a várhatóan blokkolt lépések szerint pontozza. Minden javaslathoz sablonos,
    számokból összeállított indoklás tartozik.
 4. **Felület.** A felismert technikák szerkeszthető listába kerülnek; a lista minden módosítására
    az elemzés magától újrafut, és a felület jelzi, mi változott.
@@ -134,7 +133,6 @@ npm test
 | `extraction/extractor.py` | a felismerés három lépése (felbontás, keresés, kiválasztás) és a tartalék út, ha a modell nem elérhető |
 | `extraction/index.py` | a szemantikus keresési index (embeddingek, lemezre gyorsítótárazva) |
 | `extraction/language.py`, `extraction/tags.py` | a szöveg nyelvének felismerése; a riasztás ATT&CK-tagjeinek kiolvasása modell nélkül |
-| `environment.py` | a környezet-katalógus: terméknevek → ATT&CK-platformok, szűréshez és a felismerés tippjeihez |
 | `llm.py` | cserélhető nyelvi- és embedding-kliensek (Ollama; a kódban még felhős kliens is van, kivezetésre vár) |
 | `cancellation.py`, `logging_config.py` | a felismerés leállítása (a futó modellhívást is megszakítja); naplózás az incidens szövege nélkül |
 | `ingest/attack_import.py`, `ingest/attack_flow_import.py` | egyszeri betöltés a Neo4j-be: ATT&CK v20.0 (verzió-ellenőrzéssel) és az Attack Flow-korpusz (rögzített commit) |
@@ -144,13 +142,13 @@ npm test
 
 | Fájl | Feladat |
 |---|---|
-| `App.tsx` | az állapot: a megfigyelt technikák, a környezet és az eredmény; minden módosításra újraelemez |
+| `App.tsx` | az állapot: a megfigyelt technikák és az eredmény; minden módosításra újraelemez |
 | `api.ts` | a backend hívása, a felismerés lépésenkénti válaszának feldolgozása, a leállítás |
-| `components/IncidentInput.tsx`, `TagPicker.tsx`, `EnvironmentPicker.tsx` | bevitel: szöveg, tagek legördülő listából, opcionális környezet, folyamatjelző és leállítás |
+| `components/IncidentInput.tsx`, `TagPicker.tsx` | bevitel: szöveg, tagek legördülő listából, folyamatjelző és leállítás |
 | `components/ObservedList.tsx`, `TechniqueSearch.tsx` | a megfigyelt technikák szerkeszthető listája, javaslatok, kézi keresés |
 | `components/Results.tsx`, `GraphView.tsx`, `AttackText.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), táblázatok indoklással, mitigációk, hasonló támadók |
 | `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás |
-| `language.ts`, `environment.ts`, `tagPicker.ts`, `models.ts` | a backenddel közös nyelvszabály, a környezet és a választások megjegyzése, a tagválasztó logikája |
+| `language.ts`, `tagPicker.ts`, `models.ts` | a backenddel közös nyelvszabály, a modellválasztás megjegyzése, a tagválasztó logikája |
 
 ### Mérések (`backend/evaluation/`)
 

@@ -3,7 +3,6 @@ import type { AnalyzeResponse } from './types'
 /** What an analysis was computed from. */
 export interface AnalysisInput {
   observed: { technique_id: string; confidence: number }[]
-  environment: string[]
 }
 
 /** How the latest analysis differs from the one shown before it. */
@@ -13,7 +12,6 @@ export interface AnalysisChange {
   added: string[]
   removed: string[]
   confidenceChanged: boolean
-  environmentChanged: boolean
   /** Candidates (next or missed) that were not in the same list before. */
   newCandidates: string[]
 }
@@ -32,7 +30,6 @@ export function diffAnalysis(previous: Shown | null, input: AnalysisInput, resul
       added: [],
       removed: [],
       confidenceChanged: false,
-      environmentChanged: false,
       newCandidates: [],
     }
   }
@@ -41,7 +38,6 @@ export function diffAnalysis(previous: Shown | null, input: AnalysisInput, resul
   const added = [...now.keys()].filter((id) => !before.has(id))
   const removed = [...before.keys()].filter((id) => !now.has(id))
   const confidenceChanged = [...now].some(([id, c]) => before.has(id) && before.get(id) !== c)
-  const environmentChanged = !sameSet(previous.input.environment, input.environment)
 
   const newIn = (old: { technique_id: string }[], current: { technique_id: string }[]) => {
     const seen = new Set(old.map((c) => c.technique_id))
@@ -51,7 +47,7 @@ export function diffAnalysis(previous: Shown | null, input: AnalysisInput, resul
     ...newIn(previous.result.next_steps, result.next_steps),
     ...newIn(previous.result.missed_steps, result.missed_steps),
   ]
-  return { first: false, added, removed, confidenceChanged, environmentChanged, newCandidates }
+  return { first: false, added, removed, confidenceChanged, newCandidates }
 }
 
 /** Technique IDs to highlight in the results: the newly observed ones and the new candidates. */
@@ -67,7 +63,6 @@ export function describeChange(change: AnalysisChange, observedCount: number): s
   if (change.added.length > 0) parts.push(`+ ${listIds(change.added)} hozzáadva`)
   if (change.removed.length > 0) parts.push(`– ${listIds(change.removed)} eltávolítva`)
   if (change.confidenceChanged) parts.push('bizonyosság módosítva')
-  if (change.environmentChanged) parts.push('a környezet módosult')
   parts.push(
     change.newCandidates.length > 0
       ? `${change.newCandidates.length} új jelölt a rangsorban`
@@ -78,9 +73,4 @@ export function describeChange(change: AnalysisChange, observedCount: number): s
 
 function listIds(ids: string[]): string {
   return ids.length <= MAX_LISTED ? ids.join(', ') : `${ids.length} technika`
-}
-
-function sameSet(a: string[], b: string[]): boolean {
-  const set = new Set(a)
-  return a.length === b.length && b.every((x) => set.has(x))
 }

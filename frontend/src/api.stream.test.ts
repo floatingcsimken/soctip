@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from './api'
 import type { ExtractStage } from './types'
 
-const INPUT = { text: 'x', tags: '', model: 'local', environment: [] }
+const INPUT = { text: 'x', tags: '', model: 'local' }
 
 /** A fetch whose answer arrives in exactly these chunks. */
 function serve(chunks: string[], status = 200) {

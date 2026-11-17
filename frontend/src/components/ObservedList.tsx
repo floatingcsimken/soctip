@@ -21,7 +21,7 @@ interface Props {
   llmUsed: boolean | null // null: no extraction yet, or tags only
   notes: ExtractionNotes
   onChange: (observed: Observed[]) => void
-  /** The results below were recomputed after an edit of this list (or of the environment). */
+  /** The results below were recomputed after an edit of this list. */
   updated?: boolean
 }
 

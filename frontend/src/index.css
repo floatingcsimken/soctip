@@ -599,21 +599,6 @@ tr.expanded td {
   margin-bottom: 0.6rem;
 }
 
-.platform-group {
-  border: none;
-  margin: 0 0 0.5rem;
-  padding: 0;
-}
-
-.platform-group legend {
-  padding: 0;
-  margin-bottom: 0.25rem;
-}
-
-.platform-group legend button {
-  color: var(--muted);
-}
-
 /* Read by screen readers, not shown */
 .visually-hidden {
   position: absolute;
@@ -622,16 +607,6 @@ tr.expanded td {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-.environment {
-  margin: 0.75rem 0;
-}
-
-.environment summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 0.95rem;
 }
 
 .model-picker {

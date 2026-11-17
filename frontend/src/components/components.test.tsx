@@ -3,8 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { diffAnalysis, type Shown } from '../changes'
-import type { AnalyzeResponse, Candidate, EnvironmentItem, ModelOption } from '../types'
-import { EnvironmentPicker } from './EnvironmentPicker'
+import type { AnalyzeResponse, Candidate, ModelOption } from '../types'
 import { IncidentInput } from './IncidentInput'
 import { ModelPicker } from './ModelPicker'
 import { Results } from './Results'
@@ -57,34 +56,10 @@ describe('ModelPicker', () => {
   })
 })
 
-describe('EnvironmentPicker', () => {
-  const ITEMS: EnvironmentItem[] = [
-    { id: 'linux', label: 'Linux-szerverek', group: 'Végpontok', platforms: ['Linux'] },
-    { id: 'entra', label: 'Microsoft Entra ID', group: 'Identitás', platforms: ['Identity Provider'] },
-  ]
-
-  it('toggles items, shows their platforms and clears the filter', () => {
-    const onChange = vi.fn()
-    const { rerender } = render(<EnvironmentPicker items={ITEMS} selected={[]} onChange={onChange} />)
-    fireEvent.click(screen.getByLabelText('Linux-szerverek'))
-    expect(onChange).toHaveBeenLastCalledWith(['linux'])
-    rerender(<EnvironmentPicker items={ITEMS} selected={['linux', 'entra']} onChange={onChange} />)
-    expect(screen.getByText(/ATT&CK-platformok: Identity Provider, Linux/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Nincs szűrés' }))
-    expect(onChange).toHaveBeenLastCalledWith([])
-  })
-
-  it('is locked while an extraction runs', () => {
-    render(<EnvironmentPicker items={ITEMS} selected={[]} onChange={() => {}} disabled />)
-    // Disabled through its fieldset: the input's own property stays false, its state does not
-    expect(screen.getByLabelText('Linux-szerverek').matches(':disabled')).toBe(true)
-  })
-})
-
 describe('IncidentInput', () => {
   async function renderInput() {
     const { api } = await import('../api')
-    render(<IncidentInput tactics={[]} environment={['linux']} onExtracted={() => {}} />)
+    render(<IncidentInput tactics={[]} onExtracted={() => {}} />)
     await waitFor(() => expect(api.models).toHaveBeenCalled())
     return api
   }
@@ -108,8 +83,8 @@ describe('IncidentInput', () => {
     )
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'The attacker ran PowerShell.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Technikák felismerése' }))
-    // The request carries the model and the environment
-    expect(vi.mocked(api.extractWithProgress).mock.calls[0][0]).toMatchObject({ model: 'local', environment: ['linux'] })
+    // The request carries the model
+    expect(vi.mocked(api.extractWithProgress).mock.calls[0][0]).toMatchObject({ model: 'local' })
 
     fireEvent.click(await screen.findByRole('button', { name: /Leállítás/ }))
     expect(signal?.aborted).toBe(true)
@@ -131,10 +106,10 @@ describe('Results', () => {
       technique_id: id, name: id, probability: 0.3, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: [],
     })
     const before: Shown = {
-      input: { observed: [{ technique_id: 'T1566.001', confidence: 1 }], environment: [] },
+      input: { observed: [{ technique_id: 'T1566.001', confidence: 1 }] },
       result: { ...EMPTY_RESULT, next_steps: [step('T1105', 'next')] },
     }
-    const input = { observed: [...before.input.observed, { technique_id: 'T1059.001', confidence: 1 }], environment: [] }
+    const input = { observed: [...before.input.observed, { technique_id: 'T1059.001', confidence: 1 }] }
     const result: AnalyzeResponse = {
       ...EMPTY_RESULT,
       observed: [
@@ -157,7 +132,7 @@ describe('Results', () => {
 
   it('reports the first analysis without highlighting anything', () => {
     const result = { ...EMPTY_RESULT, next_steps: [] }
-    render(<Results result={result} tactics={[]} loading={false} error={null} change={diffAnalysis(null, { observed: [], environment: [] }, result)} />)
+    render(<Results result={result} tactics={[]} loading={false} error={null} change={diffAnalysis(null, { observed: [] }, result)} />)
     expect(screen.getByRole('status').textContent).toBe('Elemzés kész: 0 megfigyelt technika.')
     expect(screen.getByTestId('graph').textContent).toBe('')
   })

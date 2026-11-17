@@ -305,6 +305,10 @@ platformhalmaz 38-ból 19 esetben „Linux + Windows + macOS”, a többiben mé
 **Döntés:** a szűrő **felhasználói beállításként** marad meg (pl. „csak Linux-szervereink
 vannak”), automatikus kikövetkeztetés nélkül.
 
+> **Módosítás (2026. 11. 18.):** a felhasználói beállítás (környezetválasztó) a felhasználó döntése
+> alapján kikerült a rendszerből. A rangsoroló platformszűrője és a `--filter-platforms` kapcsoló
+> megmaradt, így a fenti mérés továbbra is megismételhető.
+
 ## 10. kísérlet – Lefedik-e a javasolt mitigációk a támadás folytatását?
 
 A témabejelentő kulcsállítása a „javasolt védekezési pontok”. Mérés valós incidenseken (`flow`

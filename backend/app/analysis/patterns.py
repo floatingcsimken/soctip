@@ -39,6 +39,16 @@ class TechniqueInfo:
     platforms: tuple[str, ...] = ()
 
 
+# The attacker's own preparation (reconnaissance, resources): on no system of the
+# analyst's, who cannot observe it, so its techniques are never suggested (service.py)
+PREPARATION = "PRE"
+
+
+def is_preparation_only(technique_platforms: Iterable[str]) -> bool:
+    platforms = set(technique_platforms)
+    return bool(platforms) and platforms <= {PREPARATION}
+
+
 @dataclass(frozen=True)
 class Pattern:
     """A known behaviour profile: the technique set of a group or campaign."""

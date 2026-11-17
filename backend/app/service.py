@@ -11,13 +11,11 @@ from neo4j import Driver
 
 from app.analysis.flows import Flow, load_flows
 from app.analysis.mitigation import Mitigation, MitigationScore, load_mitigations, rank_mitigations
-from app.analysis.patterns import PatternStore, TechniqueInfo, load_pattern_store
+from app.analysis.patterns import PatternStore, TechniqueInfo, is_preparation_only, load_pattern_store
 from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
 from app.config import CloudModel, settings
-from app.environment import is_preparation_only
-from app.environment import resolve as resolve_environment
 from app.explain import (
     CandidateEvidence,
     SharedTechnique,
@@ -205,17 +203,12 @@ class AnalysisService:
         tags: str = "",
         progress: Progress = no_progress,
         model: str = LOCAL_MODEL,
-        environment: Sequence[str] = (),
     ) -> ExtractionResult:
         """Techniques from the text (language model) and from the alert's ATT&CK tags.
 
-        Tagged techniques come first with full confidence; without text no model runs.
-        environment: catalog IDs (app.environment); its platforms filter the candidates."""
+        Tagged techniques come first with full confidence; without text no model runs."""
         started = time.perf_counter()
-        env = resolve_environment(environment)
         alert = parse_tags(tags, self.store.techniques, [(t.id, t.name) for t in self.tactics])
-        if env.platforms:
-            log.info("Environment: %s -> platforms %s", ", ".join(environment), ", ".join(sorted(env.platforms)))
         # The text itself is not logged (it may be confidential), only its size
         log.info(
             "Extraction requested: model %s, %d characters of text, %d technique tags, %d tactic tags, "
@@ -236,19 +229,8 @@ class AnalysisService:
         ]
         if text.strip():
             extractor = self._extractor_for(model)
-            allowed = (
-                (lambda t: t in self.store.techniques and env.allows(self.store.techniques[t].platforms))
-                if env.platforms
-                else None
-            )
             try:
-                result = extractor.extract(
-                    text,
-                    progress=progress,
-                    tactic_hints=alert.tactics,
-                    allowed=allowed,
-                    environment_hints=env.hints,
-                )
+                result = extractor.extract(text, progress=progress, tactic_hints=alert.tactics)
             except LLMError as error:  # the search itself needs the embedding model
                 raise ExtractionUnavailableError(str(error)) from error
         else:
@@ -265,13 +247,9 @@ class AnalysisService:
     def analyze(
         self,
         observed: Mapping[str, float],
-        platforms: Iterable[str] | None = None,
         top_n: int = 15,
-        environment: Sequence[str] = (),
     ) -> AnalysisResult:
-        """environment: catalog IDs (app.environment), adding their platforms to the filter.
-
-        Techniques of the attacker's own preparation (platform PRE only) are never
+        """Techniques of the attacker's own preparation (platform PRE only) are never
         suggested: they happen on no system of the analyst, who cannot observe or block
         them. The evaluation ranks with the Ranker directly, so its results keep them."""
         started = time.perf_counter()
@@ -279,18 +257,16 @@ class AnalysisService:
         if unknown:
             log.info("Analysis rejected, unknown techniques: %s", ", ".join(sorted(unknown)))
             raise UnknownTechniquesError(unknown)
-        platforms = sorted(set(platforms or []) | resolve_environment(environment).platforms)
-        result = self.ranker.rank(observed, platforms or None)
+        result = self.ranker.rank(observed)
         candidates = [
             c for c in result.candidates if not is_preparation_only(self.store.techniques[c.technique_id].platforms)
         ]
         next_steps = [c for c in candidates if c.phase == "next"][:top_n]
         missed_steps = [c for c in candidates if c.phase == "missed"][:top_n]
         log.info(
-            "Analysis of %d observed techniques (%s), platforms: %s -> %d candidates, top: %s, in %.0f ms",
+            "Analysis of %d observed techniques (%s) -> %d candidates, top: %s, in %.0f ms",
             len(observed),
             ", ".join(sorted(observed)),
-            ", ".join(platforms) or "all",
             len(candidates),
             next_steps[0].technique_id if next_steps else "-",
             (time.perf_counter() - started) * 1000,

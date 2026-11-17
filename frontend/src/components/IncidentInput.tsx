@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { ApiError, api } from '../api'
 import { detectLanguage } from '../language'
@@ -10,17 +10,13 @@ import { TagPicker } from './TagPicker'
 
 interface Props {
   tactics: Tactic[]
-  /** The selected environment items, sent with the extraction. */
-  environment: string[]
   onExtracted: (result: ExtractResponse) => void
-  /** Shown just before the button: the optional environment picker, locked while running. */
-  children?: (running: boolean) => ReactNode
 }
 
 // The backend's limit (ExtractRequest.text): longer text is rejected, so it is not accepted here
 const MAX_TEXT_CHARS = 20_000
 
-export function IncidentInput({ tactics, environment, onExtracted, children }: Props) {
+export function IncidentInput({ tactics, onExtracted }: Props) {
   const [text, setText] = useState('')
   const [tags, setTags] = useState<AlertTag[]>([])
   const [models, setModels] = useState<ModelOption[]>([])
@@ -70,7 +66,7 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
     try {
       onExtracted(
         await api.extractWithProgress(
-          { text, tags: tagsText(tags), model, environment },
+          { text, tags: tagsText(tags), model },
           setStage,
           controller.current.signal,
         ),
@@ -135,7 +131,6 @@ export function IncidentInput({ tactics, environment, onExtracted, children }: P
         egy betű leütésével az első ilyen nevű elemre ugorhatsz.
       </p>
       <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
-      {children?.(running)}
       <div className="row">
         {running ? (
           <button type="button" className="danger" onClick={stop}>

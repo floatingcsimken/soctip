@@ -24,11 +24,11 @@ Háromlépéses folyamat ([extractor.py](../../backend/app/extraction/extractor.
    embedding-keresés (`qwen3-embedding:0.6b`, többnyelvű) az index dokumentumai között. Az index a
    technikák leírásait és technikánként legfeljebb 5 ATT&CK **eljárás-példát** tartalmaz; egy
    technika a legjobban illeszkedő dokumentuma szerint pontozódik. A 15 jelölt felváltva kerül ki
-   a keresésekből, hogy egy lépés se szoruljon ki. Ha az elemző megadta a környezetet, a más
-   platformú technikák nem lehetnek jelöltek.
+   a keresésekből, hogy egy lépés se szoruljon ki. (Egy ideig a megadott környezet más platformú
+   technikái nem lehettek jelöltek; a környezetválasztó 2026. 11. 18-án kikerült.)
 3. **Kiválasztás:** a nyelvi modell a jelöltek közül választ, megbízhatósággal és egy legfeljebb
    12 szavas indoklással; a JSON-séma `enum`-ja csak jelölt-azonosítókat enged, és a választ
-   ellenőrizzük is. A riasztás taktika-tagjei és a környezet terméknevei tippként kerülnek a promptba.
+   ellenőrizzük is. A riasztás taktika-tagjei tippként kerülnek a promptba.
 
 Ha a nyelvi modell nem elérhető vagy hibás választ ad, a keresés legjobb találatai jelennek
 meg, jelölve. A felület a nem kiválasztott közeli jelölteket javaslatként mutatja. A modell rövid

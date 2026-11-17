@@ -26,7 +26,6 @@ from app.api.schemas import (
     AnalyzeResponse,
     ExtractEvent,
     ExtractRequest,
-    EnvironmentItemOut,
     ExtractResponse,
     ModelOut,
     TacticOut,
@@ -35,8 +34,6 @@ from app.api.schemas import (
 from app.cancellation import Cancelled, CancelToken
 from app.config import settings
 from app.db import get_driver
-from app.environment import CATALOG, UnknownEnvironmentError
-from app.environment import resolve as resolve_environment
 from app.logging_config import new_request_id, request_id, setup_logging
 from app.service import (
     AnalysisService,
@@ -134,23 +131,8 @@ def create_app(
             for o in service(request).models()
         ]
 
-    @app.get("/api/environments")
-    def environments() -> list[EnvironmentItemOut]:
-        """The environment catalog: products and systems, with their ATT&CK platforms."""
-        return [
-            EnvironmentItemOut(id=i.id, label=i.label, group=i.group, platforms=list(i.platforms)) for i in CATALOG
-        ]
-
-    def check_environment(ids: list[str]) -> None:
-        try:
-            resolve_environment(ids)
-        except UnknownEnvironmentError as error:
-            raise HTTPException(422, {"unknown_environment": error.ids}) from error
-
     def check_model(svc: AnalysisService, body: ExtractRequest) -> None:
-        """Before any work starts: an unknown model or environment is a bad request, an
-        unusable model 503."""
-        check_environment(body.environment)
+        """Before any work starts: an unknown model is a bad request, an unusable one 503."""
         if not body.text.strip():
             return  # tags alone need no model
         try:
@@ -168,7 +150,7 @@ def create_app(
         check_model(svc, body)
         try:
             return extract_response(
-                svc.extract(body.text, body.tags, model=body.model, environment=body.environment)
+                svc.extract(body.text, body.tags, model=body.model)
             )
         except ExtractionUnavailableError as error:
             raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
@@ -194,7 +176,6 @@ def create_app(
                     body.tags,
                     lambda stage: events.put(ExtractEvent(stage=stage)),
                     model=body.model,
-                    environment=body.environment,
                 )
                 events.put(ExtractEvent(result=extract_response(result)))
             except Cancelled:
@@ -241,9 +222,8 @@ def create_app(
     @app.post("/api/analyze")
     def analyze(request: Request, body: AnalyzeRequest) -> AnalyzeResponse:
         svc, observed = service(request), observed_confidences(body.observed)
-        check_environment(body.environment)
         try:
-            result = svc.analyze(observed, environment=body.environment)
+            result = svc.analyze(observed)
         except UnknownTechniquesError as error:
             raise HTTPException(422, {"unknown_techniques": error.technique_ids}) from error
         return analysis_response(svc, observed, result)

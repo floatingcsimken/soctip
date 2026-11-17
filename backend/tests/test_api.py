@@ -76,14 +76,6 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     assert body["similar_patterns"][0]["shared_techniques"] == ["T1"]
 
 
-def test_analyze_applies_the_environment(client):
-    body = client.post(
-        "/api/analyze", json={"observed": [{"technique_id": "T1"}], "environment": ["windows-workstations"]}
-    ).json()
-    ids = {c["technique_id"] for c in body["next_steps"] + body["missed_steps"]}
-    assert "T4" not in ids  # Linux only
-
-
 def test_extract_unavailable_without_extractor(client):
     response = client.post("/api/extract", json={"text": "SPN query"})
     assert response.status_code == 503
@@ -179,14 +171,12 @@ def test_requests_for_other_hosts_are_rejected(client):
         ("/api/extract", {"text": "x" * 20_001}),
         ("/api/extract", {"tags": "T1 " * 1_000}),
         ("/api/extract", {"text": "x", "model": "m" * 201}),
-        ("/api/extract", {"tags": "T1", "environment": ["linux-servers"] * 51}),
         ("/api/extract", {"text": "  ", "tags": ""}),
         ("/api/analyze", {"observed": []}),
         ("/api/analyze", {"observed": [{"technique_id": "T1", "confidence": 0}]}),
         ("/api/analyze", {"observed": [{"technique_id": "T1", "confidence": 1.5}]}),
-        ("/api/analyze", {"observed": [{"technique_id": "T1"}], "environment": ["x"] * 51}),
     ],
-    ids=["text", "tags", "model", "environment", "empty", "no-observed", "conf-0", "conf-1.5", "analyze-env"],
+    ids=["text", "tags", "model", "empty", "no-observed", "conf-0", "conf-1.5"],
 )
 def test_oversized_or_invalid_requests_are_rejected_before_any_work(client, path, body):
     assert client.post(path, json=body).status_code == 422
