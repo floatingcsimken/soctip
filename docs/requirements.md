@@ -25,7 +25,7 @@ a fix tulajdonságok a platformok és a taktikai fázisok.
 | F3 | Hasonlóság-elemzés | A megfigyelt technikahalmaz összevetése a mintatárral; leghasonlóbb minták listája indoklással. |
 | F4 | Valószínűségi rangsor | Még nem látott technikák pontozása a hasonló minták súlyozott előfordulása és a taktikai előrehaladás alapján, normalizált valószínűségként. |
 | F5 | Mitigációk | A top-k jelölthöz tartozó mitigációk; **kritikus pont** az, ahol egy mitigáció sok valószínű lépést lefed. |
-| F6 | Vizualizáció | Interaktív gráf: megfigyelt technikák, jósolt lépések (valószínűség szerint kiemelve), kritikus mitigációk. |
+| F6 | Vizualizáció | Interaktív gráf: megfigyelt technikák, jósolt lépések (valószínűség szerint kiemelve, a valószínűleg már megtörtént, de nem látott lépések jelölve). A kritikus mitigációk a gráf alatt, külön listában (2026. 11. 18. óta nem a gráfon). |
 | F7 | ~~Magyarázat (GraphRAG)~~ | ~~Az LLM a kinyert részgráf alapján érthető összefoglalót és teendőlistát ír.~~ **Elvetve** (F8. kísérlet): a lokális modellek magyar szövege a vak értékelésen elfogadhatatlan volt. Helyette az indoklás strukturáltan jelenik meg (valószínűség, lift, alátámasztó támadók, blokkolt technikák, gráf). |
 
 ## 4. Bővítések (ha belefér)

@@ -2,10 +2,9 @@ import { Fragment, useState, type CSSProperties } from 'react'
 
 import { describeChange, freshIds, type AnalysisChange } from '../changes'
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
-import { DEFAULT_LIMITS } from '../graph'
 import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, Tactic } from '../types'
-import { AttackText, CandidateDetails, Explanation } from './AttackText'
+import { AttackText, CandidateDetails } from './AttackText'
 import { GraphView } from './GraphView'
 
 interface Props {
@@ -16,6 +15,9 @@ interface Props {
   /** What changed since the analysis shown before (null: nothing to report). */
   change?: AnalysisChange | null
 }
+
+/** The top mitigations, highlighted as the critical defence points. */
+const CRITICAL_POINTS = 3
 
 export function Results({ result, tactics, loading, error, change = null }: Props) {
   if (error)
@@ -64,7 +66,7 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
       <section className="card">
         <h2>Kritikus védekezési pontok</h2>
         <p className="muted small">
-          Mitigációk aszerint, hogy a valószínű lépések közül (következők és nem látottak) várhatóan hányat
+          Mitigációk aszerint, hogy a valószínű lépések közül (a gráfon jelölt nem látottakat is) várhatóan hányat
           blokkolnak. A lefedettség ez a várható lépésszám.
         </p>
         {result.mitigations.length === 0 ? (
@@ -72,7 +74,7 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
         ) : (
           <ol className="mitigations">
             {result.mitigations.map((m, index) => (
-              <li key={m.id} className={index < DEFAULT_LIMITS.critical ? 'critical' : ''}>
+              <li key={m.id} className={index < CRITICAL_POINTS ? 'critical' : ''}>
                 <div>
                   <span className="tid">{m.id}</span> <strong>{m.name}</strong>
                   <span className="muted small"> – lefedettség {formatCoverage(m.coverage)}</span>
@@ -86,35 +88,6 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
             ))}
           </ol>
         )}
-      </section>
-
-      <CandidateTable
-        title="Valószínűleg megtörtént, de nem látott"
-        hint="Korábbi fázisok technikái, amelyek a hasonló támadásokban jellemzően előfordultak."
-        candidates={result.missed_steps}
-        fresh={fresh}
-      />
-
-      <section className="card">
-        <h2>Hasonló ismert támadók</h2>
-        <p className="muted small">
-          A ritka közös technika többet számít, mint az, amelyet szinte minden támadó használ.
-        </p>
-        <ul className="patterns">
-          {result.similar_patterns.map((p) => (
-            <li key={p.id}>
-              <strong>{p.name}</strong>{' '}
-              <span className="muted small">
-                ({p.kind === 'Group' ? 'csoport' : 'kampány'}, hasonlóság {formatProbability(p.similarity)},
-                közös: {p.shared_techniques.join(', ')})
-              </span>
-              <details className="small">
-                <summary>Miért hasonló?</summary>
-                <Explanation lines={p.explanation} />
-              </details>
-            </li>
-          ))}
-        </ul>
       </section>
     </div>
   )

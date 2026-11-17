@@ -1,7 +1,7 @@
 import cytoscape from 'cytoscape'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
+import { formatLift, formatProbability, formatSupport } from '../format'
 import { buildGraph } from '../graph'
 import type { AnalyzeResponse, Tactic } from '../types'
 import { AttackText, CandidateDetails } from './AttackText'
@@ -18,7 +18,7 @@ const NO_FRESH = new Set<string>()
 export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const graph = useMemo(() => buildGraph(analysis, tactics), [analysis, tactics])
+  const nodes = useMemo(() => buildGraph(analysis, tactics), [analysis, tactics])
 
   useEffect(() => {
     if (!container.current) return
@@ -27,20 +27,16 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
 
     const cy = cytoscape({
       container: container.current,
-      elements: [
-        ...graph.nodes.map((n) => ({
-          data: {
-            id: n.id,
-            label: n.label,
-            kind: n.kind,
-            p: n.probability ?? 0,
-            critical: n.critical ? 1 : 0,
-            fresh: fresh.has(n.id) ? 1 : 0,
-          },
-          position: { x: n.x, y: n.y },
-        })),
-        ...graph.edges.map((e) => ({ data: e })),
-      ],
+      elements: nodes.map((n) => ({
+        data: {
+          id: n.id,
+          label: n.label,
+          kind: n.kind,
+          p: n.probability ?? 0,
+          fresh: fresh.has(n.id) ? 1 : 0,
+        },
+        position: { x: n.x, y: n.y },
+      })),
       layout: { name: 'preset' },
       autoungrabify: true,
       boxSelectionEnabled: false,
@@ -96,26 +92,6 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
             height: 'mapData(p, 0, 1, 16, 44)',
           },
         },
-        {
-          selector: 'node[kind = "mitigation"]',
-          style: { shape: 'diamond', 'background-color': color('--node-mitigation'), width: 30, height: 30 },
-        },
-        {
-          selector: 'node[kind = "mitigation"][critical = 1]',
-          style: { 'background-color': color('--critical'), width: 38, height: 38, 'font-weight': 'bold' },
-        },
-        {
-          selector: 'edge',
-          style: {
-            width: 1.5,
-            'line-color': color('--node-mitigation'),
-            'line-style': 'dashed',
-            'curve-style': 'bezier',
-            'target-arrow-shape': 'triangle',
-            'target-arrow-color': color('--node-mitigation'),
-            opacity: 0.55,
-          },
-        },
         // After the kind-specific styles, so the ring also replaces the dashed border of a missed step
         {
           selector: 'node[fresh = 1]',
@@ -130,7 +106,7 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
     })
     cy.fit(undefined, 30)
     return () => cy.destroy()
-  }, [graph, fresh])
+  }, [nodes, fresh])
 
   return (
     <section className="card">
@@ -143,8 +119,6 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
         <li><span className="dot observed" /> megfigyelt</li>
         <li><span className="dot next" /> valószínű következő lépés (méret = valószínűség)</li>
         <li><span className="dot missed" /> valószínűleg megtörtént, de nem látott</li>
-        <li><span className="dot mitigation" /> mitigáció</li>
-        <li><span className="dot critical" /> kritikus védekezési pont</li>
         {fresh.size > 0 && (
           <li><span className="dot fresh" /> új a legutóbbi módosítás óta</li>
         )}
@@ -156,7 +130,6 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
 
 function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
   const candidate = [...analysis.next_steps, ...analysis.missed_steps].find((c) => c.technique_id === id)
-  const mitigation = analysis.mitigations.find((m) => m.id === id)
   const observed = analysis.observed.find((t) => t.id === id)
 
   return (
@@ -176,17 +149,6 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
             </p>
           )}
           <CandidateDetails candidate={candidate} />
-        </>
-      )}
-      {mitigation && (
-        <>
-          <h3>
-            <span className="tid">{mitigation.id}</span> {mitigation.name}
-          </h3>
-          <p className="small">
-            Lefedettség {formatCoverage(mitigation.coverage)} · blokkolja: {formatSupport(mitigation.covered_techniques, 8)}
-          </p>
-          <AttackText text={mitigation.description} />
         </>
       )}
       {observed && !candidate && (

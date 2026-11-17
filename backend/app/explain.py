@@ -30,33 +30,6 @@ class CandidateEvidence:
     current_tactic: str | None  # name of the latest observed tactic
 
 
-@dataclass(frozen=True)
-class SharedTechnique:
-    """One technique a similar known attacker shares with the incident."""
-
-    label: str  # "T1558.003 (Kerberoasting)"
-    share: float  # of the similarity
-    frequency: float  # share of all known attackers with it: rare = distinctive
-    # "own": in the attacker's profile; "software": only through its software (weight
-    # 0.25); "family": only through the parent technique (sub-technique on one side)
-    how: str
-
-
-@dataclass(frozen=True)
-class SimilarEvidence:
-    """What the explanation of a similar known attacker refers to, collected by the service."""
-
-    kind: str  # "Group" or "Campaign"
-    matched: int  # observed techniques found in its profile (also via software or family)
-    observed: int
-    missing: Sequence[str]  # observed techniques it does not have, not even in the family
-    shared: Sequence[SharedTechnique]  # largest share of the similarity first
-
-
-TOP_SHARED = 3  # the techniques named as the main reasons
-MIN_SHARED = 0.05  # a technique with less than 5% of the similarity is no main reason
-
-
 def _percent(value: float) -> str:
     return f"{value:.0%}"
 
@@ -121,39 +94,6 @@ def explain_candidate(candidate: Candidate, evidence: CandidateEvidence) -> list
             if value / total >= MIN_SHARE
         ]
         lines.append(f"Share of the probability: {', '.join(parts)}.")
-    return lines
-
-
-def explain_similar(evidence: SimilarEvidence) -> list[str]:
-    """Why a known attacker counts as similar: which shared techniques make up the
-    similarity, and how distinctive they are."""
-    attacker = "group" if evidence.kind == "Group" else "campaign"
-    lines = [
-        f"Its profile has {evidence.matched} of the {evidence.observed} observed techniques "
-        "(directly, through its software or within the same technique family)."
-    ]
-    if evidence.missing:
-        lines.append(f"Not in its profile: {_list(evidence.missing)}.")
-    main = [s for s in evidence.shared[:TOP_SHARED] if s.share >= MIN_SHARED] or list(evidence.shared[:1])
-    if main:
-        parts = [
-            f"{s.label} {_percent(s.share)} (in the profile of {_percent(s.frequency)} of known attackers)"
-            for s in main
-        ]
-        lines.append(f"Share of the similarity: {_list(parts)}.")
-        if any(s.frequency < 0.1 for s in main):
-            lines.append(f"Rare shared techniques count more: they are distinctive of this {attacker}.")
-    software = [s.label for s in evidence.shared if s.how == "software"]
-    if software:
-        lines.append(
-            f"Only through the {attacker}'s software, with a smaller weight: {_list(software)}."
-        )
-    family = [s.label for s in evidence.shared if s.how == "family"]
-    if family:
-        lines.append(
-            "Matched within the technique family only (a sub-technique on one side, its parent on the "
-            f"other), with half weight: {_list(family)}."
-        )
     return lines
 
 

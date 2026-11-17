@@ -30,15 +30,6 @@ class TechniqueOut(BaseModel):
     description: str = ""  # the ATT&CK text, paragraphs separated by blank lines
 
 
-class SimilarPatternOut(BaseModel):
-    id: str
-    name: str
-    kind: str
-    similarity: float
-    shared_techniques: list[str]
-    explanation: list[str]  # English sentences: why this known attacker counts as similar
-
-
 class CandidateOut(BaseModel):
     technique_id: str
     name: str
@@ -61,7 +52,6 @@ class MitigationOut(BaseModel):
 
 class AnalyzeResponse(BaseModel):
     observed: list[TechniqueOut]  # the input techniques with their tactics (for the graph)
-    similar_patterns: list[SimilarPatternOut]
     next_steps: list[CandidateOut]
     missed_steps: list[CandidateOut]
     mitigations: list[MitigationOut]

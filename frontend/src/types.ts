@@ -62,16 +62,6 @@ export interface Candidate {
   explanation: string[]
 }
 
-export interface SimilarPattern {
-  id: string
-  name: string
-  kind: string
-  similarity: number
-  shared_techniques: string[]
-  /** English sentences: why this known attacker counts as similar. */
-  explanation: string[]
-}
-
 export interface MitigationScore {
   id: string
   name: string
@@ -82,7 +72,6 @@ export interface MitigationScore {
 
 export interface AnalyzeResponse {
   observed: Technique[]
-  similar_patterns: SimilarPattern[]
   next_steps: Candidate[]
   missed_steps: Candidate[]
   mitigations: MitigationScore[]

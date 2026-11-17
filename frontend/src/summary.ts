@@ -9,8 +9,7 @@ export interface SummaryItem {
 
 /**
  * The most important facts of an analysis in one line. Data only, no generated text:
- * the latest observed tactic, the top next step, the top probably missed step and
- * the most important defence point.
+ * the latest observed tactic, the top next step and the most important defence point.
  */
 export function summarize(analysis: AnalyzeResponse, tactics: Tactic[]): SummaryItem[] {
   const items: SummaryItem[] = []
@@ -24,14 +23,6 @@ export function summarize(analysis: AnalyzeResponse, tactics: Tactic[]): Summary
       label: 'Legvalószínűbb következő lépés',
       value: `${next.name} (${formatProbability(next.probability)})`,
       id: next.technique_id,
-    })
-  }
-  const [missed] = analysis.missed_steps
-  if (missed) {
-    items.push({
-      label: 'Valószínűleg nem látott',
-      value: `${missed.name} (${formatProbability(missed.probability)})`,
-      id: missed.technique_id,
     })
   }
   const [mitigation] = analysis.mitigations

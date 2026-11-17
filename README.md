@@ -111,7 +111,8 @@ npm test
    folyamat lépésenként jelzi az állapotát, és leállítható.
 3. **Elemzés** (`/api/analyze`, ~60 ms). A megfigyelt technikákból a rangsoroló minden további
    technikára valószínűséget becsül (kNN + együttes előfordulás + sorrend-modell), a jelölteket a
-   taktikájuk alapján „következő” és „kimaradt” listára bontja, majd a mitigációkat a várhatóan blokkolt lépések szerint pontozza. Minden javaslathoz sablonos,
+   taktikájuk alapján „következő” és „kimaradt” lépésekre bontja (a kimaradtak csak a gráfon
+   jelennek meg), majd a mitigációkat a várhatóan blokkolt lépések szerint pontozza. Minden javaslathoz sablonos,
    számokból összeállított indoklás tartozik.
 4. **Felület.** A felismert technikák szerkeszthető listába kerülnek; a lista minden módosítására
    az elemzés magától újrafut, és a felület jelzi, mi változott.
@@ -146,7 +147,7 @@ npm test
 | `api.ts` | a backend hívása, a felismerés lépésenkénti válaszának feldolgozása, a leállítás |
 | `components/IncidentInput.tsx`, `TagPicker.tsx` | bevitel: szöveg, tagek legördülő listából, folyamatjelző és leállítás |
 | `components/ObservedList.tsx`, `TechniqueSearch.tsx` | a megfigyelt technikák szerkeszthető listája, javaslatok, kézi keresés |
-| `components/Results.tsx`, `GraphView.tsx`, `AttackText.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), táblázatok indoklással, mitigációk, hasonló támadók |
+| `components/Results.tsx`, `GraphView.tsx`, `AttackText.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), a következő lépések táblázata indoklással, a kritikus védekezési pontok |
 | `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás |
 | `language.ts`, `tagPicker.ts`, `models.ts` | a backenddel közös nyelvszabály, a modellválasztás megjegyzése, a tagválasztó logikája |
 

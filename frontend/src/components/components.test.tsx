@@ -138,4 +138,4 @@ describe('Results', () => {
   })
 })
 
-const EMPTY_RESULT: AnalyzeResponse = { observed: [], similar_patterns: [], next_steps: [], missed_steps: [], mitigations: [] }
+const EMPTY_RESULT: AnalyzeResponse = { observed: [], next_steps: [], missed_steps: [], mitigations: [] }

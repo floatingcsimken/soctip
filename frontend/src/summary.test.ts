@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { summarize } from './summary'
 import type { AnalyzeResponse } from './types'
 
-const EMPTY: AnalyzeResponse = { observed: [], similar_patterns: [], next_steps: [], missed_steps: [], mitigations: [] }
+const EMPTY: AnalyzeResponse = { observed: [], next_steps: [], missed_steps: [], mitigations: [] }
 
 describe('summarize', () => {
   it('lists the current phase, the top steps and the top mitigation', () => {

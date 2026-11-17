@@ -2,11 +2,10 @@ import type { AnalyzeResponse, Candidate, Tactic } from './types'
 
 /**
  * Kill-chain layout: one column per tactic that occurs (in ATT&CK order), observed
- * techniques on top, then likely next steps, then likely missed steps; the most
- * important mitigations in a row below, under the (next or missed) steps they block.
+ * techniques on top, then likely next steps, then likely missed steps.
  */
 
-export type NodeKind = 'tactic' | 'observed' | 'next' | 'missed' | 'mitigation'
+export type NodeKind = 'tactic' | 'observed' | 'next' | 'missed'
 
 export interface GraphNode {
   id: string
@@ -15,35 +14,24 @@ export interface GraphNode {
   x: number
   y: number
   probability?: number
-  critical?: boolean
-}
-
-export interface GraphEdge {
-  id: string
-  source: string
-  target: string
 }
 
 export interface GraphLimits {
   next: number
   missed: number
-  mitigations: number
-  critical: number
 }
 
-export const DEFAULT_LIMITS: GraphLimits = { next: 8, missed: 5, mitigations: 5, critical: 3 }
+export const DEFAULT_LIMITS: GraphLimits = { next: 8, missed: 5 }
 
 const COLUMN_WIDTH = 190
 const ROW_HEIGHT = 80
 const HEADER_Y = -90
-const MITIGATION_GAP = 140
-const MIN_MITIGATION_SPACING = 170
 
 export function buildGraph(
   analysis: AnalyzeResponse,
   tactics: Tactic[],
   limits: GraphLimits = DEFAULT_LIMITS,
-): { nodes: GraphNode[]; edges: GraphEdge[] } {
+): GraphNode[] {
   const current = Math.max(-1, ...analysis.observed.flatMap((t) => t.tactic_orders))
   const next = analysis.next_steps.slice(0, limits.next)
   const missed = analysis.missed_steps.slice(0, limits.missed)
@@ -84,34 +72,7 @@ export function buildGraph(
     })
   }
 
-  // Mitigations below the steps they block (coverage counts next and missed steps alike),
-  // spread so labels do not overlap
-  const position = new Map(nodes.map((n) => [n.id, n]))
-  const bottom = Math.max(0, ...nodes.map((n) => n.y)) + MITIGATION_GAP
-  const shownSteps = new Set([...next, ...missed].map((c) => c.technique_id))
-  const edges: GraphEdge[] = []
-  const mitigations = analysis.mitigations
-    .slice(0, limits.mitigations)
-    .map((m, index) => {
-      const blocked = m.covered_techniques.filter((t) => shownSteps.has(t))
-      const xs = blocked.map((t) => position.get(t)!.x)
-      for (const t of blocked) edges.push({ id: `${m.id}->${t}`, source: m.id, target: t })
-      return {
-        id: m.id,
-        kind: 'mitigation' as const,
-        label: `${m.name}\n${m.id}`,
-        x: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0,
-        y: bottom,
-        critical: index < limits.critical,
-      }
-    })
-    .sort((a, b) => a.x - b.x)
-  for (let i = 1; i < mitigations.length; i++) {
-    mitigations[i].x = Math.max(mitigations[i].x, mitigations[i - 1].x + MIN_MITIGATION_SPACING)
-  }
-  nodes.push(...mitigations)
-
-  return { nodes, edges }
+  return nodes
 }
 
 function candidateEntry(c: Candidate, kind: 'next' | 'missed', order: number) {

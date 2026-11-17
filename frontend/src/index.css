@@ -14,7 +14,6 @@
   --node-observed: #1f5fbf;
   --node-next: #d9822b;
   --node-missed: #8a6fb5;
-  --node-mitigation: #2c8a85;
   --fresh: #c2185b; /* new since the last edit: apart from every node colour */
   --fresh-soft: rgba(194, 24, 91, 0.14);
   --radius: 8px;
@@ -44,7 +43,6 @@
     --node-observed: #7aa7f0;
     --node-next: #f0a35c;
     --node-missed: #b39ddb;
-    --node-mitigation: #5cbdb7;
     --fresh: #f48fb1;
     --fresh-soft: rgba(244, 143, 177, 0.16);
     color-scheme: dark;
@@ -384,8 +382,7 @@ th {
   font-weight: 600;
 }
 
-.mitigations,
-.patterns {
+.mitigations {
   margin: 0.5rem 0 0;
   padding-left: 1.3rem;
   display: flex;
@@ -436,17 +433,6 @@ th {
 
 .dot.missed {
   border: 2px dashed var(--node-missed);
-}
-
-.dot.mitigation,
-.dot.critical {
-  border-radius: 2px;
-  transform: rotate(45deg) scale(0.8);
-  background: var(--node-mitigation);
-}
-
-.dot.critical {
-  background: var(--critical);
 }
 
 .details {

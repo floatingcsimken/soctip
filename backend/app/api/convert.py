@@ -14,7 +14,6 @@ from app.api.schemas import (
     MitigationOut,
     ObservedTechnique,
     PatternRef,
-    SimilarPatternOut,
     TechniqueOut,
 )
 from app.explain import explain_extracted
@@ -60,17 +59,6 @@ def analysis_response(
     return AnalyzeResponse(
         observed=[
             technique_out(service.store.techniques[t], service.descriptions.get(t, "")) for t in observed
-        ],
-        similar_patterns=[
-            SimilarPatternOut(
-                id=m.pattern.id,
-                name=m.pattern.name,
-                kind=m.pattern.kind,
-                similarity=m.similarity,
-                shared_techniques=list(m.shared_techniques),
-                explanation=result.pattern_explanations.get(m.pattern.id, []),
-            )
-            for m in result.similar_patterns
         ],
         next_steps=[candidate_out(c) for c in result.next_steps],
         missed_steps=[candidate_out(c) for c in result.missed_steps],

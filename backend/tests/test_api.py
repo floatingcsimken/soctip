@@ -71,9 +71,6 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     assert first["description"] == "Technique three."
     assert first["explanation"][0].startswith("Probability")
     assert any("Attack Flow" in line for line in first["explanation"])  # T3 followed T1 twice
-    # Both groups using T1; cosine ranks the smaller profile (G2) first
-    assert [p["id"] for p in body["similar_patterns"][:2]] == ["G2", "G1"]
-    assert body["similar_patterns"][0]["shared_techniques"] == ["T1"]
 
 
 def test_extract_unavailable_without_extractor(client):
