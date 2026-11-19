@@ -47,7 +47,8 @@ class MitigationOut(BaseModel):
     name: str
     description: str
     coverage: float
-    covered_techniques: list[str]
+    covered_techniques: list[str]  # most probable first
+    explanation: str  # English paragraph: what the coverage adds up from
 
 
 class AnalyzeResponse(BaseModel):

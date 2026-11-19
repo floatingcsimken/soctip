@@ -67,7 +67,10 @@ export interface MitigationScore {
   name: string
   description: string
   coverage: number
+  /** Most probable first. */
   covered_techniques: string[]
+  /** English paragraph: what the coverage adds up from. */
+  explanation: string
 }
 
 export interface AnalyzeResponse {

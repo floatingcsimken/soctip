@@ -1,5 +1,11 @@
 from app.analysis.ranking import Candidate, Contributions
-from app.explain import CandidateEvidence, explain_candidate, explain_extracted
+from app.explain import (
+    CandidateEvidence,
+    MitigationEvidence,
+    explain_candidate,
+    explain_extracted,
+    explain_mitigation,
+)
 from app.extraction.extractor import ExtractedTechnique
 
 
@@ -50,6 +56,44 @@ def test_evidence_from_a_coarser_level_or_the_average():
     assert "same technique family or tactic" in text
     assert "none of the 40 most similar use it" in text
     assert "next step" not in text  # no observed tactic to compare to
+
+
+def _blocked(*probabilities: float) -> list[tuple[str, float]]:
+    return [(f"T{i} Name{i}", p) for i, p in enumerate(probabilities, start=1)]
+
+
+def test_mitigation_explanation_names_the_largest_parts_and_sums_up_the_rest():
+    blocked = _blocked(0.6, 0.5, 0.4, 0.3, 0.2, 0.08, 0.02)
+    evidence = MitigationEvidence(blocked, in_next=3, next_listed=15, in_missed=2, missed_listed=15)
+    assert explain_mitigation(2.1, evidence) == (
+        "Expected to block 2.1 of the likely steps: the sum of the probabilities of the 7 candidates it "
+        "mitigates. The 5 most probable give 2.0 of this (95%): T1 Name1 (60%), T2 Name2 (50%), "
+        "T3 Name3 (40%), T4 Name4 (30%) and T5 Name5 (20%). The other 2 add 0.1 together, none of them "
+        "above 8%. 3 of them are among the 15 most probable next steps and 2 among the 15 most probable "
+        "missed ones."
+    )
+
+
+def test_mitigation_explanation_of_a_few_candidates():
+    one = MitigationEvidence(_blocked(0.4), in_next=1, next_listed=15, in_missed=0, missed_listed=15)
+    assert explain_mitigation(0.4, one) == (
+        "Expected to block 0.4 of the likely steps: the probability of the one candidate it mitigates, "
+        "T1 Name1 (40%). 1 of them is among the 15 most probable next steps."
+    )
+    two = MitigationEvidence(_blocked(0.4, 0.1), in_next=0, next_listed=15, in_missed=1, missed_listed=4)
+    text = explain_mitigation(0.5, two)
+    assert "of the 2 candidates it mitigates, T1 Name1 (40%) and T2 Name2 (10%)." in text
+    assert "most probable give" not in text  # nothing left to sum up
+    assert text.endswith("1 of them is among the 4 most probable missed steps.")
+
+
+def test_mitigation_explanation_of_many_negligible_candidates():
+    blocked = _blocked(0.5, 0.4, 0.3, 0.2, 0.1, *([0.004] * 50))
+    evidence = MitigationEvidence(blocked, in_next=0, next_listed=15, in_missed=0, missed_listed=15)
+    text = explain_mitigation(1.7, evidence)
+    assert "The other 50 add 0.2 together, each under 1%." in text
+    assert text.endswith("None of them is among the listed next or probably missed steps.")
+    assert explain_mitigation(0.0, MitigationEvidence([], 0, 15, 0, 15)) == ""
 
 
 def test_extracted_explanations():

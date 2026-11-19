@@ -42,6 +42,12 @@ bizonyíték mellett. Ez nem az F8-ban elvetett magyar nyelvű szabad szöveg: a
 sablonokból és számokból: elöl a becslés, utána a források a valószínűségből való részesedésük
 sorrendjében, a végén a fázis. Az ATT&CK-leírás alatta, alapból zárt, lenyitható részben áll.
 
+2026. 11. 19. óta a **mitigációk** is kapnak ilyen bekezdést (addig csak a lefedettség száma és a
+blokkolt technikák azonosítói látszottak, így a szám nem volt visszakereshető): miből adódik össze a
+lefedettség – az 5 legvalószínűbb lefedett jelölt névvel és valószínűséggel, mennyit adnak együtt
+(ebből látszik, célzott vagy széles a mitigáció), a többi összesítve –, és közülük hány szerepel a
+listázott következő, illetve kimaradt lépések között. A pontozás nem változott.
+
 ## Következmények
 
 A rangsor offline kiértékelhető (recall@k) LLM nélkül is; az LLM minősége csak a

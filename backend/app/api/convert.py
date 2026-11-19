@@ -69,6 +69,7 @@ def analysis_response(
                 description=display_description(s.mitigation.description),
                 coverage=s.coverage,
                 covered_techniques=list(s.covered_techniques),
+                explanation=result.mitigation_explanations.get(s.mitigation.id, ""),
             )
             for s in result.mitigations
         ],

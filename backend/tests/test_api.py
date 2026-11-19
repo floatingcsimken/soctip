@@ -57,6 +57,7 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     probabilities = [c["probability"] for c in body["next_steps"]]
     assert probabilities == sorted(probabilities, reverse=True)
     assert body["mitigations"][0]["id"] == "M1"
+    assert body["mitigations"][0]["explanation"].startswith("Expected to block")
     assert body["observed"] == [
         {
             "id": "T1",

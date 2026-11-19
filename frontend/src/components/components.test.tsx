@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { diffAnalysis, type Shown } from '../changes'
-import type { AnalyzeResponse, Candidate, ModelOption } from '../types'
+import type { AnalyzeResponse, Candidate, MitigationScore, ModelOption } from '../types'
 import { IncidentInput } from './IncidentInput'
 import { ModelPicker } from './ModelPicker'
 import { Results } from './Results'
@@ -145,6 +145,17 @@ describe('Results', () => {
     render(<Results result={{ ...EMPTY_RESULT, next_steps: [candidate] }} tactics={[]} loading={false} error={null} />)
     fireEvent.click(screen.getByRole('button', { name: /T1105/ }))
     expect(screen.getByText('Estimated probability 30%.').tagName).toBe('P')
+    expect((screen.getByText('ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
+  })
+
+  it('explains what the coverage of a mitigation adds up from', () => {
+    const mitigation: MitigationScore = {
+      id: 'M1026', name: 'Privileged Account Management', description: 'Manage privileged accounts.', coverage: 1.2,
+      covered_techniques: ['T1059.001'], explanation: 'Expected to block 1.2 of the likely steps.',
+    }
+    render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
+    expect(screen.getByText('Expected to block 1.2 of the likely steps.').tagName).toBe('P')
+    expect(screen.queryByText(/^Blocks:/)).toBeNull()
     expect((screen.getByText('ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
   })
 })

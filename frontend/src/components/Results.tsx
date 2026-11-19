@@ -79,7 +79,13 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
                   <span className="tid">{m.id}</span> <strong>{m.name}</strong>
                   <span className="muted small"> – coverage {formatCoverage(m.coverage)}</span>
                 </div>
-                <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
+                {m.explanation ? (
+                  <p className="explanation-text small" lang="en">
+                    {m.explanation}
+                  </p>
+                ) : (
+                  <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
+                )}
                 <details className="small">
                   <summary>ATT&amp;CK description</summary>
                   <AttackText text={m.description} />

@@ -1,6 +1,7 @@
 """English explanations of the results, filled into fixed templates.
 
-A ranked candidate gets a short paragraph, the recognised techniques a few lines.
+A ranked candidate and a mitigation get a short paragraph, the recognised techniques
+a few lines.
 Deterministic: every sentence states a number the algorithm computed, so the
 explanation cannot claim more than the evidence (ADR 0002). The only words of the
 language model are its short selection reason, quoted and marked as the model's
@@ -29,6 +30,21 @@ class CandidateEvidence:
     followed: tuple[str, int, int] | None  # (observed technique, incidents with it later, of)
     tactics: Sequence[str]  # names of the candidate's tactics
     current_tactic: str | None  # name of the latest observed tactic
+
+
+@dataclass(frozen=True)
+class MitigationEvidence:
+    """What the explanation of a mitigation refers to, collected by the service."""
+
+    blocked: Sequence[tuple[str, float]]  # (label, probability) of the covered candidates, most probable first
+    in_next: int  # how many of them are among the listed next steps
+    next_listed: int  # how many next steps are listed
+    in_missed: int  # how many of them are among the listed probably missed steps
+    missed_listed: int
+
+
+# The covered candidates named one by one; the rest are summed up
+MITIGATION_NAMED = 5
 
 
 def _percent(value: float) -> str:
@@ -107,6 +123,50 @@ def _sequence_detail(evidence: CandidateEvidence) -> str:
         "in the Attack Flow incidents, steps of the same technique family or tactic as the "
         "observed ones were often followed by it"
     )
+
+
+def explain_mitigation(coverage: float, evidence: MitigationEvidence) -> str:
+    """A short paragraph: what the coverage adds up from (the most probable covered
+    candidates by name, the rest summed up) and how it relates to the listed steps."""
+    blocked = evidence.blocked
+    if not blocked:
+        return ""
+    named = [f"{label} ({_percent(p)})" for label, p in blocked[:MITIGATION_NAMED]]
+    expected = f"Expected to block {coverage:.1f} of the likely steps"
+    if len(blocked) == 1:
+        sentences = [f"{expected}: the probability of the one candidate it mitigates, {named[0]}."]
+    elif len(blocked) <= MITIGATION_NAMED:
+        sentences = [
+            f"{expected}: the sum of the probabilities of the {len(blocked)} candidates it mitigates, "
+            f"{_list(named)}."
+        ]
+    else:
+        top = sum(p for _, p in blocked[:MITIGATION_NAMED])
+        rest = blocked[MITIGATION_NAMED:]
+        largest_rest = rest[0][1]  # most probable first
+        bound = "each under 1%" if largest_rest < 0.01 else f"none of them above {_percent(largest_rest)}"
+        sentences = [
+            f"{expected}: the sum of the probabilities of the {len(blocked)} candidates it mitigates.",
+            f"The {MITIGATION_NAMED} most probable give {top:.1f} of this "
+            f"({_percent(top / coverage) if coverage > 0 else '0%'}): {_list(named)}.",
+            f"The other {len(rest)} add {coverage - top:.1f} together, {bound}.",
+        ]
+
+    def among(count: int, listed: int, steps: str) -> str:
+        return f"{count} of them {'is' if count == 1 else 'are'} among the {listed} most probable {steps}"
+
+    if evidence.in_next and evidence.in_missed:
+        sentences.append(
+            f"{among(evidence.in_next, evidence.next_listed, 'next steps')} and {evidence.in_missed} "
+            f"among the {evidence.missed_listed} most probable missed ones."
+        )
+    elif evidence.in_next:
+        sentences.append(f"{among(evidence.in_next, evidence.next_listed, 'next steps')}.")
+    elif evidence.in_missed:
+        sentences.append(f"{among(evidence.in_missed, evidence.missed_listed, 'missed steps')}.")
+    else:
+        sentences.append("None of them is among the listed next or probably missed steps.")
+    return " ".join(sentences)
 
 
 def explain_extracted(technique: ExtractedTechnique, chosen: bool, llm_used: bool | None) -> list[str]:

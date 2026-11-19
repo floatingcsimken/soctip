@@ -130,7 +130,7 @@ npm test
 | `analysis/sequence.py` | a sorrend-modell: mi következik valamikor később a valós incidensekben (technika → család → taktika visszalépéssel) |
 | `analysis/flows.py` | az Attack Flow-incidensek mint rendezett technikasorozatok |
 | `analysis/mitigation.py` | a mitigációk pontozása: a lefedett jelöltek valószínűségének összege |
-| `explain.py` | az indoklás: rögzített angol mondatsablonok, az algoritmus számaival kitöltve |
+| `explain.py` | az indoklás (jelöltek, mitigációk, felismert technikák): rögzített angol mondatsablonok, az algoritmus számaival kitöltve |
 | `extraction/extractor.py` | a felismerés három lépése (felbontás, keresés, kiválasztás) és a tartalék út, ha a modell nem elérhető |
 | `extraction/index.py` | a szemantikus keresési index (embeddingek, lemezre gyorsítótárazva) |
 | `extraction/language.py`, `extraction/tags.py` | a szöveg nyelvének felismerése; a riasztás ATT&CK-tagjeinek kiolvasása modell nélkül |

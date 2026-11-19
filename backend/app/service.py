@@ -16,7 +16,7 @@ from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
 from app.config import CloudModel, settings
-from app.explain import CandidateEvidence, explain_candidate
+from app.explain import CandidateEvidence, MitigationEvidence, explain_candidate, explain_mitigation
 from app.extraction.extractor import (
     ExtractedTechnique,
     ExtractionResult,
@@ -54,6 +54,7 @@ class AnalysisResult:
     missed_steps: list[Candidate]
     mitigations: list[MitigationScore]
     explanations: dict[str, str] = field(default_factory=dict)  # candidate ID -> paragraph
+    mitigation_explanations: dict[str, str] = field(default_factory=dict)  # mitigation ID -> paragraph
 
 
 class UnknownTechniquesError(ValueError):
@@ -263,14 +264,33 @@ class AnalysisService:
             next_steps[0].technique_id if next_steps else "-",
             (time.perf_counter() - started) * 1000,
         )
+        # Critical defence points: expected number of blocked steps over all candidates
+        mitigations = rank_mitigations(candidates, self.mitigations)[:10]
+        probability = {c.technique_id: c.probability for c in candidates}
+        next_ids = {c.technique_id for c in next_steps}
+        missed_ids = {c.technique_id for c in missed_steps}
         return AnalysisResult(
             next_steps=next_steps,
             missed_steps=missed_steps,
-            # Critical defence points: expected number of blocked steps over all candidates
-            mitigations=rank_mitigations(candidates, self.mitigations)[:10],
+            mitigations=mitigations,
             explanations={
                 c.technique_id: explain_candidate(c, self._evidence(c, observed, result.similar_patterns))
                 for c in [*next_steps, *missed_steps]
+            },
+            mitigation_explanations={
+                s.mitigation.id: explain_mitigation(
+                    s.coverage,
+                    MitigationEvidence(
+                        blocked=[
+                            (f"{t} {self.store.techniques[t].name}", probability[t]) for t in s.covered_techniques
+                        ],
+                        in_next=len(next_ids.intersection(s.covered_techniques)),
+                        next_listed=len(next_steps),
+                        in_missed=len(missed_ids.intersection(s.covered_techniques)),
+                        missed_listed=len(missed_steps),
+                    ),
+                )
+                for s in mitigations
             },
         )
 
