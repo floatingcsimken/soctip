@@ -4,6 +4,7 @@ import { describeChange, freshIds, type AnalysisChange } from '../changes'
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
 import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, Tactic } from '../types'
+import { ApplyCard } from './ApplyCard'
 import { AttackText, CandidateDetails } from './AttackText'
 import { GraphView } from './GraphView'
 
@@ -86,6 +87,7 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
                 ) : (
                   <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
                 )}
+                <ApplyCard mitigation={m} />
                 <details className="small">
                   <summary>ATT&amp;CK description</summary>
                   <AttackText text={m.description} />

@@ -42,6 +42,18 @@ class CandidateOut(BaseModel):
     explanation: str  # English paragraph: why this probability and this phase
 
 
+class ApplyStepOut(BaseModel):
+    """How to apply a mitigation against one likely step; empty fields have no data."""
+
+    technique_id: str
+    name: str
+    probability: float
+    phase: str  # "next" or "missed", as for the candidates
+    platforms: list[str]
+    guidance: str  # ATT&CK's text for this mitigation and technique, markup removed
+    references: list[str]  # the sources that text cites
+
+
 class MitigationOut(BaseModel):
     id: str
     name: str
@@ -49,6 +61,7 @@ class MitigationOut(BaseModel):
     coverage: float
     covered_techniques: list[str]  # most probable first
     explanation: str  # English paragraph: what the coverage adds up from
+    apply: list[ApplyStepOut]  # the most probable covered steps, how to apply it against each
 
 
 class AnalyzeResponse(BaseModel):

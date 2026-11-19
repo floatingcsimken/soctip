@@ -151,12 +151,32 @@ describe('Results', () => {
   it('explains what the coverage of a mitigation adds up from', () => {
     const mitigation: MitigationScore = {
       id: 'M1026', name: 'Privileged Account Management', description: 'Manage privileged accounts.', coverage: 1.2,
-      covered_techniques: ['T1059.001'], explanation: 'Expected to block 1.2 of the likely steps.',
+      covered_techniques: ['T1059.001'], explanation: 'Expected to block 1.2 of the likely steps.', apply: [],
     }
     render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
     expect(screen.getByText('Expected to block 1.2 of the likely steps.').tagName).toBe('P')
     expect(screen.queryByText(/^Blocks:/)).toBeNull()
+    expect(screen.queryByText('How to apply')).toBeNull() // no steps: nothing to show
     expect((screen.getByText('ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
+  })
+
+  it('shows how to apply a mitigation, folded, and copies it as YAML', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const mitigation: MitigationScore = {
+      id: 'M1041', name: 'Encrypt Sensitive Information', description: '', coverage: 0.3,
+      covered_techniques: ['T1558.003'], explanation: '',
+      apply: [{
+        technique_id: 'T1558.003', name: 'Kerberoasting', probability: 0.3, phase: 'next', platforms: [],
+        guidance: 'Prefer AES over RC4.', references: [],
+      }],
+    }
+    render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
+    expect((screen.getByText('How to apply').closest('details') as HTMLDetailsElement).open).toBe(false)
+    expect(screen.getByText(/guidance: >-/).tagName).toBe('PRE')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as YAML' }))
+    expect(await screen.findByText(/Copied/)).toBeTruthy()
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('technique: T1558.003 Kerberoasting'))
   })
 })
 

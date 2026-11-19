@@ -8,6 +8,7 @@ from app.analysis.patterns import TechniqueInfo
 from app.analysis.ranking import Candidate
 from app.api.schemas import (
     AnalyzeResponse,
+    ApplyStepOut,
     CandidateOut,
     ExtractedTechniqueOut,
     ExtractResponse,
@@ -70,6 +71,18 @@ def analysis_response(
                 coverage=s.coverage,
                 covered_techniques=list(s.covered_techniques),
                 explanation=result.mitigation_explanations.get(s.mitigation.id, ""),
+                apply=[
+                    ApplyStepOut(
+                        technique_id=step.technique_id,
+                        name=step.name,
+                        probability=step.probability,
+                        phase=step.phase,
+                        platforms=list(step.platforms),
+                        guidance=display_description(step.guidance),
+                        references=list(step.references),
+                    )
+                    for step in result.apply_steps.get(s.mitigation.id, [])
+                ],
             )
             for s in result.mitigations
         ],

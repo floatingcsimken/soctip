@@ -45,6 +45,11 @@ RELATIONSHIPS: dict[str, str] = {
 }
 
 
+# Relationship types whose own STIX description is kept: for MITIGATES it says how the
+# mitigation applies to that one technique (the "how to apply" card of the UI)
+DESCRIBED_RELATIONSHIPS = frozenset({"MITIGATES"})
+
+
 @dataclass(frozen=True)
 class Relationship:
     type: str
@@ -52,6 +57,7 @@ class Relationship:
     source_id: str
     target_label: str
     target_id: str
+    description: str = ""
 
 
 @dataclass
@@ -139,7 +145,8 @@ def parse_bundle(bundle: dict[str, Any]) -> ParsedAttack:
             source = stix_to_node.get(obj.get("source_ref", ""))
             target = stix_to_node.get(obj.get("target_ref", ""))
             if rel_type and source and target:
-                parsed.relationships.append(Relationship(rel_type, *source, *target))
+                description = obj.get("description", "") if rel_type in DESCRIBED_RELATIONSHIPS else ""
+                parsed.relationships.append(Relationship(rel_type, *source, *target, description))
 
     return parsed
 
@@ -173,15 +180,16 @@ def load(driver: Driver, parsed: ParsedAttack, reset: bool = False) -> None:
         grouped: dict[tuple[str, str, str], list[dict[str, str]]] = defaultdict(list)
         for rel in parsed.relationships:
             grouped[(rel.type, rel.source_label, rel.target_label)].append(
-                {"source": rel.source_id, "target": rel.target_id}
+                {"source": rel.source_id, "target": rel.target_id, "description": rel.description}
             )
         for (rel_type, source_label, target_label), rows in grouped.items():
+            describe = " SET r.description = row.description" if rel_type in DESCRIBED_RELATIONSHIPS else ""
             for batch in _batches(rows):
                 session.run(
                     f"UNWIND $rows AS row "
                     f"MATCH (s:{source_label} {{id: row.source}}) "
                     f"MATCH (t:{target_label} {{id: row.target}}) "
-                    f"MERGE (s)-[:{rel_type}]->(t)",
+                    f"MERGE (s)-[r:{rel_type}]->(t){describe}",
                     rows=batch,
                 ).consume()
 

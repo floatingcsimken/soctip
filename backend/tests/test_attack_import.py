@@ -63,11 +63,11 @@ BUNDLE = {
         {"type": "course-of-action", "id": "course-of-action--pw", "name": "Password Policies",
          "external_references": _ext("M1027")},
         _rel("subtechnique-of", "attack-pattern--kerb", "attack-pattern--steal"),
-        _rel("uses", "intrusion-set--apt", "attack-pattern--kerb"),
+        _rel("uses", "intrusion-set--apt", "attack-pattern--kerb", description="Procedure text, not kept."),
         _rel("uses", "intrusion-set--apt", "tool--rubeus"),
         _rel("uses", "campaign--c", "attack-pattern--kerb"),
         _rel("attributed-to", "campaign--c", "intrusion-set--apt"),
-        _rel("mitigates", "course-of-action--pw", "attack-pattern--kerb"),
+        _rel("mitigates", "course-of-action--pw", "attack-pattern--kerb", description="Use long passwords."),
         _rel("uses", "intrusion-set--apt", "attack-pattern--old"),  # target revoked
         _rel("uses", "campaign--c", "tool--rubeus", revoked=True),  # relationship revoked
         _rel("revoked-by", "attack-pattern--old", "attack-pattern--kerb"),  # unmapped type
@@ -121,7 +121,8 @@ def test_relationships():
         Relationship("USES", "Group", "G0001", "Software", "S0001"),
         Relationship("USES", "Campaign", "C0001", "Technique", "T1558.003"),
         Relationship("ATTRIBUTED_TO", "Campaign", "C0001", "Group", "G0001"),
-        Relationship("MITIGATES", "Mitigation", "M1027", "Technique", "T1558.003"),
+        # Only the mitigation keeps its own text: how it applies to this technique
+        Relationship("MITIGATES", "Mitigation", "M1027", "Technique", "T1558.003", "Use long passwords."),
     }
 
 

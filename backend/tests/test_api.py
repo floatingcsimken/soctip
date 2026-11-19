@@ -14,7 +14,12 @@ def client(store):
     service = AnalysisService(
         store=store,
         flows=[Flow("f1", "F1", ("T1", "T2", "T3")), Flow("f2", "F2", ("T1", "T3"))],
-        mitigations=[Mitigation("M1", "Mitigate three", "desc", frozenset({"T3"}))],
+        mitigations=[
+            Mitigation(
+                "M1", "Mitigate three", "desc", frozenset({"T3"}),
+                {"T3": "Turn [three](https://example.org) off.(Citation: Vendor Guide)"},
+            )
+        ],
         tactics=[Tactic("TA0001", "Initial Access", 0), Tactic("TA0002", "Execution", 2)],
         descriptions={"T1": "Technique one.\n\nSecond paragraph.", "T3": "Technique three."},
     )
@@ -58,6 +63,10 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     assert probabilities == sorted(probabilities, reverse=True)
     assert body["mitigations"][0]["id"] == "M1"
     assert body["mitigations"][0]["explanation"].startswith("Expected to block")
+    [step] = body["mitigations"][0]["apply"]
+    assert step["technique_id"] == "T3"
+    assert step["guidance"] == "Turn three off."  # markup and citations removed
+    assert step["references"] == ["Vendor Guide"]
     assert body["observed"] == [
         {
             "id": "T1",

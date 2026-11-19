@@ -43,6 +43,8 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".[dev]"
 
 # 3. Adatok (egyszer): ATT&CK, majd az Attack Flow incidensek
+#    (a 2026. 11. 19. előtti betöltést az attack_import újrafuttatása kiegészíti a
+#    mitigációk lépésenkénti szövegével; nem töröl semmit)
 .\.venv\Scripts\python -m app.ingest.attack_import
 .\.venv\Scripts\python -m app.ingest.attack_flow_import
 
@@ -129,7 +131,7 @@ npm test
 | `analysis/ranking.py` | a rangsor: kNN, együttes előfordulás, hibrid, a sorrend-modell bekeverése, a lift, a következő és kimaradt lépések szétválasztása |
 | `analysis/sequence.py` | a sorrend-modell: mi következik valamikor később a valós incidensekben (technika → család → taktika visszalépéssel) |
 | `analysis/flows.py` | az Attack Flow-incidensek mint rendezett technikasorozatok |
-| `analysis/mitigation.py` | a mitigációk pontozása: a lefedett jelöltek valószínűségének összege |
+| `analysis/mitigation.py` | a mitigációk pontozása: a lefedett jelöltek valószínűségének összege; a „How to apply” lépések az ATT&CK páronkénti szövegéből |
 | `explain.py` | az indoklás (jelöltek, mitigációk, felismert technikák): rögzített angol mondatsablonok, az algoritmus számaival kitöltve |
 | `extraction/extractor.py` | a felismerés három lépése (felbontás, keresés, kiválasztás) és a tartalék út, ha a modell nem elérhető |
 | `extraction/index.py` | a szemantikus keresési index (embeddingek, lemezre gyorsítótárazva) |
@@ -147,8 +149,8 @@ npm test
 | `api.ts` | a backend hívása, a felismerés lépésenkénti válaszának feldolgozása, a leállítás |
 | `components/IncidentInput.tsx`, `TagPicker.tsx` | bevitel: szöveg, tagek legördülő listából, folyamatjelző és leállítás |
 | `components/ObservedList.tsx`, `TechniqueSearch.tsx` | a megfigyelt technikák szerkeszthető listája, javaslatok, kézi keresés |
-| `components/Results.tsx`, `GraphView.tsx`, `AttackText.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), a következő lépések táblázata indoklással, a kritikus védekezési pontok |
-| `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás |
+| `components/Results.tsx`, `GraphView.tsx`, `AttackText.tsx`, `ApplyCard.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), a következő lépések táblázata indoklással, a kritikus védekezési pontok „How to apply” kártyával |
+| `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts`, `applyCard.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás, a kártya YAML-formája |
 | `language.ts`, `tagPicker.ts`, `models.ts` | a backenddel közös nyelvszabály, a modellválasztás megjegyzése, a tagválasztó logikája |
 
 ### Mérések (`backend/evaluation/`)

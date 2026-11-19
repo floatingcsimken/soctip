@@ -10,19 +10,23 @@ and made the recommendation worse than a static list (docs/experiments.md, exper
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 
 from neo4j import Driver
 
 from app.analysis.ranking import Candidate
 
 MITIGATIONS_QUERY = """
-MATCH (m:Mitigation)-[:MITIGATES]->(t:Technique)
+MATCH (m:Mitigation)-[r:MITIGATES]->(t:Technique)
 RETURN m.id AS id, m.name AS name, m.description AS description,
-       collect(DISTINCT t.id) AS techniques
+       collect(DISTINCT t.id) AS techniques,
+       collect({technique: t.id, guidance: r.description}) AS guidance
 ORDER BY id
 """
+
+CITATION = re.compile(r"\(Citation:\s*([^)]*)\)")
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,27 @@ class Mitigation:
     name: str
     description: str
     techniques: frozenset[str]
+    # Technique ID -> ATT&CK's own text on how this mitigation applies to that technique
+    guidance: Mapping[str, str] = field(default_factory=dict, compare=False, hash=False)
+
+
+@dataclass(frozen=True)
+class ApplyStep:
+    """How to apply a mitigation against one covered candidate. Only ATT&CK data and
+    the ranking: a field without data stays empty and is not shown."""
+
+    technique_id: str
+    name: str
+    probability: float
+    phase: str
+    platforms: tuple[str, ...]
+    guidance: str  # raw ATT&CK text, markup and citations included
+    references: tuple[str, ...]  # the sources the guidance cites, in order
+
+
+def citations(text: str) -> tuple[str, ...]:
+    """The (Citation: ...) names of an ATT&CK text, each once, in order."""
+    return tuple(dict.fromkeys(name.strip() for name in CITATION.findall(text or "") if name.strip()))
 
 
 @dataclass(frozen=True)
@@ -43,9 +68,40 @@ class MitigationScore:
 def load_mitigations(driver: Driver) -> list[Mitigation]:
     rows, _, _ = driver.execute_query(MITIGATIONS_QUERY)
     return [
-        Mitigation(row["id"], row["name"], row["description"] or "", frozenset(row["techniques"]))
+        Mitigation(
+            row["id"],
+            row["name"],
+            row["description"] or "",
+            frozenset(row["techniques"]),
+            {g["technique"]: g["guidance"] for g in row["guidance"] if g["guidance"]},
+        )
         for row in rows
     ]
+
+
+def apply_steps(
+    score: MitigationScore,
+    candidates: Mapping[str, Candidate],
+    platforms: Callable[[str], Sequence[str]],
+    limit: int,
+) -> list[ApplyStep]:
+    """The most probable covered candidates with ATT&CK's guidance for each."""
+    steps = []
+    for technique in score.covered_techniques[:limit]:  # most probable first
+        candidate = candidates[technique]
+        guidance = score.mitigation.guidance.get(technique, "")
+        steps.append(
+            ApplyStep(
+                technique_id=technique,
+                name=candidate.name,
+                probability=candidate.probability,
+                phase=candidate.phase,
+                platforms=tuple(platforms(technique)),
+                guidance=guidance,
+                references=citations(guidance),
+            )
+        )
+    return steps
 
 
 def rank_mitigations(

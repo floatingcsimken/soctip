@@ -10,13 +10,26 @@ from dataclasses import dataclass, field, replace
 from neo4j import Driver
 
 from app.analysis.flows import Flow, load_flows
-from app.analysis.mitigation import Mitigation, MitigationScore, load_mitigations, rank_mitigations
+from app.analysis.mitigation import (
+    ApplyStep,
+    Mitigation,
+    MitigationScore,
+    apply_steps,
+    load_mitigations,
+    rank_mitigations,
+)
 from app.analysis.patterns import PatternStore, TechniqueInfo, is_preparation_only, load_pattern_store
 from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
 from app.config import CloudModel, settings
-from app.explain import CandidateEvidence, MitigationEvidence, explain_candidate, explain_mitigation
+from app.explain import (
+    MITIGATION_NAMED,
+    CandidateEvidence,
+    MitigationEvidence,
+    explain_candidate,
+    explain_mitigation,
+)
 from app.extraction.extractor import (
     ExtractedTechnique,
     ExtractionResult,
@@ -55,6 +68,7 @@ class AnalysisResult:
     mitigations: list[MitigationScore]
     explanations: dict[str, str] = field(default_factory=dict)  # candidate ID -> paragraph
     mitigation_explanations: dict[str, str] = field(default_factory=dict)  # mitigation ID -> paragraph
+    apply_steps: dict[str, list[ApplyStep]] = field(default_factory=dict)  # mitigation ID -> how to apply
 
 
 class UnknownTechniquesError(ValueError):
@@ -266,7 +280,8 @@ class AnalysisService:
         )
         # Critical defence points: expected number of blocked steps over all candidates
         mitigations = rank_mitigations(candidates, self.mitigations)[:10]
-        probability = {c.technique_id: c.probability for c in candidates}
+        by_id = {c.technique_id: c for c in candidates}
+        probability = {t: c.probability for t, c in by_id.items()}
         next_ids = {c.technique_id for c in next_steps}
         missed_ids = {c.technique_id for c in missed_steps}
         return AnalysisResult(
@@ -289,6 +304,13 @@ class AnalysisService:
                         in_missed=len(missed_ids.intersection(s.covered_techniques)),
                         missed_listed=len(missed_steps),
                     ),
+                )
+                for s in mitigations
+            },
+            # The same most probable candidates the explanation names, with ATT&CK's guidance
+            apply_steps={
+                s.mitigation.id: apply_steps(
+                    s, by_id, lambda t: self.store.techniques[t].platforms, MITIGATION_NAMED
                 )
                 for s in mitigations
             },

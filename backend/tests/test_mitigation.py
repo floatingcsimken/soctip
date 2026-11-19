@@ -1,6 +1,6 @@
 import pytest
 
-from app.analysis.mitigation import Mitigation, rank_mitigations
+from app.analysis.mitigation import Mitigation, apply_steps, citations, rank_mitigations
 from app.analysis.ranking import Candidate
 
 
@@ -33,6 +33,24 @@ def test_mitigations_without_covered_candidates_are_dropped():
 def test_sorted_by_coverage_with_stable_tie_break():
     scores = rank_mitigations(CANDIDATES, MITIGATIONS)
     assert [s.mitigation.id for s in scores] == ["M1", "M2", "M4"]
+
+
+def test_citations_are_listed_once_in_order():
+    text = "Do this.(Citation: A Guide) Then that.(Citation: B Blog)(Citation: A Guide)"
+    assert citations(text) == ("A Guide", "B Blog")
+    assert citations("") == ()
+
+
+def test_apply_steps_follow_the_most_probable_covered_candidates():
+    broad = Mitigation("M1", "Broad", "", frozenset({"T2", "T3"}), {"T3": "Patch it.(Citation: Vendor)"})
+    [score] = [s for s in rank_mitigations(CANDIDATES, [broad])]
+    by_id = {c.technique_id: c for c in CANDIDATES}
+    steps = apply_steps(score, by_id, lambda t: ["Windows"] if t == "T3" else [], limit=5)
+    assert [s.technique_id for s in steps] == ["T2", "T3"]  # most probable first
+    assert steps[0].guidance == "" and steps[0].platforms == ()  # no data: left empty
+    assert steps[1].platforms == ("Windows",)
+    assert steps[1].references == ("Vendor",)
+    assert len(apply_steps(score, by_id, lambda t: [], limit=1)) == 1
 
 
 def test_only_top_n_candidates_are_considered():

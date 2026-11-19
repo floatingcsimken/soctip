@@ -62,6 +62,20 @@ export interface Candidate {
   explanation: string
 }
 
+/** How to apply a mitigation against one likely step: ATT&CK data and the ranking only. */
+export interface ApplyStep {
+  technique_id: string
+  name: string
+  probability: number
+  phase: 'next' | 'missed'
+  /** Empty when ATT&CK gives none; then not shown. */
+  platforms: string[]
+  /** ATT&CK's own text for this mitigation and technique; empty when there is none. */
+  guidance: string
+  /** The sources the guidance cites. */
+  references: string[]
+}
+
 export interface MitigationScore {
   id: string
   name: string
@@ -71,6 +85,8 @@ export interface MitigationScore {
   covered_techniques: string[]
   /** English paragraph: what the coverage adds up from. */
   explanation: string
+  /** The most probable covered steps, how to apply the mitigation against each. */
+  apply: ApplyStep[]
 }
 
 export interface AnalyzeResponse {

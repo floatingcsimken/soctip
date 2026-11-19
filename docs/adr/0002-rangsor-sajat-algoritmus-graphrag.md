@@ -48,6 +48,15 @@ lefedettség – az 5 legvalószínűbb lefedett jelölt névvel és valószín�
 (ebből látszik, célzott vagy széles a mitigáció), a többi összesítve –, és közülük hány szerepel a
 listázott következő, illetve kimaradt lépések között. A pontozás nem változott.
 
+Ugyanezen az elven készül a mitigációk lenyitható **„How to apply”** kártyája (2026. 11. 19.): ugyanarra
+az 5 jelöltre lépésenként egy YAML-dokumentum, csak forrásadatból – a mitigáció és a technika, a mi
+valószínűségünk és fázisunk, a technika platformjai, és az ATT&CK saját, az adott
+mitigáció–technika párra írt szövege (a `MITIGATES` kapcsolat leírása) a benne hivatkozott
+forrásokkal. Ami nincs meg, az nem jelenik meg; semmi sem generált. A formátum Sigma-szabályra
+emlékeztet, mert a SOC-ban ez megszokott és másolható, de szándékosan saját kulcsokkal
+(`mitigation`, `technique`, `guidance`): ez olvasnivaló útmutatás, nem futtatható észlelési szabály,
+és egy Sigma-konverter ne fogadja el.
+
 ## Következmények
 
 A rangsor offline kiértékelhető (recall@k) LLM nélkül is; az LLM minősége csak a
