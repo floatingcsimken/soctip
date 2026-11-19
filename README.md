@@ -149,8 +149,8 @@ npm test
 | `api.ts` | a backend hívása, a felismerés lépésenkénti válaszának feldolgozása, a leállítás |
 | `components/IncidentInput.tsx`, `TagPicker.tsx` | bevitel: szöveg, tagek legördülő listából, folyamatjelző és leállítás |
 | `components/ObservedList.tsx`, `TechniqueSearch.tsx` | a megfigyelt technikák szerkeszthető listája, javaslatok, kézi keresés |
-| `components/Results.tsx`, `GraphView.tsx`, `AttackText.tsx`, `ApplyCard.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), a következő lépések táblázata indoklással, a kritikus védekezési pontok „How to apply” kártyával |
-| `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts`, `applyCard.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás, a kártya YAML-formája |
+| `components/Results.tsx`, `GraphView.tsx`, `Pager.tsx`, `AttackText.tsx`, `ApplyCard.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), alatta körbeérő lapozó: a következő lépések táblázata indoklással, majd a kritikus védekezési pontok „How to apply” kártyával |
+| `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts`, `applyCard.ts`, `pager.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás, a kártya YAML-formája, a körbeérő lapozás |
 | `language.ts`, `tagPicker.ts`, `models.ts` | a backenddel közös nyelvszabály, a modellválasztás megjegyzése, a tagválasztó logikája |
 
 ### Mérések (`backend/evaluation/`)

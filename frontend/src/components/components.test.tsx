@@ -172,12 +172,51 @@ describe('Results', () => {
       }],
     }
     render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Defence points' }))
     expect((screen.getByText('How to apply').closest('details') as HTMLDetailsElement).open).toBe(false)
     expect(screen.getByText(/guidance: >-/).tagName).toBe('PRE')
     fireEvent.click(screen.getByRole('button', { name: 'Copy as YAML' }))
     expect(await screen.findByText(/Copied/)).toBeTruthy()
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('technique: T1558.003 Kerberoasting'))
   })
+
+  it('pages under the graph from the next steps to the defence points and around', () => {
+    render(<Results result={{ ...EMPTY_RESULT, next_steps: [CANDIDATE] }} tactics={[]} loading={false} error={null} />)
+    const heading = () => screen.getByRole('heading', { level: 2 }).textContent
+    expect(heading()).toMatch(/^Likely next steps 1 \/ 2/)
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Critical defence points' }))
+    expect(heading()).toMatch(/^Critical defence points 2 \/ 2/)
+    expect(screen.queryByRole('button', { name: /T1105/ })).toBeNull() // the other page is hidden
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Likely next steps' })) // wraps around
+    expect(heading()).toMatch(/^Likely next steps/)
+    fireEvent.keyDown(screen.getByRole('button', { name: /T1105/ }), { key: 'ArrowLeft' }) // and back
+    expect(heading()).toMatch(/^Critical defence points/)
+    expect(screen.getByText('Critical defence points, page 2 of 2').getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('keeps what was opened on a page when paging away and back', () => {
+    render(<Results result={{ ...EMPTY_RESULT, next_steps: [CANDIDATE] }} tactics={[]} loading={false} error={null} />)
+    fireEvent.click(screen.getByRole('button', { name: /T1105/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Defence points' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next steps' }))
+    expect(screen.getByText('Estimated probability 30%.')).toBeTruthy()
+  })
+
+  it('marks the next-steps page when it has new candidates and another page is shown', () => {
+    const change = { first: false, added: [], removed: [], confidenceChanged: false, newCandidates: ['T1105'] }
+    render(
+      <Results result={{ ...EMPTY_RESULT, next_steps: [CANDIDATE] }} tactics={[]} loading={false} error={null} change={change} />,
+    )
+    const nextButton = () => screen.getByRole('button', { name: /^Next steps/ })
+    expect(nextButton().textContent).toBe('Next steps') // shown: the rows carry the mark
+    fireEvent.click(screen.getByRole('button', { name: 'Defence points' }))
+    expect(nextButton().textContent).toBe('Next stepsnew')
+  })
 })
 
 const EMPTY_RESULT: AnalyzeResponse = { observed: [], next_steps: [], missed_steps: [], mitigations: [] }
+
+const CANDIDATE: Candidate = {
+  technique_id: 'T1105', name: 'Ingress Tool Transfer', probability: 0.3, lift: 1, phase: 'next', tactic_orders: [],
+  supporting_patterns: [], description: 'Adversaries may transfer tools.', explanation: 'Estimated probability 30%.',
+}

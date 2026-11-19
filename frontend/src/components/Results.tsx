@@ -3,10 +3,11 @@ import { Fragment, useState, type CSSProperties } from 'react'
 import { describeChange, freshIds, type AnalysisChange } from '../changes'
 import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
 import { summarize } from '../summary'
-import type { AnalyzeResponse, Candidate, Tactic } from '../types'
+import type { AnalyzeResponse, Candidate, MitigationScore, Tactic } from '../types'
 import { ApplyCard } from './ApplyCard'
 import { AttackText, CandidateDetails } from './AttackText'
 import { GraphView } from './GraphView'
+import { Pager } from './Pager'
 
 interface Props {
   result: AnalyzeResponse | null
@@ -57,57 +58,76 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
 
       <GraphView analysis={result} tactics={tactics} fresh={fresh} />
 
-      <CandidateTable
-        title="Likely next steps"
-        hint="Techniques after the attacker's current phase, by probability."
-        candidates={result.next_steps}
-        fresh={fresh}
+      <Pager
+        label="Results"
+        pages={[
+          {
+            id: 'next',
+            title: 'Likely next steps',
+            label: 'Next steps',
+            fresh: result.next_steps.some((c) => fresh.has(c.technique_id)),
+            content: (
+              <CandidateTable
+                hint="Techniques after the attacker's current phase, by probability."
+                candidates={result.next_steps}
+                fresh={fresh}
+              />
+            ),
+          },
+          {
+            id: 'defence',
+            title: 'Critical defence points',
+            label: 'Defence points',
+            content: <DefencePoints mitigations={result.mitigations} />,
+          },
+        ]}
       />
-
-      <section className="card">
-        <h2>Critical defence points</h2>
-        <p className="muted small">
-          Mitigations ranked by how many of the likely steps (including the unobserved ones marked in the graph)
-          they are expected to block. Coverage is this expected number of steps.
-        </p>
-        {result.mitigations.length === 0 ? (
-          <p className="muted">No mitigation applies to the likely steps.</p>
-        ) : (
-          <ol className="mitigations">
-            {result.mitigations.map((m, index) => (
-              <li key={m.id} className={index < CRITICAL_POINTS ? 'critical' : ''}>
-                <div>
-                  <span className="tid">{m.id}</span> <strong>{m.name}</strong>
-                  <span className="muted small"> – coverage {formatCoverage(m.coverage)}</span>
-                </div>
-                {m.explanation ? (
-                  <p className="explanation-text small" lang="en">
-                    {m.explanation}
-                  </p>
-                ) : (
-                  <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
-                )}
-                <ApplyCard mitigation={m} />
-                <details className="small">
-                  <summary>ATT&amp;CK description</summary>
-                  <AttackText text={m.description} />
-                </details>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
     </div>
   )
 }
 
+function DefencePoints({ mitigations }: { mitigations: MitigationScore[] }) {
+  return (
+    <>
+      <p className="muted small">
+        Mitigations ranked by how many of the likely steps (including the unobserved ones marked in the graph)
+        they are expected to block. Coverage is this expected number of steps.
+      </p>
+      {mitigations.length === 0 ? (
+        <p className="muted">No mitigation applies to the likely steps.</p>
+      ) : (
+        <ol className="mitigations">
+          {mitigations.map((m, index) => (
+            <li key={m.id} className={index < CRITICAL_POINTS ? 'critical' : ''}>
+              <div>
+                <span className="tid">{m.id}</span> <strong>{m.name}</strong>
+                <span className="muted small"> – coverage {formatCoverage(m.coverage)}</span>
+              </div>
+              {m.explanation ? (
+                <p className="explanation-text small" lang="en">
+                  {m.explanation}
+                </p>
+              ) : (
+                <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
+              )}
+              <ApplyCard mitigation={m} />
+              <details className="small">
+                <summary>ATT&amp;CK description</summary>
+                <AttackText text={m.description} />
+              </details>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  )
+}
+
 function CandidateTable({
-  title,
   hint,
   candidates,
   fresh,
 }: {
-  title: string
   hint: string
   candidates: Candidate[]
   /** Candidates new since the analysis shown before: highlighted and marked. */
@@ -116,8 +136,7 @@ function CandidateTable({
   const [open, setOpen] = useState<string | null>(null)
 
   return (
-    <section className="card">
-      <h2>{title}</h2>
+    <>
       <p className="muted small">{hint} Click a technique for the reasoning and the ATT&amp;CK description.</p>
       {candidates.length === 0 ? (
         <p className="muted">No candidates.</p>
@@ -168,6 +187,6 @@ function CandidateTable({
           </table>
         </div>
       )}
-    </section>
+    </>
   )
 }

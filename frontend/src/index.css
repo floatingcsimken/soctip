@@ -572,6 +572,100 @@ tr.expanded td {
   max-width: 70ch;
 }
 
+/* Text for screen readers only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Results pager under the graph: next steps, defence points, wrapping around */
+.pager-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pager-head h2 {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+}
+
+.pager-arrow {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  font-size: 1.4rem;
+  line-height: 1;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0;
+}
+
+.pager-arrow:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pager-dots {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.pager-dot {
+  font-size: 0.8rem;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+}
+
+.pager-dot.current {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.pager-page[data-direction='next'] {
+  animation: pager-from-right 0.18s ease-out;
+}
+
+.pager-page[data-direction='previous'] {
+  animation: pager-from-left 0.18s ease-out;
+}
+
+@keyframes pager-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
+@keyframes pager-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pager-page[data-direction] {
+    animation: none;
+  }
+}
+
 /* "How to apply": the Sigma-like YAML card of a mitigation */
 .apply-card {
   font-family: var(--mono);
