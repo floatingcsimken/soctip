@@ -12,7 +12,7 @@ const candidate = (id: string, orders: number[], probability: number, phase: 'ne
   tactic_orders: orders,
   supporting_patterns: [],
   description: '',
-  explanation: [],
+  explanation: '',
 })
 
 const ANALYSIS: AnalyzeResponse = {

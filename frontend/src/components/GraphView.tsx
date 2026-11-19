@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatLift, formatProbability, formatSupport } from '../format'
 import { buildGraph } from '../graph'
 import type { AnalyzeResponse, Tactic } from '../types'
-import { AttackText, CandidateDetails } from './AttackText'
+import { CandidateDetails, CollapsedAttackText } from './AttackText'
 
 interface Props {
   analysis: AnalyzeResponse
@@ -156,7 +156,7 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
           <h3>
             <span className="tid">{observed.id}</span> {observed.name} <span className="muted small">(observed)</span>
           </h3>
-          <AttackText text={observed.description} />
+          <CollapsedAttackText text={observed.description} />
         </>
       )}
     </div>

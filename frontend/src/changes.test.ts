@@ -6,7 +6,7 @@ import type { AnalyzeResponse, Candidate } from './types'
 const EMPTY: AnalyzeResponse = { observed: [], next_steps: [], missed_steps: [], mitigations: [] }
 
 function candidate(id: string, phase: 'next' | 'missed'): Candidate {
-  return { technique_id: id, name: id, probability: 0.1, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: [] }
+  return { technique_id: id, name: id, probability: 0.1, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: '' }
 }
 
 function input(ids: string[], confidence = 1): AnalysisInput {

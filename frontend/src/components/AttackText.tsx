@@ -12,6 +12,16 @@ export function AttackText({ text }: { text: string }) {
   )
 }
 
+/** The ATT&CK description behind a disclosure, closed by default: the reasoning comes first. */
+export function CollapsedAttackText({ text }: { text: string }) {
+  return (
+    <details className="small">
+      <summary>ATT&amp;CK description</summary>
+      <AttackText text={text} />
+    </details>
+  )
+}
+
 /** Why the system got to a result: English sentences filled from the computed evidence. */
 export function Explanation({ lines }: { lines: string[] }) {
   if (lines.length === 0) return null
@@ -29,9 +39,12 @@ export function CandidateDetails({ candidate }: { candidate: Candidate }) {
   return (
     <div className="candidate-details">
       <h4>Why here?</h4>
-      <Explanation lines={candidate.explanation} />
-      <h4>ATT&amp;CK description</h4>
-      <AttackText text={candidate.description} />
+      {candidate.explanation && (
+        <p className="explanation-text small" lang="en">
+          {candidate.explanation}
+        </p>
+      )}
+      <CollapsedAttackText text={candidate.description} />
     </div>
   )
 }

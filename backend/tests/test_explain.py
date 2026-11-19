@@ -18,32 +18,38 @@ EVIDENCE = CandidateEvidence(
 )
 
 
-def test_candidate_explanation_states_every_piece_of_evidence():
-    lines = explain_candidate(_candidate(), EVIDENCE)
-    assert lines == [
-        "Probability 40%, 2.5 times its average frequency among known attackers.",
-        "Listed as a next step: its tactic (Lateral Movement) is not earlier than the latest "
-        "observed tactic (Credential Access).",
-        "6 of the 40 most similar known attackers use it (directly or through their software); "
-        "the closest of them is APT29 (similarity 62%).",
-        "12 known attackers that used T1 (One) also used it.",
-        "In the Attack Flow incidents it came after T1 (One) in 4 of 9 cases.",
-        "Share of the probability: similar attackers 50%, co-occurrence 25%, incident sequences 25%.",
-    ]
+def test_candidate_explanation_is_one_paragraph_with_every_piece_of_evidence():
+    assert explain_candidate(_candidate(), EVIDENCE) == (
+        "Estimated probability 40%, 2.5× its usual frequency among known attackers. "
+        "The largest part (50%) comes from similar known attackers: 6 of the 40 most similar use it "
+        "(closest: APT29). "
+        "Co-occurrence adds 25%: 12 known attackers that used T1 (One) also used it. "
+        "Real incident sequences add 25%: it followed T1 (One) in 4 of 9 Attack Flow incidents. "
+        "Shown as a next step: its tactic (Lateral Movement) does not come before the latest "
+        "observed one (Credential Access)."
+    )
 
 
-def test_models_without_contribution_are_not_mentioned():
-    lines = explain_candidate(_candidate("missed", 0.0, Contributions(similar=0.4)), EVIDENCE)
-    assert lines[0] == "Probability 40%."  # no average to compare to
-    assert lines[1].startswith("Listed as probably missed")
-    assert not any("also used it" in line or "Attack Flow" in line for line in lines)
-    assert lines[-1] == "Share of the probability: similar attackers 100%."
+def test_sources_are_ordered_by_share_and_unused_ones_left_out():
+    text = explain_candidate(_candidate(contributions=Contributions(0.1, 0.0, 0.3)), EVIDENCE)
+    assert text.index("Attack Flow") < text.index("most similar")  # sequences first: 75%
+    assert "The largest part (75%) comes from real incident sequences" in text
+    assert "also used it" not in text
 
 
-def test_sequence_evidence_from_a_coarser_level():
+def test_a_single_source_and_a_missed_step():
+    text = explain_candidate(_candidate("missed", 0.0, Contributions(similar=0.4)), EVIDENCE)
+    assert text.startswith("Estimated probability 40%. It comes from similar known attackers:")  # no average
+    assert "Marked as probably missed" in text
+    assert "Attack Flow" not in text
+
+
+def test_evidence_from_a_coarser_level_or_the_average():
     evidence = CandidateEvidence(0, 40, None, None, None, [], None)
-    lines = explain_candidate(_candidate(contributions=Contributions(sequence=0.4)), evidence)
-    assert "same technique family or tactic" in lines[1]
+    text = explain_candidate(_candidate(contributions=Contributions(0.1, 0.0, 0.4)), evidence)
+    assert "same technique family or tactic" in text
+    assert "none of the 40 most similar use it" in text
+    assert "next step" not in text  # no observed tactic to compare to
 
 
 def test_extracted_explanations():

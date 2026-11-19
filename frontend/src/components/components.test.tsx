@@ -103,7 +103,7 @@ describe('Results', () => {
 
   it('tells what an edit changed and marks the new rows and graph nodes', () => {
     const step = (id: string, phase: 'next' | 'missed'): Candidate => ({
-      technique_id: id, name: id, probability: 0.3, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: [],
+      technique_id: id, name: id, probability: 0.3, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: '',
     })
     const before: Shown = {
       input: { observed: [{ technique_id: 'T1566.001', confidence: 1 }] },
@@ -135,6 +135,17 @@ describe('Results', () => {
     render(<Results result={result} tactics={[]} loading={false} error={null} change={diffAnalysis(null, { observed: [] }, result)} />)
     expect(screen.getByRole('status').textContent).toBe('Analysis done: 0 observed techniques.')
     expect(screen.getByTestId('graph').textContent).toBe('')
+  })
+
+  it('explains a candidate in one paragraph and keeps the ATT&CK text folded', () => {
+    const candidate: Candidate = {
+      technique_id: 'T1105', name: 'Ingress Tool Transfer', probability: 0.3, lift: 1, phase: 'next', tactic_orders: [],
+      supporting_patterns: [], description: 'Adversaries may transfer tools.', explanation: 'Estimated probability 30%.',
+    }
+    render(<Results result={{ ...EMPTY_RESULT, next_steps: [candidate] }} tactics={[]} loading={false} error={null} />)
+    fireEvent.click(screen.getByRole('button', { name: /T1105/ }))
+    expect(screen.getByText('Estimated probability 30%.').tagName).toBe('P')
+    expect((screen.getByText('ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
   })
 })
 

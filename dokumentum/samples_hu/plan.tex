@@ -97,7 +97,7 @@ Helyette az adatokból strukturált indoklás készül.
 A funkciók mellett a rendszernek a következő tulajdonságokkal kell rendelkeznie: \todo{ai mondat}
 
 \begin{itemize}
-	\item \textbf{Lokális futás:} az érzékeny adatok ne kerüljenek harmadik félhez és a használata ingyenes legyen. 
+	\item \textbf{Lokális futás:} az érzékeny adatok ne kerüljenek harmadik félhez és a használata ingyenes legyen. \todo{lokális}
 	\item \textbf{Reprodukálhatóság:} mérhető és ellenőrizhető legyen az eredmény.
 	\item \textbf{Magyarázhatóság:} az elemző ellenőrizheti az eredmény mögötti logikát.
 	\item \textbf{Elfogadható válaszidő:} egy riasztás során ne lassítsa az elemzőt.
@@ -119,7 +119,7 @@ fontos, mert egy nyelvi modell ugyanarra a leírásra néha más választ ad, em
 nem lenne reprodukálható az eredmény. 
 
 A második tervezési elv a lokális és cserélhető modell használata. A lokális modell előnye, hogy ingyenes a használata 
-és érzékeny adatok nem hagyják el a felhasználó gépét. A cserélhetőséget egy interfész használatával teszem lehetővé. 
+és érzékeny adatok nem hagyják el a felhasználó gépét. A cserélhetőséget egy interfész használatával teszem lehetővé. \todo{lokális modell} 
 
 A harmadik elv pedig a reprodukálhatóság. Ahhoz, hogy a mérések megismételhetőek legyenek, 
 betöltéskor a rendszer az ATT\&CK verzióját ellenőrzi, az Attack Flow-t pedig ugyanabból a rögzített változatból tölti le. 
@@ -166,7 +166,8 @@ mérései sokszor egymás után lefuttathatók (\az{\ref{sec:res:method:sim}}.~s
 \label{sec:plan:ranking}
 % kb. 4,5 oldal - képletekkel (4.3.1 ~2 a jelöléstáblázattal, 4.3.2 ~1,25, 4.3.3 ~1, 4.3.4 ~0,5)
 
-Az adathalmaz korlátozott, mivel csak a MITRE ATT\&CK mátrixot és az Attack Flow-korpuszt használja fel.
+A rendszer fő módszere az előrejelzés, vagyis a becslés a megfigyelt technikából a további technikákra.  
+Az adathalmaz korlátozott, mivel csak a MITRE ATT\&CK mátrixot és az Attack Flow-korpuszt használja fel, amelyekben nincs sok adat.
 \todo{később}
 \todo[inline]{ELŐLEKTORÁLÁS -- a 4.3 bevezetője (2--3 mondat, a 4.3.1--4.3.4 megírása után a legkönnyebb). MIT KELL ÁTADNI: a szakasz a rendszer fő módszerét írja le, vagyis azt, hogyan becsüli a megfigyelt technikákból, mi lehet még része az incidensnek. A cím másik fele, a \enquote{korlátozott adathalmaz} a kulcs, és a mostani mondat ezt még nem fogja meg: nem az a korlát, hogy két forrás van, hanem hogy KEVÉS adat van bennük, és a kettő MÁS-MÁS hiányt szenved. A mintatár viszonylag nagy (230 csoport- és kampányprofil), de nincs benne időrend; az Attack Flow-ban van időrend, de csak 38 incidens. Ez a kettősség adja a szakasz szerkezetét: a 4.3.1 kimondja a feladatot, a 4.3.2 a nagy, sorrend nélküli adatból dolgozó modelleket írja le, a 4.3.3 a kicsi, sorrendes adatból tanuló modellt, a 4.3.4 pedig a kimenet szétválogatását. Ha a bevezető ezt a kettősséget kimondja, az olvasó végig érti, miért jön az, ami jön, és a 4.3.3 nem meglepetés, hanem a várt folytatás. A bevezető végén elég egy félmondat a felépítésről, a négy alszakaszt nem kell egyenként felsorolni. ELLENŐRZŐ KÉRDÉSEK: Miben korlátozott az adathalmaz: a mennyiségben vagy a forrásokban? Mi hiányzik a mintatárból, és mi az Attack Flow-ból? Miért ebből a kettősségből következik a 4.3 szerkezete?}
 
@@ -289,50 +290,49 @@ a testvérrel (a Visual Basic és a PowerShell esete). \todo{ai mondat}
 \label{sec:plan:knn}
 \label{sec:plan:cooc}
 \label{sec:plan:hybrid}
-% - kNN: IDF-súlyozott koszinusz-hasonlóság a mintaprofilokkal, k = 40, simítás a prior
-%   felé (beta), szülő-súly 0,5; miért ez és nem Jaccard.
-% - Együttes előfordulás: P(t | o) a technika-párokból, a ritka megfigyelés nagyobb súllyal.
-% - Hibrid: a kettő átlaga; miért egészítik ki egymást.
 
-A rangsor létrehozásához két alapmodellt használtam, a hasonlóság-alapú becslést (k nearest neighbours, kNN) és az 
+
+A rangsor létrehozásához két alapmodellt használtam: a hasonlóság-alapú becslést (k-nearest neighbours, kNN) és az 
 együttes előfordulást. 
 
 A kNN megkeresi a mintatárból a leghasonlóbb ismert támadókat, és megnézi, mit használnak még. 
-A hasonlóság méréséhez a legegyszerűbb ötlet a közös technikák megszámolása volt. 
-A gyakori közös technika (pl. PowerShell) nem mindig segít hozzá további összefüggések felfedezéséhez, 
+A hasonlóság méréséhez a legegyszerűbb ötlet a közös technikák megszámolása (ennek arányos változata a Jaccard-index: a 
+közös technikák száma osztva a két profil együttes technikaszámával). \todo{ai mondat}
+A gyakori közös technika (pl. PowerShell) nem mindig jelent hasonlságot két csoport között, 
 de ha ritka a technika (pl. Downgrade Attack), az többet elmond.
-Emiatt elláttam a technikákat egy ritkasági súllyal $\mathrm{idf}(t)$ (inverse document frequency). 
+Emiatt elláttam a technikákat egy ritkasági súllyal, az $\mathrm{idf}(t)$-vel (inverse document frequency). 
 
-Egy másik probléma ezzel a módszerrel az, hogy a nagy profilok több technikáival egyszerűbb több közöset találni. 
-Emiatt a profilok koszinusz-hasonlóságát alkalmaztam, ezáltal nem csak a közös technikák számát vettem figyelembe,  
-hanem azt is, hogy a profilok mennyire mutatnak ugyanarra.
+Egy másik probléma ezzel a módszerrel az, hogy egy nagy, sok technikát tartalmazó profillal könnyebb sok közös technikát találni. 
+Emiatt a profilok koszinusz-hasonlóságát alkalmaztam, ezáltal nemcsak a közös technikák számát vettem figyelembe, 
+hanem azt is, hogy a profilok mennyire mutatnak ugyanabba az irányba, a profil méretétől függetlenül.
 
 Ez a kettő adja az IDF-súlyozott koszinusz-hasonlóságot, a $\mathrm{sim}(O, P)$-t.
 \[
   \mathrm{sim}(O, P) = \cos\bigl(\mathrm{idf} \odot w_O,\; \mathrm{idf} \odot w_P\bigr)
 \]
-Ennek az értéke 1 (ha teljesen azonos) és 0 
+Az $\odot$ az elemenkénti szorzást jelöli, vagyis minden technika súlyának a szozatát a ritkaságával.
+A $mathrm{sim}$ értéke 1 (ha teljesen azonos) és 0 
 (ha semmi közös nincs) között van. Bár a méréseknél az IDF-koszinusz és a Jaccard hasonlósági mérték között nem volt 
 érdemi különbség (\az{\ref{sec:res:baselines}}.~szakasz), mégis az IDF-koszinusz mértéknél maradtam, 
-mert a hasonló támadók indoklása az IDF-súlyokra épül. 
+mert a felületen hasonló támadók indoklása az IDF-súlyokra épül. 
 
-A kNN kiválasztja a 230 támadóból a 40 leghasonlóbbat az IDF-koszinusz segítségével, ezeket az $N_k(O)$ jelöli. 
+A kNN kiválasztja a 230 támadóból a $k = 40$ leghasonlóbbat az IDF-koszinusz segítségével, ezeket az $N_k(O)$ jelöli. 
 \[
   \Pr_{\mathrm{kNN}}(t \mid O) =
   \frac{\sum_{P \in N_k(O)} \mathrm{sim}(O, P)\, w_P(t) + \beta\, \mathrm{prior}(t)}
        {\sum_{P \in N_k(O)} \mathrm{sim}(O, P) + \beta}
 \]
-A $\Pr_{\mathrm{kNN}}(t \mid O)$ megadja a valószínűségét a $t$ technikának az előfordulására az $O$ incidensben
-a szomszédok profilsúlyainak hasonlósággal súlyozott átlagával. 
-\todo{ai mondat}A mérések alapján a $k = 40$ és $\beta = 1$  értékek lettek meghatározva (\az{\ref{sec:res:baselines}}.~szakasz).
+A $\Pr_{\mathrm{kNN}}(t \mid O)$ a szomszédok profilsúyainak hasonlósággal súlyozott átlaga, minél inkább hasonlít egy szomszéd, annál többet számít, hogy 
+használja e a $t$-t. A $\beta$ gyenge hasonlóság esetén a $\mathrm{prior}$ felé húz, ezáltal elkerülve a szélsőséges 
+becsléseket. \todo{ai mondat}A $k = 40$ értéket a mérések alapján választottam, a $\beta$ értéke alig befolyásolta az eredményt (\az{\ref{sec:res:baselines}}.~szakasz).
 
-A kNN mellett az együttes előfordulás modellt is vizsgáltam. A módszer megkeresi azokat a támadókat, akik 
-használták az $o$ technikát, majd vizsgálja mind a 706, $t$ technika előfordulását ezen csoportoknál, ezt a $Pr_{együtt}(t | o)$
-jelöli. A becsléseket pedig átlagolja $c(o) \times \mathrm{idf}(o)$ súllyal, hogy a bizonytalan 
+A kNN mellett az együttes előfordulási modellt is vizsgáltam. A módszer megkeresi azokat a mintákat, amik 
+használták az $o$ technikát, majd vizsgálja mind a 706, $t$ technika előfordulását ezeknél a mintáknál, ezt a $Pr_{\mathrm{együtt}}(t \mid o)$
+jelöli. A becsléseket pedig átlagolja $c(o) \cdot \mathrm{idf}(o)$ súllyal, hogy a bizonytalan 
 megfigyelés kevesebbet, míg a ritka többet számítson.
 
 Míg a kNN az incidens egészét vizsgálja, és ehhez keres hasonlóságokat, az együttes előfordulás már néhány lépés 
-után is tud adni eredményeket, emiatt a közös használatuk a célszerű a felismeréshez. 
+után is tud adni erős eredményeket, emiatt a közös használatuk a célszerű a becsléshez. 
 
 A két modell ötvözetét hibridnek neveztem el, a következő képlet adja meg:
 \[
@@ -347,25 +347,50 @@ A mérések elvégzése után a hibrid meg tudta előzni a popularitást, emiatt
 % P_after(b | a), háromszintű visszalépés (technika -> család -> taktika, n/(n+kappa)),
 % keverés: P = (1-gamma) P_hibrid + gamma P_after, gamma = 0,5.
 % Miért "valamikor később" és nem "közvetlenül utána" (848 átmenetből 791 különböző pár).
-\todo[inline]{ELŐLEKTORÁLÁS -- 4.3.3 (kb. 1 oldal, 2 képlet). EZ A DOLGOZAT FŐ HOZZÁJÁRULÁSA, ezért a gondolatmenet legyen világos: miért kell, mit csinál, és mit ad. (1) MIÉRT KELL? A 4.3.2 modelljei a mintatárból dolgoznak, amelyben nincs időrend: tudják, mi szokott EGYÜTT előfordulni, de azt nem, mi mi UTÁN jön. Kézenfekvő ötlet volna az ATT\&CK taktikáinak sorrendjét (kill chain) idővonalnak tekinteni, de a mérés szerint ez nem működik (6. kísérlet): ha a taktikailag közeli technikákat előnyben részesíted, a pontosság már kis súlynál is romlik. Az ok szemléletes: az Ingress Tool Transfer és a Web Protocols a C2 taktikába tartozik (a 15 taktika közül a 13., vagyis az utolsók egyike), pedig a gyakorlatban a C2-csatorna közvetlenül a bejutás után épül ki. A taktika tehát azt mondja meg, MIRE való egy technika, nem azt, MIKOR használják. Valódi időrend kell, és ezt az Attack Flow adja: 38 valós incidens, 787 lépés a végrehajtás sorrendjében, 848 átmenet (\ref{sec:data:flow}). HASONLAT: a mintatár olyan, mint egy szakácskönyv hozzávalólistái (mi kerül egy ételbe), az Attack Flow pedig olyan, mint néhány lejegyzett főzés lépésről lépésre (mi után mi jön). (2) MIT BECSÜL? $\Pr_{\mathrm{after}}(b \mid a)$: azon incidensek aránya, amelyekben az $a$ után VALAMIKOR később a $b$ is előfordult (a nevező azok az incidensek, ahol az $a$ után egyáltalán jött még lépés). MIÉRT \enquote{valamikor később}, és nem \enquote{közvetlenül utána}? Mert a közvetlen átmenetek túl ritkák: 848 átmenetből 791 különböző pár, ebből 742 csak egyetlen incidensben fordul elő, így statisztikát nem lehet rájuk építeni; a \enquote{valamikor később} sokkal több bizonyítékot ad. Második előny: így ez is ELŐFORDULÁSI valószínűség (része lesz-e a későbbiekben), ugyanazon a skálán, mint a $\Pr_{\mathrm{hib}}$, ezért a kettő keverhető. (3) A RITKASÁG KEZELÉSE: VISSZALÉPÉS. Sok technikáról még a \enquote{valamikor később} értelemben is kevés a bizonyíték. Ezért három szint van: technika (pl. T1059.001) $\rightarrow$ technika-család (a szülő, T1059) $\rightarrow$ taktika (pl. végrehajtás). Egy szint súlya $n/(n+\kappa)$, ahol $n$ azon incidensek száma, amelyekben az adott technika (család, taktika) után jött még lépés, és $\kappa = 1$. Ha a technikát 9 incidensben látták, a súly 0,9, szinte csak a technika-szint számít; ha 1-ben, a súly 0,5, és a maradék a családra, onnan a taktikára jut. A család- és taktikaszinten a csoport valószínűsége a tagjai között a prior arányában oszlik el (a gyakoribb tag többet kap). A szemlélet: ha a konkrét eset ritka, a tágabb kategória tapasztalatára hagyatkozunk, de csak annyira, amennyire a szűkebbről nincs elég adat. (4) TÖBB MEGFIGYELÉS: minden megfigyelt technika ad egy becslést, ezek a bizonyosság ($c(o)$) szerint súlyozva átlagolódnak. A megfigyelések SORRENDJE nem kell: az elemző egy halmazt ad meg, nem idővonalat. (5) KEVERÉS: $\Pr = (1-\gamma)\Pr_{\mathrm{hib}} + \gamma \Pr_{\mathrm{after}}$, $\gamma = 0{,}5$. A $\gamma$-t beágyazott leave-one-out választotta (minden incidensnél csak a többi 37 alapján), és mind a 38 esetben ugyanaz jött ki, tehát a választás stabil. A tisztán sorrend-alapú modell ($\gamma = 1$) rosszabb a kevertnél: a két forrás kiegészíti egymást. A $\gamma = 0{,}75$ a valós incidenseken kissé jobb, de 38 incidensre nem optimalizálsz, és szimulált felosztáson már ront. (6) EGY MONDAT AZ EREDMÉNYRŐL, hivatkozással (\ref{sec:res:sequence}): valós incidenseken a P@10 0,129-ről 0,161-re nő, és ez az EGYETLEN változat, amely 95\%-os biztonsággal jobb a popularitásnál. A részletek és a konfidencia-intervallumok az 5. fejezetbe tartoznak. KÉPLETEK (a táblázat jelei): $\Pr_{\mathrm{after}}(b \mid a)$ definíciója egy törttel (szavakkal a számláló és a nevező), és a keverés. A visszalépés képletét NE írd ki, elég a $n/(n+\kappa)$ súly szavakkal. NE KERÜLJÖN BELE: a mérési táblázat, a bootstrap részletei, a szivárgás-kezelés (az a kiértékelés módszertana, 5.1). ELLENŐRZŐ KÉRDÉSEK: Miért nem elég az ATT\&CK taktika-sorrendje időrendnek? Miért \enquote{valamikor később} és nem \enquote{közvetlenül utána}? Mit csinál a visszalépés, és mikor számít a családszint? Miért nem kell a megfigyelések sorrendje? Hogyan választottad a $\gamma$-t, és miért nem a valós incidenseken legjobb 0,75-öt? Miért rosszabb a tisztán sorrend-alapú modell a kevertnél?}
 
-% --- KÉPLETEK A 4.3.3-HOZ ------------------------------------------------------------
+\Az{\ref{sec:plan:hybrid}}.~szakasz mdelljei által adott technikák nem időrendben vannak. Az ATT\&CK mátrixban nincs sorrend a technikák között, 
+csak a taktikák alapján, ami viszont nem egy szigorú lista. A mérések is mutatták, hogy ez nem a megfelelő metrika az időrendiséghez\todo{utalás a mérésekhez}. 
+Mivel sok technika tartozik több taktikához, így a taktika-sorrend nem ad erre megbízható választ. 
+Ehhez szükséges a Flow használhata, ahol konkrét incidensek vannak idősorrendben, ezekből az incidensekből tanul a sorrend-modell\todo{utalás a 3. fejezetre}. 
+
 \[
   \Pr_{\mathrm{after}}(b \mid a) =
   \frac{\text{azon incidensek száma, amelyekben } a \text{ után valamikor } b \text{ is előfordul}}
        {\text{azon incidensek száma, amelyekben } a \text{ után még következik lépés}}
 \]
-\todo[inline]{KÉPLET KÖRÜLÖTTE -- a sorrend-modell alapja. HELYE: ott, ahol leírod, mit becsül a modell (a todo (2) pontja). A képlet szándékosan szavakkal írja a számlálót és a nevezőt, mert így olvasható; halmazjelöléssel ugyanez hosszabb és nehezebb. MIT MONDJ EL MELLETTE: (1) miért \enquote{valamikor később} (a közvetlen átmenetek túl ritkák: 848-ból 791 különböző pár, ebből 742 egyszeri); (2) hogy ez is előfordulási valószínűség, ezért keverhető a hibriddel. A RITKA ESETEK (visszalépés): közvetlenül a képlet után, szavakkal, a $n/(n+\kappa)$ súllyal (lásd a todo (3) pontját); a három szint képletét nem kell kiírni.}
+A $Pr_{after}(b \mid a)$ képlet megadja, hogy mekkora eséllyel fordul elő $b$ technika ha már $a$ technika megtörtént. A képlet nem közvetlen 
+sorrendet határoz meg, mivel ahhoz a Flow-korpuszban nincs elegendő információ. \todo{utalás 3. fejezetben ahol írtam} 
 
+A Flow-ban lévő 38 incidensben nem szerepel minden technika többször, így felmerül az a probléma, hogyha a sorrend-modell egy technikát csak egyetlen incidensben lát, akkor 
+azt mondhatja, hogy 100% eséllyel az jön utána, ami ott is jött. A hatás csökkentéséhez tágabb kategóriák tapasztalatát is használom: a technikacsaládét 
+(a szülő-technika és összes altechnikája, \ref{sec:plan:formal}) és a taktikájáét. 
+Mindegyik szint kap egy $n / (n + \kappa)$ súlyt, ahol az $n$ az incidensek száma a szinten és $\kappa = 1$. Ezek után a végső 
+$\Pr_{\mathrm{after}}(b \mid a)$-t a három szint arányainak súlyozott átlagából kapom meg úgy, hogy a technikaszint megkapja a saját súlyát, a család- és taktika 
+szint pedig a fennmaradó részen osztozik, amely mindig kisebb 1-nél. 
+Egy gyakori technika esetén szinte csak a saját adata számít, hiszen ha pl. 
+10 incidensben szerepel egy technika, akkor a súlya 0,91 lesz. Ritka technika esetén viszont a család- és taktikaszint is hatással lehet, pl. ha csak egy incidensben 
+volt a technika, akkor a súlya 0,5 lesz, tehát a becslés fele a tágabb szintekből jön. 
+
+Ha a rendszer több technikát is észlel az incidensben, vagy a felhasználó többet is megadott, akkor ezek a technikák külön becslést adnak a jelöltekre. Az 
+eredményhez technikánként egy szám kell, ehhez pedig a becslések súlyozott átlagát veszem, ahol a súly a megfigyelés bizonyosága, $c(o)$. 
 \[
   \Pr_{\mathrm{after}}(t \mid O) = \frac{\sum_{o \in O} c(o)\, \Pr_{\mathrm{after}}(t \mid o)}{\sum_{o \in O} c(o)}
 \]
+
+
+Mivel a $\Pr_{\mathrm{after}}(t \mid O)$ ugyanarra a kérdésre válaszol, mint a hibrid modell, így össze lehet vonni a kettőt. 
 \[
   \Pr(t \mid O) = (1 - \gamma)\, \Pr_{\mathrm{hib}}(t \mid O) + \gamma\, \Pr_{\mathrm{after}}(t \mid O)
 \]
-\todo[inline]{KÉPLET KÖRÜLÖTTE -- több megfigyelés és a keverés. HELYE: a todo (4) és (5) pontjánál. AZ ELSŐ KÉPLET: minden megfigyelt technika ad egy becslést, és ezek a bizonyosság szerint súlyozva átlagolódnak (ugyanaz a gondolat, mint az együttes előfordulásnál); a megfigyelések sorrendje nem kell, az elemző halmazt ad meg. A MÁSODIK KÉPLET: ez a rendszer VÉGSŐ becslése, ezt rendezi és jeleníti meg; $\gamma = 0{,}5$, beágyazott leave-one-out-tal választva, mind a 38 esetben ugyanaz. Mondd ki, hogy ez a $\Pr(t \mid O)$ ugyanaz, amelyet a 4.3.1-ben célként kitűztél: így zárul be a kör.}
+A sorrend-modell és a hibrid modell együtt teljesített a legjobban a mérések szerint, ezért született meg a keverés a kettő között. 
+A $\gamma$, azaz a sorrend-modell súlya pedig a leave-one-out tesztelés során lett 0,5.
 
-\subsection{A javaslatok szétválasztása és szűrése}
+A $\Pr(t \mid O)$ \az{\ref{sec:plan:formal}}.~szakaszban kitűzött végső becslés, ezalapján rendez a felület. 
+\todo{mondat az eredményről}
+
+
+
+\subsection{A javaslatok szétválasztása}
 \label{sec:plan:nextmissed}
 \label{sec:plan:score}
 \label{sec:plan:platform}
@@ -374,7 +399,16 @@ A mérések elvégzése után a hibrid meg tudta előzni a popularitást, emiatt
 % - Rendezés a valószínűség szerint; a lift csak magyarázó érték (a lift szerinti rendezés zajos,
 %   3. kísérlet).
 % - Platformszűrés: felhasználói beállítás.
-\todo[inline]{ELŐLEKTORÁLÁS -- 4.3.4 (kb. fél oldal, képlet nélkül). Ez az alszakasz azt írja le, mi történik a kiszámolt valószínűségekkel, mielőtt az elemző elé kerülnek: két listára válnak, rendeződnek és szűrődnek. (1) KÖVETKEZŐ VAGY KIMARADT LÉPÉS. A valószínűség azt mondja meg, része-e a technika az incidensnek (4.3.1), de az elemzőnek két külön kérdése van: mi jöhet még (ellene védekezni kell), és mi történhetett már észrevétlenül (azt keresni kell). A szabály: a \enquote{jelenlegi fázis} a megfigyelt technikák legkésőbbi taktikája; egy jelölt \enquote{következő}, ha a legkésőbbi taktikája nem korábbi ennél, különben \enquote{kimaradt}. PÉLDA A FUTÓ PÉLDÁBÓL: a megfigyelt Scheduled Task taktikái között a jogosultság-emelés a legkésőbbi, így az Ingress Tool Transfer (C2) következő lépés, a Visual Basic (végrehajtás) pedig kimaradt. ŐSZINTE KORLÁT, ezt mondd ki: ez a szétválasztás a taktika-sorrendre épül, amely nem idővonal (6. kísérlet, 4.3.3), tehát közelítés. A VALÓSZÍNŰSÉGBEN a sorrendet a sorrend-modell kezeli, a szétválasztás csak a MEGJELENÍTÉST szolgálja. A 10. kísérlet meg is mutatta a veszélyét: amikor a mitigációk csak a \enquote{következő} listát nézték, rosszabbak lettek egy statikus listánál (4.4). Továbbfejlesztés: egy fordított irányú modell ($\Pr_{\mathrm{before}}$) a kimaradt listához (5. vagy 6. fejezet). (2) RENDEZÉS: a valószínűség szerint. Két alternatívát mértél és elvetettél: a taktikai közelség szerinti súlyozást (6. kísérlet: már kis súlynál is romlik a pontosság) és a lift szerinti rendezést (3. kísérlet; ezt a 4.3.1-ben már leírtad, itt elég visszautalni). (3) SZŰRÉS A KÖRNYEZETRE. Az elemző megadhatja a környezetét egy 16 elemű katalógusból (pl. Windows-munkaállomások, Microsoft 365, VMware ESXi); a katalógus a termékneveket ATT\&CK-platformokra fordítja, mert az ATT\&CK elvont platformokat ismer (\enquote{Office Suite}), az elemző viszont termékeket. Ha megadta, kiesnek azok a jelöltek, amelyek egyik platformján sem futnak (a platform nélküli technikák maradnak). MIÉRT FELHASZNÁLÓI BEÁLLÍTÁS, és miért nem következteti ki a rendszer? A 9. kísérletben a megfigyelt technikákból kikövetkeztetett platform semmit nem szűrt, mert a technikák többsége több platformon fut (38-ból 19 esetben \enquote{Linux + Windows + macOS} jött ki); az elemző viszont tudja, mi van a hálózatán. A környezet a felismerést is segíti (4.5). (4) A TÁMADÓ ELŐKÉSZÜLETEI. A felderítés és az erőforrás-szerzés technikái (ATT\&CK-platformjuk csak \enquote{PRE}) sosem kerülnek a javaslatok közé: ezek a támadó saját rendszerein történnek, az elemző a saját hálózatán nem láthatja őket, így a javaslat nem volna használható. (5) A megfigyelt technikák és a szülőik kizárását a 4.3.1-ben már leírtad, itt nem kell megismételni. ELLENŐRZŐ KÉRDÉSEK: Miért kell két lista, ha egy valószínűség van? Mi alapján dől el, melyik listára kerül egy technika, és miért csak közelítés ez? Miért a valószínűség szerint rendezel, és mit mértél még? Miért nem következteti ki a rendszer a platformot? Miért nem javasol felderítési technikákat?}
+
+Minden technikára van egy $Pr(t \mid O)$ szám. Ezeket a rendszer szétválasztja a következő és kimaradt lépésekre, majd sorba rendezi őket. 
+
+A szétválasztáshoz a taktikák sorrendjét veszem figyelembe, ez itt már nem befolyásolja a technikák valószínűségét, csupán a 
+megjelenítéshez szükséges. A megfigyelt technikák közül a legkésőbbi taktika a jelenlegi fázis. 
+Egy technika a következő lépések közé fog tartozni, ha 
+a taktikája nem korábbi a jelenlegi fázisnál, különben a kimaradt lépések közé. 
+Ha a technika több taktikához is tartozik, akkor a legkésőbbi taktikáját veszem figyelembe. 
+A technikákat a valószínűségük alapján rendezem, a legvalószínűbbel kezdve. 
+\todo{következők ellen védekezni, kimaradtakat keresni}
 
 % =====================================================================
 \section{Mitigációk és az eredmények indoklása}
@@ -388,10 +422,21 @@ A mérések elvégzése után a hibrid meg tudta előzni a popularitást, emiatt
 %   alátámasztó támadók, Attack Flow-bizonyíték, blokkolt technikák.
 \todo[inline]{ELŐLEKTORÁLÁS -- 4.4 (kb. 1 oldal, 1 képlet, alfejezetek nélkül, két bekezdéscsoport). ELSŐ RÉSZ: KRITIKUS VÉDEKEZÉSI PONTOK. A kérdés, amire felel: a sok valószínű lépés ellen hol érdemes védekezni? Az ATT\&CK minden mitigációhoz megadja, mely technikákat fékezi meg (a \texttt{MITIGATES} kapcsolat). A pontszám: $\mathrm{coverage}(m) = \sum_{t} \Pr(t \mid O)$ azokra a jelöltekre, amelyeket az $m$ mitigáció lefed. MIT JELENT EZ A SZÁM? Valószínűségek összege, vagyis a VÁRHATÓAN blokkolt támadói lépések száma: ha egy mitigáció három, egyenként 0,5 valószínűségű lépést fed le, várhatóan másfél lépést állít meg. HASONLAT: ha egy épületbe sok úton lehet bejutni, és mindegyiknek más az esélye, akkor nem a legnagyobb ajtót zárod be először, hanem azt a kulcsrendszert cseréled le, amely a legtöbb VALÓSZÍNŰ utat egyszerre zárja. A legnagyobb pontszámú mitigációk a kritikus védekezési pontok (a gráfon az első három kiemelve). FONTOS TERVEZÉSI DÖNTÉS, a mérés hozta (10. kísérlet): az összeg MINDEN jelöltre vonatkozik, a teljes eloszlásra és mindkét listára. Az első változat csak a \enquote{következő} lista első 20 jelöltjét számolta, és rosszabb lett egy statikus, mindig ugyanazt ajánló listánál. Két elvi hiba volt benne: (a) a \enquote{következő} lista a taktika-sorrendre épül, amely nem idővonal, így a valóban később jövő lépések egy része a \enquote{kimaradt} listára került; (b) a top 20-as vágás a sok kis valószínűséget lefedő, széles mitigációkat büntette. Ez jó történet a dolgozatba: mutatja, hogy a mérés javított a terven. Az eredmény egy mondatban, hivatkozással (\ref{sec:res:mitigation}): a javított számítással a top 5 mitigáció a támadás folytatásának 58\%-át fedi le, a statikus lista 46\%-át. MÁSODIK RÉSZ: AZ INDOKLÁS. Kiinduló terv volt, hogy a nyelvi modell szöveges magyarázatot ír (F7 követelmény), de a vak értékelésen (F8) mind a 12 lokálisan generált magyar szöveg elfogadhatatlan volt, és CPU-n percekig készült (\ref{sec:res:ext:blind}). Helyette az indoklás az algoritmus SAJÁT SZÁMAIBÓL áll, rögzített mondatsablonokba töltve, ezért determinisztikus, és nem állíthat többet a bizonyítéknál. HASONLAT: nem egy szakértő véleményét kapod, hanem az aktát a bizonyítékokkal. Mit lát az elemző egy jelöltnél: a valószínűség megoszlását a három modell között (hasonló támadók, együttes előfordulás, sorrend); hogy a 40 hasonló támadóból hány használja, és melyik a leghasonlóbb; melyik megfigyelt technikával fordul elő együtt a leggyakrabban; az Attack Flow-ban hány incidensben jött egy megfigyelt technika után; miért került a következő vagy a kimaradt listára; és a liftet. A hasonló támadóknál: a közös technikák és mindegyik hozzájárulása a hasonlósághoz (itt hasznos az IDF, lásd 4.3.2). A felismert technikáknál: a nyelvi modell legfeljebb 12 szavas indoklása, idézőjelben és a modellnek tulajdonítva, a keresési bizonyíték mellett; ez az egyetlen hely, ahol a modell szavai megjelennek. A mitigációknál: mely jelölteket blokkolja. EGY ŐSZINTE MEGJEGYZÉS: a sablonos mondatok angolok (a technikák nevei is angolok); ha a felület magyar, ezt érdemes egy félmondatban megindokolni. NE KERÜLJÖN BELE: a lefedettségi mérés táblázata (5.2.3), a vak értékelés részletei (5.3). ELLENŐRZŐ KÉRDÉSEK: Mit jelent a lefedettség száma, és miért valószínűségek összege? Miért minden jelöltet számolsz, és mi volt a baj az első változattal? Miért nem a nyelvi modell írja az indoklást? Miért nem állíthat többet a sablonos indoklás a bizonyítéknál? Hol jelennek meg mégis a modell szavai, és miért ott?}
 
+A következő lépésekhez a rendszer ad mitigációkat, amelyekkel az elemző védekezhet további támadások ellen. 
+Az ATT\&CK minden mitigációhoz megadja, hogy melyik technikákat akadályozza meg, és egy $m$ mitigáció lefedettségét a $\mathrm{coverage}(m)$ képlet adja meg.
 \[
   \mathrm{coverage}(m) = \sum_{t \,\in\, J(m)} \Pr(t \mid O)
 \]
-\todo[inline]{KÉPLET KÖRÜLÖTTE -- a mitigáció lefedettsége (4.4, első rész). $J(m)$: azok a jelöltek (mindkét listáról), amelyeket az $m$ mitigáció lefed az ATT\&CK \texttt{MITIGATES} kapcsolata szerint. HELYE: ahol a kritikus pontokat definiálod. MIT MONDJ EL MELLETTE: hogy ez a VÁRHATÓAN blokkolt lépések száma (valószínűségek összege = várható érték), és hogy MINDEN jelöltre összegez, nem csak a lista elejére (10. kísérlet). A $J(m)$ és a $\mathrm{coverage}(m)$ a jelöléstáblázatban már szerepel; a szövegben az első előfordulásnál egy félmondattal vezesd be.}
+Ez az érték valószínűségek összege, és megadja a várhatóan blokkolt lépések számát. Ha például három 0,5 valószínűségű lépést fed le, akkor összesen másfél lépést 
+állít meg. A legnagyobb pontszámú mitigációkat a kritikus védekezési pontoknak neveztem el.
+
+Az első változatban a mitigációk pontszámát csak a következő lépések közül az első 20-nól számoltam ki. Ez nem volt jó módszer, mivel a következő lépések 
+a taktikák sorrendjére épülnek, amelyek bár a megjelenítésnél nem rontanak sokat, ha rossz fázisba helyeznek egy technikát, de így a számolásoknál kimaradtak technikák, amik 
+korábbi fázisba lettek elhelyezve. Továbbá ez a módszer büntette a széles mitigációkat, amelyek sok kis lépést fednek le. 
+Emiatt az összes jelöltből számolom a mitigációk számát, és így a top 5 mitigáció a támadás 58%-át fedi le, míg egy statikus lista 46%-ot (\az{}\ref{sec:res:mitigation}}.~szakasz). 
+
+A mitigációk indoklására 
+
 
 % =====================================================================
 \section{Technikafelismerés szövegből}

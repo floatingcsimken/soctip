@@ -39,7 +39,7 @@ class CandidateOut(BaseModel):
     tactic_orders: list[int]
     supporting_patterns: list[PatternRef]
     description: str
-    explanation: list[str]  # English sentences: why this probability and this phase
+    explanation: str  # English paragraph: why this probability and this phase
 
 
 class MitigationOut(BaseModel):

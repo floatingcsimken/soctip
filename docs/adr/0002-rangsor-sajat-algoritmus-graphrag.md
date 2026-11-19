@@ -38,6 +38,10 @@ strukturált mezőben adott indoklása – idézőjelben, „The model's note”
 bizonyíték mellett. Ez nem az F8-ban elvetett magyar nyelvű szabad szöveg: angol, egy mondatnyi,
 és a forrása látható.
 
+2026. 11. 18. óta a jelöltek indoklása felsorolás helyett **egy rövid bekezdés**, ugyanezekből a
+sablonokból és számokból: elöl a becslés, utána a források a valószínűségből való részesedésük
+sorrendjében, a végén a fázis. Az ATT&CK-leírás alatta, alapból zárt, lenyitható részben áll.
+
 ## Következmények
 
 A rangsor offline kiértékelhető (recall@k) LLM nélkül is; az LLM minősége csak a

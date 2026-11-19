@@ -58,8 +58,8 @@ export interface Candidate {
   tactic_orders: number[]
   supporting_patterns: PatternRef[]
   description: string
-  /** English sentences: why this probability and this phase. */
-  explanation: string[]
+  /** English paragraph: why this probability and this phase. */
+  explanation: string
 }
 
 export interface MitigationScore {

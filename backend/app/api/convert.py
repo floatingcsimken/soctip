@@ -53,7 +53,7 @@ def analysis_response(
                 PatternRef(id=p, name=service.pattern_names.get(p, p)) for p in c.supporting_patterns
             ],
             description=service.descriptions.get(c.technique_id, ""),
-            explanation=result.explanations.get(c.technique_id, []),
+            explanation=result.explanations.get(c.technique_id, ""),
         )
 
     return AnalyzeResponse(

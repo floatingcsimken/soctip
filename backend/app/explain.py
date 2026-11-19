@@ -1,5 +1,6 @@
 """English explanations of the results, filled into fixed templates.
 
+A ranked candidate gets a short paragraph, the recognised techniques a few lines.
 Deterministic: every sentence states a number the algorithm computed, so the
 explanation cannot claim more than the evidence (ADR 0002). The only words of the
 language model are its short selection reason, quoted and marked as the model's
@@ -38,63 +39,74 @@ def _list(items: Sequence[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" and {items[-1]}"
 
 
-def explain_candidate(candidate: Candidate, evidence: CandidateEvidence) -> list[str]:
+def explain_candidate(candidate: Candidate, evidence: CandidateEvidence) -> str:
+    """A short paragraph: the estimate, where it comes from (largest share first) and
+    why the candidate counts as a next or a probably missed step."""
     lift = (
-        f", {candidate.lift:.1f} times its average frequency among known attackers"
+        f", {candidate.lift:.1f}× its usual frequency among known attackers"
         if candidate.lift > 0  # no known attacker has it: there is no average to compare to
         else ""
     )
-    lines = [f"Probability {_percent(candidate.probability)}{lift}."]
+    sentences = [f"Estimated probability {_percent(candidate.probability)}{lift}."]
+
+    shares = candidate.contributions
+    total = shares.similar + shares.cooccurrence + shares.sequence
+    sources = [
+        (shares.similar, "similar known attackers", _similar_detail(evidence)),
+        (shares.cooccurrence, "co-occurrence", _together_detail(evidence)),
+        (shares.sequence, "real incident sequences", _sequence_detail(evidence)),
+    ]
+    # Largest share first; the stable sort keeps the order above for ties
+    sources = sorted(
+        ((value / total, name, detail) for value, name, detail in sources if total > 0 and value / total >= MIN_SHARE),
+        key=lambda source: -source[0],
+    )
+    for index, (share, name, detail) in enumerate(sources):
+        if len(sources) == 1:
+            sentences.append(f"It comes from {name}: {detail}.")
+        elif index == 0:
+            sentences.append(f"The largest part ({_percent(share)}) comes from {name}: {detail}.")
+        else:
+            sentences.append(f"{name[0].upper()}{name[1:]} add{'' if name.endswith('s') else 's'} {_percent(share)}: {detail}.")
+
     if evidence.current_tactic and evidence.tactics:
         tactics = _list(evidence.tactics)
         if candidate.phase == "next":
-            lines.append(
-                f"Listed as a next step: its tactic ({tactics}) is not earlier than the latest "
-                f"observed tactic ({evidence.current_tactic})."
+            sentences.append(
+                f"Shown as a next step: its tactic ({tactics}) does not come before the latest "
+                f"observed one ({evidence.current_tactic})."
             )
         else:
-            lines.append(
-                f"Listed as probably missed: its tactic ({tactics}) comes before the latest "
-                f"observed tactic ({evidence.current_tactic}), so it may have happened unnoticed."
+            sentences.append(
+                f"Marked as probably missed: its tactic ({tactics}) comes before the latest "
+                f"observed one ({evidence.current_tactic}), so it may have happened unnoticed."
             )
+    return " ".join(sentences)
 
-    shares = candidate.contributions
-    if shares.similar > 0 and evidence.neighbours and evidence.closest:
-        name, similarity = evidence.closest
-        lines.append(
-            f"{evidence.neighbours} of the {evidence.k} most similar known attackers use it "
-            f"(directly or through their software); the closest of them is {name} "
-            f"(similarity {_percent(similarity)})."
-        )
-    if shares.cooccurrence > 0 and evidence.together:
+
+def _similar_detail(evidence: CandidateEvidence) -> str:
+    if evidence.neighbours and evidence.closest:
+        # "Use it" includes their software (weight 0.25), as in the profiles
+        return f"{evidence.neighbours} of the {evidence.k} most similar use it (closest: {evidence.closest[0]})"
+    # Only the smoothing towards the average frequency (beta) gives this part
+    return f"none of the {evidence.k} most similar use it, so this part is its general frequency"
+
+
+def _together_detail(evidence: CandidateEvidence) -> str:
+    if evidence.together:
         technique, count = evidence.together
-        attackers = "attacker" if count == 1 else "attackers"
-        lines.append(f"{count} known {attackers} that used {technique} also used it.")
-    if shares.sequence > 0:
-        if evidence.followed and evidence.followed[1] > 0:
-            technique, later, total = evidence.followed
-            lines.append(
-                f"In the Attack Flow incidents it came after {technique} in {later} of {total} cases."
-            )
-        else:
-            lines.append(
-                "In the Attack Flow incidents, steps of the same technique family or tactic as "
-                "the observed ones were often followed by it."
-            )
+        return f"{count} known {'attacker' if count == 1 else 'attackers'} that used {technique} also used it"
+    return "known attackers often use it together with the observed techniques"
 
-    total = shares.similar + shares.cooccurrence + shares.sequence
-    if total > 0:
-        parts = [
-            f"{label} {_percent(value / total)}"
-            for label, value in (
-                ("similar attackers", shares.similar),
-                ("co-occurrence", shares.cooccurrence),
-                ("incident sequences", shares.sequence),
-            )
-            if value / total >= MIN_SHARE
-        ]
-        lines.append(f"Share of the probability: {', '.join(parts)}.")
-    return lines
+
+def _sequence_detail(evidence: CandidateEvidence) -> str:
+    if evidence.followed and evidence.followed[1] > 0:
+        technique, later, total = evidence.followed
+        return f"it followed {technique} in {later} of {total} Attack Flow incidents"
+    return (
+        "in the Attack Flow incidents, steps of the same technique family or tactic as the "
+        "observed ones were often followed by it"
+    )
 
 
 def explain_extracted(technique: ExtractedTechnique, chosen: bool, llm_used: bool | None) -> list[str]:
