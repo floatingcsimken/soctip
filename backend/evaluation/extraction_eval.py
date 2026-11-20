@@ -14,6 +14,9 @@ full stage reports which path every case took (column "translated").
 Each description has exactly one label, although it may describe more behaviour, so
 precision is a lower bound.
 
+With --direct (full stage only, experiment F12) the model is asked for the IDs directly,
+without decomposition and search (evaluation.direct_extraction).
+
 Usage: python -m evaluation.extraction_eval --stage retrieval|candidates|full [--cases en|hu|hu-vague]
 """
 
@@ -33,8 +36,9 @@ from app.config import settings
 from app.db import get_driver
 from app.ingest.attack_flow_import import action_technique, bundle_resolver, properties_of, slug
 from app.ingest.attack_import import load_attack_bundle
-from app.llm import unload_other_models
+from app.llm import chat_client, unload_other_models
 from app.service import build_extractor
+from evaluation.direct_extraction import DirectExtractor, retired_technique_ids
 from evaluation.flow_leakage import leaked_patterns
 from evaluation.results_io import RESULTS_DIR, write_csv
 HUNGARIAN_CASES = Path(__file__).parent / "data" / "extraction_hu.json"
@@ -181,15 +185,23 @@ def main() -> None:
         "--hu-all", action="store_true", help="hu: all 60 cases in the LLM sample instead of 30"
     )
     parser.add_argument(
+        "--direct",
+        action="store_true",
+        help="full stage, F12: ask the model for the IDs directly, without decomposition and search",
+    )
+    parser.add_argument(
         "--cases",
         choices=("en", "hu", "hu-vague"),
         default="en",
         help="en: Attack Flow descriptions; hu / hu-vague: the Hungarian set (data/extraction_hu.json)",
     )
     args = parser.parse_args()
+    if args.direct and args.stage != "full":
+        parser.error("--direct needs --stage full")
 
+    bundle = load_attack_bundle()
     if args.cases == "en":
-        cases = load_cases(settings.attack_flow_dir, bundle_resolver(load_attack_bundle()))
+        cases = load_cases(settings.attack_flow_dir, bundle_resolver(bundle))
         sample = random.Random(args.seed).sample(cases, min(args.sample, len(cases)))
     else:
         cases, sample = load_hungarian_cases(
@@ -197,12 +209,16 @@ def main() -> None:
         )
     print(f"{len(cases)} cases, {len(sample)} in the LLM sample; embedding={args.embedding_model}, "
           f"chat={args.chat_provider}:{args.chat_model}, procedures={args.procedures}, "
-          f"decompose={not args.no_decompose}")
+          f"decompose={not args.no_decompose}, direct={args.direct}")
 
     local = {args.embedding_model} | ({args.chat_model} if args.chat_provider == "ollama" else set())
     freed = unload_other_models(local)
     if freed:
         print("unloaded from memory:", ", ".join(freed))
+
+    if args.direct:
+        run_direct(args, sample, bundle)
+        return
 
     with get_driver() as driver:
         extractor = build_extractor(
@@ -238,8 +254,36 @@ def main() -> None:
         metrics = full_metrics(
             sample, lambda case: extractor.extract(case.text, excluded(case)), case_lines
         )
+    finish(args, metrics, case_lines, extractor.chat)
 
-    usage = getattr(extractor.chat, "usage", None)  # billed tokens of a cloud model
+
+def run_direct(args: argparse.Namespace, sample: list[LabelledText], bundle) -> None:
+    """F12: the same cases and metrics, the IDs asked for directly (evaluation.direct_extraction)."""
+    with get_driver() as driver:
+        store = load_pattern_store(driver)
+    chat = chat_client(args.chat_provider, args.chat_model)
+    direct = DirectExtractor(
+        chat,
+        {t: info.name for t, info in store.techniques.items()},
+        retired_technique_ids(bundle),
+        settings.extraction_max_chars,
+    )
+    case_lines: list[str] = []
+    metrics = full_metrics(sample, lambda case: direct.extract(case.text), case_lines)
+    counts = direct.counts
+    metrics |= {
+        "named_ids": counts.named,
+        "retired_ids": counts.retired,
+        "nonexistent_ids": counts.nonexistent,
+        "invalid_share": (counts.retired + counts.nonexistent) / counts.named if counts.named else 0.0,
+        "cut_beyond_max": counts.cut,
+        "failed_answers": counts.failed,
+    }
+    finish(args, metrics, case_lines, chat)
+
+
+def finish(args: argparse.Namespace, metrics: dict[str, float], case_lines: list[str], chat) -> None:
+    usage = getattr(chat, "usage", None)  # billed tokens of a cloud model
     if usage is not None:
         metrics |= {
             "requests": usage.requests,

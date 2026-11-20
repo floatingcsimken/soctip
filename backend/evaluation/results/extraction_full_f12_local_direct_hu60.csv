@@ -1,0 +1,2 @@
+cases,exact_hit,family_hit,offered_hit,mean_selected,precision_lower_bound,llm_used,translated,median_seconds,mean_seconds,named_ids,retired_ids,nonexistent_ids,invalid_share,cut_beyond_max,failed_answers
+60,0.0,0.0833,0.0,0.7833,0.0,1.0,0.9833,4.03,3.9198,54,0,7,0.1296,0,0
