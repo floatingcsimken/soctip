@@ -1,0 +1,2 @@
+cases,exact_hit,family_hit,offered_hit,mean_selected,precision_lower_bound,llm_used,translated,median_seconds,mean_seconds,named_ids,retired_ids,nonexistent_ids,invalid_share,cut_beyond_max,failed_answers,requests,input_tokens,output_tokens,reasoning_tokens
+60,0.7167,0.8167,0.7167,2.05,0.4375,1.0,0.9833,2.4994,2.5632,126,2,1,0.0238,0,0,60,32166,7603,0

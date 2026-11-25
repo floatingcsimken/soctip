@@ -1,0 +1,2 @@
+cases,exact_hit,family_hit,offered_hit,mean_selected,precision_lower_bound,llm_used,translated,median_seconds,mean_seconds,requests,input_tokens,output_tokens,reasoning_tokens
+60,0.6167,0.6333,0.6833,1.6,0.3986,0.9833,0.0,7.6693,7.9094,119,103953,7888,0
