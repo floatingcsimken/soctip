@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildGraph } from './graph'
+import { buildGraph, nextSelection } from './graph'
 import type { AnalyzeResponse, Candidate } from './types'
 
 const candidate = (id: string, orders: number[], probability: number, phase: 'next' | 'missed'): Candidate => ({
@@ -50,5 +50,16 @@ describe('buildGraph', () => {
   it('shows the steps, not the mitigations', () => {
     expect(nodes.map((n) => n.id)).not.toContain('M1')
     expect(nodes.find((n) => n.id === 'M_STEP')?.kind).toBe('missed') // missed steps stay, marked
+  })
+})
+
+describe('selecting a node', () => {
+  it('opens the clicked node, closes it on a second click or a click on the background', () => {
+    expect(nextSelection(null, 'T1')).toBe('T1')
+    expect(nextSelection('T1', 'T1')).toBeNull()
+    expect(nextSelection(null, 'T1')).toBe('T1') // a third click opens it again
+    expect(nextSelection('T1', 'T2')).toBe('T2')
+    expect(nextSelection('T1', null)).toBeNull()
+    expect(nextSelection(null, null)).toBeNull()
   })
 })

@@ -60,7 +60,7 @@ class MitigationOut(BaseModel):
     description: str
     coverage: float
     covered_techniques: list[str]  # most probable first
-    explanation: str  # English paragraph: what the coverage adds up from
+    explanation: str  # English paragraph for the analyst: why it is suggested here
     apply: list[ApplyStepOut]  # the most probable covered steps, how to apply it against each
 
 

@@ -26,7 +26,8 @@ EVIDENCE = CandidateEvidence(
 
 def test_candidate_explanation_is_one_paragraph_with_every_piece_of_evidence():
     assert explain_candidate(_candidate(), EVIDENCE) == (
-        "Estimated probability 40%, 2.5× its usual frequency among known attackers. "
+        "Estimated probability 40%, far above its usual frequency among known attackers (about 16%): "
+        "highly specific to this case. "
         "The largest part (50%) comes from similar known attackers: 6 of the 40 most similar use it "
         "(closest: APT29). "
         "Co-occurrence adds 25%: 12 known attackers that used T1 (One) also used it. "
@@ -34,6 +35,21 @@ def test_candidate_explanation_is_one_paragraph_with_every_piece_of_evidence():
         "Shown as a next step: its tactic (Lateral Movement) does not come before the latest "
         "observed one (Credential Access)."
     )
+
+
+def test_the_estimate_is_compared_with_the_usual_frequency_in_the_bands_of_the_ui():
+    def first_sentence(lift: float) -> str:
+        return explain_candidate(_candidate(lift=lift), EVIDENCE).split(". ")[0] + "."
+
+    # The probability is 40%; the usual frequency is 40% / lift
+    usual = "its usual frequency among known attackers"
+    assert first_sentence(2.0) == f"Estimated probability 40%, far above {usual} (about 20%): highly specific to this case."
+    assert first_sentence(1.99).startswith("Estimated probability 40%, above ")
+    assert first_sentence(1.25) == f"Estimated probability 40%, above {usual} (about 32%): somewhat specific to this case."
+    assert first_sentence(1.24).startswith("Estimated probability 40%, close to ")
+    assert first_sentence(0.8) == f"Estimated probability 40%, close to {usual} (about 50%): a generic step."
+    assert first_sentence(0.79) == f"Estimated probability 40%, below {usual} (about 51%): atypical for this case."
+    assert "×" not in explain_candidate(_candidate(lift=9.1), EVIDENCE)
 
 
 def test_sources_are_ordered_by_share_and_unused_ones_left_out():
@@ -62,37 +78,43 @@ def _blocked(*probabilities: float) -> list[tuple[str, float]]:
     return [(f"T{i} Name{i}", p) for i, p in enumerate(probabilities, start=1)]
 
 
-def test_mitigation_explanation_names_the_largest_parts_and_sums_up_the_rest():
+def test_a_targeted_mitigation_names_the_steps_it_counters_and_when_they_matter():
     blocked = _blocked(0.6, 0.5, 0.4, 0.3, 0.2, 0.08, 0.02)
     evidence = MitigationEvidence(blocked, in_next=3, next_listed=15, in_missed=2, missed_listed=15)
     assert explain_mitigation(2.1, evidence) == (
-        "Expected to block 2.1 of the likely steps: the sum of the probabilities of the 7 candidates it "
-        "mitigates. The 5 most probable give 2.0 of this (95%): T1 Name1 (60%), T2 Name2 (50%), "
-        "T3 Name3 (40%), T4 Name4 (30%) and T5 Name5 (20%). The other 2 add 0.1 together, none of them "
-        "above 8%. 3 of them are among the 15 most probable next steps and 2 among the 15 most probable "
-        "missed ones."
+        "It counters some of the most likely steps of this attack: T1 Name1 (60%), T2 Name2 (50%), "
+        "T3 Name3 (40%) and 4 more. "
+        "3 of them are likely next steps it can still prevent, and 2 probably happened already: "
+        "worth checking whether they did. "
+        "A targeted measure: almost all of its effect comes from these few steps."
+    )
+    assert "sum of the probabilities" not in explain_mitigation(2.1, evidence)  # no score arithmetic
+
+
+def test_a_broad_mitigation():
+    blocked = _blocked(0.2, 0.1, 0.1, 0.1, 0.1, *([0.05] * 20))  # the top 5 give 0.6 of 1.6
+    evidence = MitigationEvidence(blocked, in_next=1, next_listed=15, in_missed=0, missed_listed=15)
+    assert explain_mitigation(1.6, evidence) == (
+        "It counters 25 possible steps of this attack, among them T1 Name1 (20%), T2 Name2 (10%) "
+        "and T3 Name3 (10%). "
+        "1 of them is a likely next step it can still prevent. "
+        "A broad measure: it helps against many less likely steps at once rather than a few specific ones."
     )
 
 
-def test_mitigation_explanation_of_a_few_candidates():
+def test_mitigation_explanation_of_a_few_steps():
     one = MitigationEvidence(_blocked(0.4), in_next=1, next_listed=15, in_missed=0, missed_listed=15)
     assert explain_mitigation(0.4, one) == (
-        "Expected to block 0.4 of the likely steps: the probability of the one candidate it mitigates, "
-        "T1 Name1 (40%). 1 of them is among the 15 most probable next steps."
+        "It counters one likely step of this attack: T1 Name1 (40%). It is a likely next step it can still prevent."
     )
     two = MitigationEvidence(_blocked(0.4, 0.1), in_next=0, next_listed=15, in_missed=1, missed_listed=4)
-    text = explain_mitigation(0.5, two)
-    assert "of the 2 candidates it mitigates, T1 Name1 (40%) and T2 Name2 (10%)." in text
-    assert "most probable give" not in text  # nothing left to sum up
-    assert text.endswith("1 of them is among the 4 most probable missed steps.")
-
-
-def test_mitigation_explanation_of_many_negligible_candidates():
-    blocked = _blocked(0.5, 0.4, 0.3, 0.2, 0.1, *([0.004] * 50))
-    evidence = MitigationEvidence(blocked, in_next=0, next_listed=15, in_missed=0, missed_listed=15)
-    text = explain_mitigation(1.7, evidence)
-    assert "The other 50 add 0.2 together, each under 1%." in text
-    assert text.endswith("None of them is among the listed next or probably missed steps.")
+    assert explain_mitigation(0.5, two) == (
+        "It counters some of the most likely steps of this attack: T1 Name1 (40%) and T2 Name2 (10%). "
+        "1 of them probably happened already: worth checking whether it did. "
+        "A targeted measure: all of its effect comes from these steps."
+    )
+    none = MitigationEvidence(_blocked(0.4, 0.1), in_next=0, next_listed=15, in_missed=0, missed_listed=15)
+    assert "None of them is among the listed next or probably missed steps." in explain_mitigation(0.5, none)
     assert explain_mitigation(0.0, MitigationEvidence([], 0, 15, 0, 15)) == ""
 
 

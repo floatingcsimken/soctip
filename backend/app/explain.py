@@ -43,8 +43,11 @@ class MitigationEvidence:
     missed_listed: int
 
 
-# The covered candidates named one by one; the rest are summed up
-MITIGATION_NAMED = 5
+# The covered steps named in the explanation of a mitigation
+MITIGATION_NAMED = 3
+# A mitigation is targeted if its few most probable covered steps give most of its score
+TARGETED_TOP = 5
+TARGETED_SHARE = 0.8
 
 
 def _percent(value: float) -> str:
@@ -58,12 +61,7 @@ def _list(items: Sequence[str]) -> str:
 def explain_candidate(candidate: Candidate, evidence: CandidateEvidence) -> str:
     """A short paragraph: the estimate, where it comes from (largest share first) and
     why the candidate counts as a next or a probably missed step."""
-    lift = (
-        f", {candidate.lift:.1f}× its usual frequency among known attackers"
-        if candidate.lift > 0  # no known attacker has it: there is no average to compare to
-        else ""
-    )
-    sentences = [f"Estimated probability {_percent(candidate.probability)}{lift}."]
+    sentences = [_estimate_sentence(candidate)]
 
     shares = candidate.contributions
     total = shares.similar + shares.cooccurrence + shares.sequence
@@ -100,6 +98,34 @@ def explain_candidate(candidate: Candidate, evidence: CandidateEvidence) -> str:
     return " ".join(sentences)
 
 
+# How specific a candidate is to this incident, by its lift. The same bands label the
+# "Specific to this case" column of the UI (frontend/src/format.ts, specificity): change
+# them together.
+HIGHLY_SPECIFIC = 2.0
+SOMEWHAT_SPECIFIC = 1.25
+GENERIC = 0.8
+
+
+def _estimate_sentence(candidate: Candidate) -> str:
+    """The estimate compared with the technique's usual frequency among known attackers.
+
+    Both numbers are written out instead of their ratio (the lift), so that the reader
+    sees what is compared, and every band says the same thing: where the estimate stands
+    relative to the usual frequency. The closing words are the UI's label for the band.
+    """
+    estimate = f"Estimated probability {_percent(candidate.probability)}"
+    if candidate.lift <= 0:  # no known attacker has it: there is no average to compare to
+        return f"{estimate}."
+    usual = f"its usual frequency among known attackers (about {_percent(candidate.probability / candidate.lift)})"
+    if candidate.lift >= HIGHLY_SPECIFIC:
+        return f"{estimate}, far above {usual}: highly specific to this case."
+    if candidate.lift >= SOMEWHAT_SPECIFIC:
+        return f"{estimate}, above {usual}: somewhat specific to this case."
+    if candidate.lift >= GENERIC:
+        return f"{estimate}, close to {usual}: a generic step."
+    return f"{estimate}, below {usual}: atypical for this case."
+
+
 def _similar_detail(evidence: CandidateEvidence) -> str:
     if evidence.neighbours and evidence.closest:
         # "Use it" includes their software (weight 0.25), as in the profiles
@@ -126,46 +152,63 @@ def _sequence_detail(evidence: CandidateEvidence) -> str:
 
 
 def explain_mitigation(coverage: float, evidence: MitigationEvidence) -> str:
-    """A short paragraph: what the coverage adds up from (the most probable covered
-    candidates by name, the rest summed up) and how it relates to the listed steps."""
+    """Why the mitigation is suggested for this incident, for the analyst: which likely
+    steps of the attack it counters, whether they are still ahead (to prevent) or probably
+    happened already (to check), and whether it is a targeted or a broad measure.
+
+    The score itself (the sum of the covered probabilities) is not explained here: the
+    UI shows it as the expected number of steps the mitigation stops.
+    """
     blocked = evidence.blocked
     if not blocked:
         return ""
+    single = len(blocked) == 1
     named = [f"{label} ({_percent(p)})" for label, p in blocked[:MITIGATION_NAMED]]
-    expected = f"Expected to block {coverage:.1f} of the likely steps"
-    if len(blocked) == 1:
-        sentences = [f"{expected}: the probability of the one candidate it mitigates, {named[0]}."]
-    elif len(blocked) <= MITIGATION_NAMED:
-        sentences = [
-            f"{expected}: the sum of the probabilities of the {len(blocked)} candidates it mitigates, "
-            f"{_list(named)}."
-        ]
+    top = sum(p for _, p in blocked[:TARGETED_TOP])
+    targeted = coverage <= 0 or top / coverage >= TARGETED_SHARE
+
+    if single:
+        sentences = [f"It counters one likely step of this attack: {named[0]}."]
+    elif targeted:
+        more = len(blocked) - len(named)
+        steps = f"{', '.join(named)} and {more} more" if more else _list(named)
+        sentences = [f"It counters some of the most likely steps of this attack: {steps}."]
     else:
-        top = sum(p for _, p in blocked[:MITIGATION_NAMED])
-        rest = blocked[MITIGATION_NAMED:]
-        largest_rest = rest[0][1]  # most probable first
-        bound = "each under 1%" if largest_rest < 0.01 else f"none of them above {_percent(largest_rest)}"
-        sentences = [
-            f"{expected}: the sum of the probabilities of the {len(blocked)} candidates it mitigates.",
-            f"The {MITIGATION_NAMED} most probable give {top:.1f} of this "
-            f"({_percent(top / coverage) if coverage > 0 else '0%'}): {_list(named)}.",
-            f"The other {len(rest)} add {coverage - top:.1f} together, {bound}.",
-        ]
+        sentences = [f"It counters {len(blocked)} possible steps of this attack, among them {_list(named)}."]
 
-    def among(count: int, listed: int, steps: str) -> str:
-        return f"{count} of them {'is' if count == 1 else 'are'} among the {listed} most probable {steps}"
+    def subject(count: int) -> str:
+        return "It" if single else f"{count} of them"
 
+    def pronoun(count: int) -> str:
+        return "it" if count == 1 else "they"
+
+    ahead = "is a likely next step" if evidence.in_next == 1 else "are likely next steps"
     if evidence.in_next and evidence.in_missed:
         sentences.append(
-            f"{among(evidence.in_next, evidence.next_listed, 'next steps')} and {evidence.in_missed} "
-            f"among the {evidence.missed_listed} most probable missed ones."
+            f"{subject(evidence.in_next)} {ahead} it can still prevent, and {evidence.in_missed} probably "
+            f"happened already: worth checking whether {pronoun(evidence.in_missed)} did."
         )
     elif evidence.in_next:
-        sentences.append(f"{among(evidence.in_next, evidence.next_listed, 'next steps')}.")
+        sentences.append(f"{subject(evidence.in_next)} {ahead} it can still prevent.")
     elif evidence.in_missed:
-        sentences.append(f"{among(evidence.in_missed, evidence.missed_listed, 'missed steps')}.")
+        sentences.append(
+            f"{subject(evidence.in_missed)} probably happened already: worth checking whether "
+            f"{pronoun(evidence.in_missed)} did."
+        )
     else:
-        sentences.append("None of them is among the listed next or probably missed steps.")
+        sentences.append(
+            "It is not among the listed next or probably missed steps."
+            if single
+            else "None of them is among the listed next or probably missed steps."
+        )
+
+    if not single:
+        if not targeted:
+            sentences.append("A broad measure: it helps against many less likely steps at once rather than a few specific ones.")
+        elif len(blocked) <= TARGETED_TOP:
+            sentences.append("A targeted measure: all of its effect comes from these steps.")
+        else:
+            sentences.append("A targeted measure: almost all of its effect comes from these few steps.")
     return " ".join(sentences)
 
 

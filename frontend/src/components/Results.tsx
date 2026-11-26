@@ -1,7 +1,7 @@
 import { Fragment, useState, type CSSProperties } from 'react'
 
 import { describeChange, freshIds, type AnalysisChange } from '../changes'
-import { formatCoverage, formatLift, formatProbability, formatSupport } from '../format'
+import { formatCoverage, formatProbability, formatSupport, specificity, specificityTitle } from '../format'
 import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, MitigationScore, Tactic } from '../types'
 import { ApplyCard } from './ApplyCard'
@@ -101,7 +101,12 @@ function DefencePoints({ mitigations }: { mitigations: MitigationScore[] }) {
             <li key={m.id} className={index < CRITICAL_POINTS ? 'critical' : ''}>
               <div>
                 <span className="tid">{m.id}</span> <strong>{m.name}</strong>
-                <span className="muted small"> – coverage {formatCoverage(m.coverage)}</span>
+                <span
+                  className="muted small"
+                  title="How many of the likely steps (next and probably missed) it is expected to stop: the sum of their probabilities"
+                >
+                  {' '}– expected to stop {formatCoverage(m.coverage)} likely steps
+                </span>
               </div>
               {m.explanation ? (
                 <p className="explanation-text small" lang="en">
@@ -147,7 +152,9 @@ function CandidateTable({
               <tr>
                 <th>Technique</th>
                 <th>Probability</th>
-                <th title="How many times more likely in this case than on average">Lift</th>
+                <th title="Probability says how likely a step is; this says how typical it is of this incident compared with known attackers in general. A generic step (e.g. PowerShell) can be likely yet tell little about this attacker.">
+                  Specific to this case
+                </th>
                 <th>Supported by</th>
               </tr>
             </thead>
@@ -171,7 +178,9 @@ function CandidateTable({
                       {formatProbability(c.probability)}
                     </div>
                   </td>
-                  <td className={c.lift >= 1.5 ? 'distinctive' : ''}>{formatLift(c.lift)}</td>
+                  <td className={specificity(c.lift).distinctive ? 'distinctive' : ''} title={specificityTitle(c.lift)}>
+                    {specificity(c.lift).label}
+                  </td>
                   <td className="small">{formatSupport(c.supporting_patterns.map((p) => p.name))}</td>
                 </tr>
                 {open === c.technique_id && (

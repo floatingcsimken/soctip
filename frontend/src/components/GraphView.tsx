@@ -1,8 +1,8 @@
 import cytoscape from 'cytoscape'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { formatLift, formatProbability, formatSupport } from '../format'
-import { buildGraph } from '../graph'
+import { formatProbability, formatSupport, specificity, specificityTitle } from '../format'
+import { buildGraph, nextSelection } from '../graph'
 import type { AnalyzeResponse, Tactic } from '../types'
 import { CandidateDetails, CollapsedAttackText } from './AttackText'
 
@@ -17,6 +17,7 @@ const NO_FRESH = new Set<string>()
 
 export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
   const container = useRef<HTMLDivElement>(null)
+  const graph = useRef<cytoscape.Core | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const nodes = useMemo(() => buildGraph(analysis, tactics), [analysis, tactics])
 
@@ -39,6 +40,8 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
       })),
       layout: { name: 'preset' },
       autoungrabify: true,
+      // The selection is React state (a second click closes it), drawn with the "chosen" class
+      autounselectify: true,
       boxSelectionEnabled: false,
       minZoom: 0.3,
       maxZoom: 2.5,
@@ -97,16 +100,31 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
           selector: 'node[fresh = 1]',
           style: { 'border-width': 4, 'border-style': 'solid', 'border-color': color('--fresh') },
         },
-        { selector: 'node:selected', style: { 'border-width': 3, 'border-color': color('--accent') } },
+        { selector: 'node.chosen', style: { 'border-width': 3, 'border-style': 'solid', 'border-color': color('--accent') } },
       ],
     })
-    cy.on('tap', 'node[kind != "tactic"]', (event) => setSelected(event.target.id()))
+    cy.on('tap', 'node[kind != "tactic"]', (event) => {
+      const id: string = event.target.id()
+      setSelected((current) => nextSelection(current, id))
+    })
     cy.on('tap', (event) => {
-      if (event.target === cy) setSelected(null)
+      if (event.target === cy) setSelected((current) => nextSelection(current, null))
     })
     cy.fit(undefined, 30)
-    return () => cy.destroy()
+    graph.current = cy
+    return () => {
+      graph.current = null
+      cy.destroy()
+    }
   }, [nodes, fresh])
+
+  // Also after the graph is rebuilt, so the ring stays on the node whose details are shown
+  useEffect(() => {
+    const cy = graph.current
+    if (!cy) return
+    cy.nodes().removeClass('chosen')
+    if (selected) cy.getElementById(selected).addClass('chosen')
+  }, [selected, nodes, fresh])
 
   return (
     <section className="card">
@@ -141,7 +159,8 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
           </h3>
           <p className="small">
             {candidate.phase === 'next' ? 'Likely next step' : 'Probably happened, not observed'} ·
-            probability {formatProbability(candidate.probability)} · lift {formatLift(candidate.lift)}
+            probability {formatProbability(candidate.probability)} ·{' '}
+            <span title={specificityTitle(candidate.lift)}>{specificity(candidate.lift).phrase}</span>
           </p>
           {candidate.supporting_patterns.length > 0 && (
             <p className="small muted">

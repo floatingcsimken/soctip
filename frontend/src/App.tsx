@@ -11,18 +11,15 @@ import type { ExtractionNotes } from './components/ObservedList'
 
 const ANALYZE_DEBOUNCE_MS = 300
 
+const NO_NOTES: ExtractionNotes = { truncated: false, tacticTags: [], unknownTags: [], language: null }
+
 export default function App() {
   const [observed, setObserved] = useState<Observed[]>([])
   const [suggestions, setSuggestions] = useState<ExtractedTechnique[]>([])
   const [behaviors, setBehaviors] = useState<string[]>([])
   const [llmUsed, setLlmUsed] = useState<boolean | null>(null)
   const [translation, setTranslation] = useState('')
-  const [notes, setNotes] = useState<ExtractionNotes>({
-    truncated: false,
-    tacticTags: [],
-    unknownTags: [],
-    language: null,
-  })
+  const [notes, setNotes] = useState<ExtractionNotes>(NO_NOTES)
   const [tactics, setTactics] = useState<Tactic[]>([])
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
@@ -31,6 +28,10 @@ export default function App() {
   // this an edit would leave no visible trace
   const [change, setChange] = useState<AnalysisChange | null>(null)
   const shown = useRef<Shown | null>(null)
+  // A new incident remounts the input and the result sections, so that their own state
+  // (text, tags, a running extraction, pages, open rows, the selected node) starts over too
+  const [session, setSession] = useState(0)
+  const [hasInput, setHasInput] = useState(false)
 
   useEffect(() => {
     api.tactics().then(setTactics).catch(() => setTactics([]))
@@ -85,18 +86,40 @@ export default function App() {
     })
   }
 
+  function newIncident() {
+    const work = hasInput || observed.length > 0
+    if (work && !window.confirm('Start a new incident? The current input and results will be cleared.')) return
+    setObserved([])
+    setSuggestions([])
+    setBehaviors([])
+    setTranslation('')
+    setLlmUsed(null)
+    setNotes(NO_NOTES)
+    setAnalysis(null)
+    setAnalysisError(null)
+    setChange(null)
+    shown.current = null
+    setHasInput(false)
+    setSession((s) => s + 1) // also stops a running extraction (the input unmounts)
+  }
+
   return (
     <div className="app">
-      <header>
-        <h1>SOC TIP</h1>
-        <p className="muted">
-          Incident analysis based on MITRE ATT&amp;CK: what may have happened, what may come next, and where to defend.
-        </p>
+      <header className="app-header">
+        <div>
+          <h1>SOC TIP</h1>
+          <p className="muted">
+            Incident analysis based on MITRE ATT&amp;CK: what may have happened, what may come next, and where to defend.
+          </p>
+        </div>
+        <button type="button" className="secondary" onClick={newIncident}>
+          New incident
+        </button>
       </header>
       {/* One column, in the order of the work: every input step comes before the
           results, so the analyst goes through all of them on the way down */}
-      <main className="layout">
-        <IncidentInput tactics={tactics} onExtracted={handleExtracted} />
+      <main className="layout" key={session}>
+        <IncidentInput tactics={tactics} onExtracted={handleExtracted} onInputChange={setHasInput} />
         <ObservedList
           observed={observed}
           suggestions={suggestions}

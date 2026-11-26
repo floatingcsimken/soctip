@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatLift, formatProbability, formatSupport } from './format'
+import { formatLift, formatProbability, formatSupport, specificity, specificityTitle } from './format'
 import { addObserved, removeObserved, setConfidence } from './observed'
 import type { Observed } from './types'
 
@@ -35,6 +35,20 @@ describe('formatting', () => {
   it('uses Hungarian number format', () => {
     expect(formatProbability(0.543)).toBe('54%')
     expect(formatLift(2.14)).toBe('2.1×')
+  })
+
+  it('puts the lift into words, with the exact number in the tooltip', () => {
+    expect(specificity(4.2)).toEqual({ label: 'highly specific', phrase: 'highly specific to this case', distinctive: true })
+    expect(specificity(2).label).toBe('highly specific')
+    expect(specificity(1.99).label).toBe('somewhat specific')
+    expect(specificity(1.25).label).toBe('somewhat specific')
+    expect(specificity(1.24).label).toBe('generic')
+    expect(specificity(0.8).label).toBe('generic')
+    expect(specificity(0.79).label).toBe('atypical here')
+    expect(specificity(0).label).toBe('no baseline')
+    expect([1.5, 1, 0.5, 0].some((lift) => specificity(lift).distinctive)).toBe(false)
+    expect(specificityTitle(2.14)).toBe('2.1× its usual frequency among known attackers')
+    expect(specificityTitle(0)).toMatch(/no known attacker/i)
   })
 
   it('shortens long support lists', () => {

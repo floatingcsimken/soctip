@@ -83,7 +83,7 @@ export interface MitigationScore {
   coverage: number
   /** Most probable first. */
   covered_techniques: string[]
-  /** English paragraph: what the coverage adds up from. */
+  /** English paragraph for the analyst: why it is suggested here (the steps it counters). */
   explanation: string
   /** The most probable covered steps, how to apply the mitigation against each. */
   apply: ApplyStep[]

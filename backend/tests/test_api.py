@@ -62,7 +62,7 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     probabilities = [c["probability"] for c in body["next_steps"]]
     assert probabilities == sorted(probabilities, reverse=True)
     assert body["mitigations"][0]["id"] == "M1"
-    assert body["mitigations"][0]["explanation"].startswith("Expected to block")
+    assert body["mitigations"][0]["explanation"].startswith("It counters")
     [step] = body["mitigations"][0]["apply"]
     assert step["technique_id"] == "T3"
     assert step["guidance"] == "Turn three off."  # markup and citations removed

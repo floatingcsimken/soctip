@@ -11,12 +11,14 @@ import { TagPicker } from './TagPicker'
 interface Props {
   tactics: Tactic[]
   onExtracted: (result: ExtractResponse) => void
+  /** Whether there is text or a tag in the form (a new incident asks before clearing it). */
+  onInputChange?: (hasInput: boolean) => void
 }
 
 // The backend's limit (ExtractRequest.text): longer text is rejected, so it is not accepted here
 const MAX_TEXT_CHARS = 20_000
 
-export function IncidentInput({ tactics, onExtracted }: Props) {
+export function IncidentInput({ tactics, onExtracted, onInputChange }: Props) {
   const [text, setText] = useState('')
   const [tags, setTags] = useState<AlertTag[]>([])
   const [models, setModels] = useState<ModelOption[]>([])
@@ -39,6 +41,10 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
       })
       .catch(() => setModels([]))
   }, [])
+
+  useEffect(() => {
+    onInputChange?.(text.trim() !== '' || tags.length > 0)
+  }, [text, tags, onInputChange])
 
   // Leaving the page stops the extraction too: the backend notices the closed request
   useEffect(() => () => controller.current?.abort(), [])
@@ -71,6 +77,9 @@ export function IncidentInput({ tactics, onExtracted }: Props) {
           controller.current.signal,
         ),
       )
+      // The tags are now in the observed list, which is where they are edited or removed:
+      // kept here, they would look like a mirror of that list, which they are not
+      setTags([])
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) setError(describeError(e))
     } finally {

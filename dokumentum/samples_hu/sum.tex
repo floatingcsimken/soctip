@@ -1,24 +1,76 @@
 % !TEX root = ../elteikthesis_hu.tex
 \chapter{Összegzés}
 \label{ch:sum}
-% TERJEDELEM: kb. 2 oldal
+% TERJEDELEM: kb. 1--1,5 oldal (korábban 2). 2026-11-21: a kutatási kérdésekre adott
+% válaszok és a KK-táblázat az 5. fejezetből ide kerültek; az 5. fejezet a korlátokkal zárul.
+\todo[inline]{FEJEZET-BEVEZETŐ (2--3 mondat): mit készítettél egy mondatban (egy döntéstámogató eszközt, amely elemzői leírásból technikákat ismer fel, rangsorolja a következő és a kimaradt lépéseket, és mitigációkat javasol, mindezt indoklással), és min mérted (nyilvános adatokon, valós incidenseken). Ez az a rész, amelyet a bíráló a bevezető után elsőként olvas: számok nélkül is érthető legyen.}
+
+A rendszer egy döntéstámogató eszköz SOC-elemzőknek, amely egy elemzői leírásból ATT\&CK-technikákat ismer fel, 
+megbecsüli a támadás következő és kimaradt lépéseit és mitigációkat javasol. 
+A rendszert nyilvános adatokon értékeltem, az ATT\&CK-profilokon szimulált felosztással, illetve az Attack Flow 38 valós 
+sorrendű incidensen, angol és magyar leírással. 
+
 
 % =====================================================================
-\section{Az elért eredmények és tanulságok}
+\section{Válaszok a kutatási kérdésekre és tanulságok}
 \label{sec:sum:results}
 \label{sec:sum:lessons}
-% kb. 1,25 oldal
-% - Mit készítettem, és mit mutattak a mérések (a kutatási kérdések mentén).
-% - Tanulságok (docs/megfontolasok.md alapján): erős alapvonal nélkül a javulás
-%   látszólagos; minden komponenst külön is mérni kell (F4); egyedi példák alapján nem
-%   szabad dönteni (F3); szivárgás; egy kicsi, sorrendet tartalmazó adathalmaz többet ér,
-%   mint egy nagy, sorrend nélküli.
+\label{sec:res:answers}
+% kb. 0,75--1 oldal
+\todo[inline]{6.1 (kb.\ 0,75--1 oldal). (A) VÁLASZOK: kérdésenként 1--2 mondat, SZAVAKKAL és szakaszhivatkozással; 
+számot csak a legfontosabbat (a részletek az 5.\ fejezetben vannak). A KK-k szövege az 1.\ fejezetben
+ (\ref{sec:intro:goals}) a mérvadó, a válaszokat ahhoz igazítsd. KK1: valós incidenseken csak a sorrend-modellel
+  mutatható ki javulás a popularitáshoz képest (relatíve +49\%), az abszolút pontosság a feladat nehézsége miatt 
+  alacsony (\ref{sec:res:sequence}). KK2: a kicsi, sorrendes adathalmaz többet ad, mint a nagy mintatár bővítése
+  (\ref{sec:res:size}). KK3: a lokális kis modellel a helyes technika a magyar esetek kb.\ kétharmadában látható
+   az elemzőnek; a felhős modellek többet találnak, de 60 eseten nem szignifikánsan; ide jön az F12 válasza is 
+   (kell-e a felhős modellnek a keresés) (\ref{sec:res:extraction}). KK4: igen, a javasolt mitigációk szignifikánsan 
+   többet fednek le a folytatásból, mint egy statikus lista (\ref{sec:res:mitigation}). A táblázat zárja a választ;
+    a szövegben egy mondat hivatkozzon rá. (B) TANULSÁGOK, 2--3 pont (docs/megfontolasok.md): erős alapvonal nélkül 
+	a javulás látszólagos (a popularitás); minden komponenst külön is mérni kell, nem csak a teljes folyamatot (F4:
+	 a fordítás eltakarta a keresés gyengeségét); egy kicsi, sorrendet tartalmazó adathalmaz többet ér, mint egy 
+	 nagy, sorrend nélküli. Ha kell a hely, a szivárgás és az \enquote{egyedi példák alapján nem szabad dönteni} 
+	 (F3) elhagyható.}
+
+A fő kérdéshez, a \enquote{mi jön ezután}-hoz az időrenddel rendelkező adat volt a döntő, nem a sorrend nélküli adat 
+mennyisége. 
+A rendszer kis lokális modellel is használható, 
+\Az{\ref{tab:sum:answers}}.~táblázatban láthatóak a válaszok a kutatási kérdésekre szakaszhivatkozásokkal.
+
+\begin{table}[htbp]
+	\centering
+	\caption{A kutatási kérdések és a rájuk adott válaszok összefoglalása}
+	\label{tab:sum:answers}
+	\small
+	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{9.4cm}|c|}
+		\hline
+		\textbf{Kérdés} & \textbf{Válasz röviden} & \textbf{Szakasz} \\
+		\hline
+		KK1 & Valós incidenseken csak a sorrend-modellel mutatható ki javulás a popularitáshoz képest (P@10 0,161, relatíve +49\%), az abszolút érték a feladat nehézsége miatt alacsony & \ref{sec:res:sequence} \\
+		KK2 & A 38 sorrendes incidens többet ad, mint a mintatár bővítése: a sorrend-modell a pontbecslések szerint 10\%-os mintatárral is a teljes mintatárral futó hibrid modell felett marad & \ref{sec:res:size} \\
+		KK3 & A lokális modellel a helyes technika a magyar esetek kb.\ 45\%-ában kiválasztott, kb.\ 65\%-ában látható; a kis modellnek a keresés feltétel (fejből egy azonosítót sem talál el); a felhős modellek előnye 60 eseten nem szignifikáns & \ref{sec:res:extraction} \\
+		KK4 & Igen: a javasolt top 5 mitigáció a folytatás 58\%-át fedi le, a statikus lista 46\%-át, kimutathatóan; a nyereség a pontozásból jön & \ref{sec:res:mitigation} \\
+		\hline
+	\end{tabular}
+\end{table}
+
+A popularitás alapvonalhoz mérve derült ki, hogy a sorrend nélküli modellek valós incidenseken nem bizonyíthatóan jobbak. 
+
 
 % =====================================================================
 \section{Továbbfejlesztési lehetőségek}
 \label{sec:sum:future}
-% kb. 0,75 oldal, felsorolás
-% - Fordított irányú sorrend-modell (P_before) a kimaradt lépésekhez.
-% - Nagyobb valós incidens-korpusz, saját SOC-adatok.
-% - Chat-alapú utókérdezés (B2), SIEM-integráció.
-% - Domain-specifikus embedding / finomhangolt kiválasztó modell.
+% kb. fél oldal, felsorolás
+\todo[inline]{6.2 (kb.\ fél oldal), felsorolás, pontonként egy mondat arról, MIÉRT lenne hasznos (melyik korláthoz vagy eredményhez kapcsolódik). Javaslatok: fordított irányú sorrend-modell a kimaradt lépésekhez (most a szétválasztás a taktika-sorrenden alapul, 4.3.4); nagyobb valós incidens-korpusz vagy saját SOC-adatok (a 38 incidens a fő korlát, 5.3); mérés valódi magyar elemzői szövegeken (a magyar készlet fordítás); a környezet (platform) megadása olyan mérőkészlettel, amelyen a hatása mérhető; chat-alapú utókérdezés és SIEM-integráció; doménspecifikus embedding vagy finomhangolt kiválasztó modell (a keresés a szűk keresztmetszet, 5.2.3). Csak azt írd be, amit meg is tudsz indokolni egy mondatban.}
+
+A rendszer továbbfejlesztési lehetőségei a következők:
+\begin{itemize}
+	\item \textbf{Nagyobb valós incidens-korpusz:} a 38 incidens a fő korlát, több incidens biztosabb következtetéseket hozna 
+	és több adatot a sorrend-modellnek.
+	\item \textbf{Mérés valódi magyar elemzői szövegeken:} a magyar készlet jelenleg gépi fordítás, valódi magyar szöveg 
+	használatával kiderülne, hogy a rendszer tudja-e kezelni a sietős, pontatlan magyar leírásokat.
+	%\item \textbf{Doménspecifikus vagy finomhangolt embedding:} a keresés a szűk keresztmetszet a technikafelismerésnél 
+	\todo{előző h lesz jó}
+	\item \textbf{Fordított irányú sorrend-modell a kimaradt lépésekhez:} a következő és kimaradt lépések a
+	taktika-sorrend alapján vannak szétválasztva, amely nem idővonal, így a kimaradt lépéseket tényleges adatból döntené el.
+\end{itemize}

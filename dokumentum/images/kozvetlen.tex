@@ -1,0 +1,28 @@
+% Közvetlen kérdezés és a "keresd meg, aztán válassz" folyamat (F12).
+% Forrás: backend/evaluation/results/extraction_full_f12_*.csv és extraction_full_f10_*_hu60
+% (a felhős magyar folyamat), p: evaluation.compare_runs (egzakt McNemar, pontos találat).
+% Beillesztés: \input{images/kozvetlen.tex}
+\begin{table}[htbp]
+	\centering
+	\caption{Közvetlen kérdezés (a modell fejből adja meg az azonosítókat) és a
+		\enquote{keresd meg, aztán válassz} folyamat, nyelvenként 60 eseten (F12). A cellák a pontos
+		találatok száma; $p$: egzakt McNemar-teszt a közvetlen kérdezés és a folyamat között, ugyanazzal
+		a modellel. Az utolsó oszlop a közvetlen kérdezésben megnevezett azonosítók közül a nem létezők
+		és a visszavontak aránya, a két nyelven együtt (15/104, 6/252, illetve 3/183). \textsuperscript{*}A felhős magyar folyamat az F10
+		futásából való (ugyanaz a 60 eset, korábbi időpont; a felhős futások nem teljesen
+		determinisztikusak).}
+	\label{tab:res:direct}
+	\footnotesize
+	\setlength{\tabcolsep}{2pt}
+	\begin{tabular}{|l|c|c|c|c|c|c|c|}
+		\hline
+		\multirow{2}{*}{\textbf{Modell}} & \multicolumn{3}{c|}{\textbf{Angol}} & \multicolumn{3}{c|}{\textbf{Magyar}} & \textbf{Érvénytelen} \\
+		\cline{2-7}
+		 & \textbf{Közvetlen} & \textbf{Folyamat} & $p$ & \textbf{Közvetlen} & \textbf{Folyamat} & $p$ & \textbf{azonosító} \\
+		\hline
+		\texttt{qwen3:4b}, lokális & 0 & \textbf{31} & $<$0,001 & 0 & \textbf{27} & $<$0,001 & 14\% \\
+		Claude Sonnet 5.5 & \textbf{45} & 37 & 0,039 & \textbf{43} & 34\textsuperscript{*} & 0,012 & 2,4\% \\
+		Gemini 3.8 Flash & \textbf{41} & 33 & 0,057 & \textbf{39} & 33\textsuperscript{*} & 0,15 & 1,6\% \\
+		\hline
+	\end{tabular}
+\end{table}

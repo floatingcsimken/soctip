@@ -2,51 +2,38 @@
 \chapter{Irodalmi áttekintés}
 \label{ch:literature}
 
+Egy támadás nem egyetlen lépésből áll, hanem egymást követő lépések láncolatából. A támadónak minden 
+lépésnél sikerrel kell járnia, míg a védekező félnek 
+elég egy helyen megszakítani ezt a láncot, és a támadás nem tud továbblépni~\cite{hutchins2011killchain}. 
+Ahhoz, hogy a védekező fél még időben közbe tudjon lépni, tudnia kell, merre halad a lánc, vagyis 
+mi lehet a támadó következő lépése. A támadó viselkedéseit a kiberfenyegetettségi hírszerzés (Cyber Threat Intelligence, CTI) 
+folyamat gyűjti. A következő lépések mellett azt is ki kell olvasni a riasztásból és az elemző 
+saját leírásából, hogy hol tart épp a támadás, ebben a nyelvi modellek segíthenek. 
 
-A kibervédelem egyik alapvető jellemzője az, hogy a támadónak elég egyszer 
-sikerrel járnia, míg a védekező félnek minden lehetséges támadási pontot 
-kell védenie. Ezt nevezik a védekező dilemmájának (\emph{defender's dilemma}). 
-A támadók a mesterséges intelligencia segítségével nagy előnyhöz jutottak a 
-védekezőkkel szemben. Több támadást tudnak indítani 
-olcsóbban\todo{forrás}, ezáltal megnehezítve a reaktív, incidensek utáni védekezést. 
-A sok olcsó próbálkozás miatt a védekező fél még kevésbé tud mindent egyformán védeni, 
-ezért priorizálnia kell. 
-
-Ehhez a támadás menetét érdemes vizsgálni, amely lépések láncolatából áll. 
-A támadónak minden lépésnél sikerrel kell járnia, 
-míg a védekező félnek elég egyetlen lépésnél megszakítania ezt a láncot. 
-Ezt nevezik a betolakodó dilemmájának (\emph{intruder's dilemma})\todo{forrás}. 
-A védekező félnek tudnia kell, merre halad a lánc, hogy fel tudjon lépni ellene.
-A lánc előrejelzéséhez szükséges a támadók viselkedésének és mintázatainak ismerete.
-Ezt a tudást a CTI (\emph{Cyber Threat Intelligence}) folyamat segít megszerezni.
-
-Ebben a fejezetben ismertetem a CTI fogalmát, majd a keretrendszereket, amelyek
-a CTI-adatok feldolgozásában és értelmezésében segítenek.
-Ezek után bemutatom a már létező előrejelző és szövegfeldolgozó módszereket, illetve
-a tudásgráfokat, majd megmutatom, hol hiányos a meglévő irodalom.
-\todo[inline]{ELEMZÉS -- a fejezet egésze (cél: kb. 7 oldal; most a 2.1--2.2 kb. 5--6 oldal, a 2.3--2.5 még üres). A bevezető jó: a két dilemma (a védekezőé és a betolakodóé) erős motiváció, és a betolakodó dilemmája egyenesen a Kill Chainhez (2.2.1) és a rendszer céljához vezet (a láncot egy ponton elég megszakítani, ehhez tudni kell, merre halad). Ezt a kapcsolatot a 2.2.1-ben mondd is ki. Az utolsó bekezdés sorrendje a 2.3 összevonása után: CTI $\rightarrow$ keretrendszerek $\rightarrow$ előrejelzés és tudásgráfok $\rightarrow$ nyelvi modellek $\rightarrow$ a rés. A \enquote{MI miatt olcsóbb a támadás} állításhoz mindenképp forrás kell (pl.\ az ENISA Threat Landscape vagy egy nagy biztonsági cég éves jelentése) -- ez a bíráló első kérdése lehet. Egy fontos szabály az egész fejezetre: csak azt tárgyald, amire a rendszer épül, vagy ami a döntéseit indokolja (CLAUDE.md); minden szakasz végén legyen egy mondat, hogy ez mit jelent a te rendszeredre nézve.}
+Ebben a fejezetben ismertetem a CTI-t ({\ref{sec:lit:cti}}.~szakasz), \az{\ref{sec:lit:frameworks}}.~szakaszban 
+a keretrendszereket és tudásbázisokat mutatom be, amelyek ezt a tudást géppel feldolgozható formában rögzítik, illetve 
+\az{\ref{sec:lit:prediction}}.~szakaszban a következő lépés előrejelzésének a meglévő módszereit ismertetem. 
+Ezután \az{\ref{sec:lit:nlp}}.~szakaszban bemutatom a szövegből való technikafelismerést nyelvi modellekkel, végül 
+pedig a kutatási rést ({\ref{sec:lit:gap}}.~szakasz). 
 
 
 % =====================================================================
 \section{Kiberfenyegetettségi hírszerzés}
 \label{sec:lit:cti}
-\todo[inline]{ELEMZÉS -- 2.1 (most kb. 4 oldal két táblázattal és két ábrával; cél: kb. 2,5 oldal). A szakasz dolga egyetlen gondolatmenet: a CTI a nyers adatból döntést lehetővé tevő tudást csinál (adat $\rightarrow$ információ $\rightarrow$ hírszerzés), és ennek a legtartósabb, legértékesebb szintje a támadói viselkedés (TTP), nem az IoC. A rendszered pontosan ezen a szinten dolgozik. MARADJON: a definíció; az adat--információ--hírszerzés táblázat (nagyon jó, a futó Kerberoasting-példával köti a rendszeredhez); a fájdalom piramisa (ez a fő érv a TTP mellett). MEHET vagy RÖVIDÜLJÖN: (1) az életciklus-ábra $\rightarrow$ egy mondat (\enquote{a CTI ciklikus folyamat: tervezés, gyűjtés, feldolgozás, elemzés, terjesztés, visszacsatolás; a rendszer a feldolgozást és az elemzést támogatja}), mert a ciklus többi lépésével a dolgozat nem foglalkozik; (2) a belső és külső források bekezdése (a rendszer csak nyilvános tudásbázist használ, ez a 3. fejezetben úgyis kiderül); (3) a négyszintű táblázat: a négy szint egy-egy mondatban is elmondható, és az \enquote{élettartam} gondolatát a piramis jobban mutatja -- vagy a táblázat marad, és akkor a szöveges bekezdések rövidülnek. JAVÍTANDÓ: a 40. sor körüli mondat (\enquote{\ldots akkor \emph{hírszerzésnek} nevezhetjük}) nyelvtanilag szétesik, ezért van rajta a fix-todo: bontsd két mondatra. A \enquote{hírszerzés} szó a magyar szakirodalomban a \emph{intelligence} szokásos fordítása, maradhat.}
 
-A CTI két dolgot jelent: egyrészt kiberfenyegetettségi hírszerzési (\emph{Cyber Threat Intelligence}) 
+A CTI két dolgot jelent: egyrészt kiberfenyegetettségi hírszerzési 
 folyamatot, amelynek során különböző kiberfenyegetésekkel, 
 támadókkal vagy módszerekkel kapcsolatos adatokat gyűjtünk össze és 
-bizonyítékon alapuló, cselekvésre váltható tudássá alakítunk\todo{forrás definícióhoz}, 
-másrészt magát az eredményt is jelenti, amelyet a folyamat során állítunk elő\todo{forrás}. 
+bizonyítékon alapuló, cselekvésre váltható tudássá alakítunk,
+másrészt magát az eredményt is jelenti, amelyet a folyamat során állítunk elő~\cite{tounsi2018survey}. 
 A CTI kiindulópontja a nyers \emph{adat}, egy megfigyelés, például egy naplóbejegyzés. 
-Az adat feldolgozás után \emph{információvá} válik, amely leírja a történést, 
-összevetve a kontextussal, a támadókkal kapcsolatos információnkkal, akkor \todo{fix}
-\emph{hírszerzésnek} nevezhetjük, amely döntéseket tesz lehetővé
-(\ref{tab:lit:cti:levels}.~táblázat). A hírszerzés során nem az információ mennyisége a
-fontos, hanem az, hogy döntéseket tesz lehetővé.
+Az adat feldolgozás után \emph{információvá} válik, amely leírja a történteket, 
+és ha ezt összevetjük a kontextussal, \emph{hírszerzés} lesz belőle, 
+amely döntéseket tesz lehetővé (\ref{tab:lit:cti:levels}.~táblázat). 
 
 \begin{table}[htbp]
 	\centering
-	\caption{Az adat, az információ és a hírszerzés különbsége egy példán (Kerberoasting)}
+	\caption{Az adat, az információ és a hírszerzés különbsége egy példán (Kerberoasting)~\cite{mitre2026t1558003}. A technika és a csoportok az ATT\&CK-ból valók~\ref{sec:lit:attack}}
 	\label{tab:lit:cti:levels}
 	\small
 	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{8.0cm}|>{\raggedright\arraybackslash}p{2.4cm}|}
@@ -57,119 +44,41 @@ fontos, hanem az, hogy döntéseket tesz lehetővé.
 		\hline
 		Információ & Ez a Kerberoasting technika (T1558.003): a támadó a szolgáltatásjegyekből offline próbálja feltörni a szolgáltatásfiókok jelszavát. & Mi történt? \\
 		\hline
-		Hírszerzés & Ezt a technikát használó csoportoknál (pl.\ FIN7, Wizard Spider) ezután jellemzően oldalirányú mozgás következik a megszerzett fiókkal. Ezért a szolgáltatásfiókok jelszavát le kell cserélni, és figyelni kell a bejelentkezéseiket. & Mit tegyünk? \\
-		\hline
-	\end{tabular}
-\end{table}
-\todo[inline]{A táblázathoz forrás: az ATT\&CK T1558.003 oldala (a technika leírása, az azt használó csoportok, az észlelés és a mitigációk). Olvasd el, és a feliratba vagy a szövegbe tedd a hivatkozást.}
-
-A CTI egy ismétlődő folyamat, amelynek a lépései: tervezés, gyűjtés, feldolgozás, 
-elemzés, terjesztés, visszacsatolás (\ref{fig:lit:cti:cycle}.~ábra). A visszajelzéssel 
-pedig újrakezdődik a folyamat finomított tervezéssel. A rendszerem a
-feldolgozás és elemzés lépésében támogatja a hírszerzést.
-
-\begin{figure}[htbp]
-	\centering
-	\begin{tikzpicture}[
-		phase/.style={draw, rounded corners, minimum width=2.9cm, minimum height=0.9cm, align=center, fill=white},
-		own/.style={phase, fill=gray!25, very thick},
-		arr/.style={->, >=latex, thick},
-	]
-		% Six steps on a circle, clockwise from the top
-		\foreach \id/\txt/\angle/\sty in {
-			plan/Tervezés/90/phase,
-			collect/Gyűjtés/30/phase,
-			process/Feldolgozás/-30/own,
-			analyse/Elemzés/-90/own,
-			share/Terjesztés/-150/phase,
-			feedback/Visszacsatolás/150/phase%
-		} {
-			\node[\sty] (\id) at (\angle:2.9cm) {\txt};
-		}
-		\draw[arr] (plan) to[bend left=18] (collect);
-		\draw[arr] (collect) to[bend left=18] (process);
-		\draw[arr] (process) to[bend left=18] (analyse);
-		\draw[arr] (analyse) to[bend left=18] (share);
-		\draw[arr] (share) to[bend left=18] (feedback);
-		\draw[arr] (feedback) to[bend left=18] (plan);
-		\node[align=center, font=\bfseries] at (0,0) {CTI\\életciklus};
-	\end{tikzpicture}
-	\caption{A CTI életciklusa. Szürkével a rendszerem által támogatott lépések.}
-	\label{fig:lit:cti:cycle}
-\end{figure}
-\todo[inline]{Az ábrához is kell forrás a feliratban, ha egy konkrét forrás felosztását követi (pl.\ ,,\ldots{} alapján'').}
-
-\todo[inline]{RÖVIDÍTÉS: ez a bekezdés (források) kihagyható, lásd a szakasz elején. Ha mégis maradna, egy mondat legyen, és kösd a rendszerhez: az ATT\&CK és az Attack Flow nyílt külső forrás.}
-Az adatokat belső és külső forrásokból lehet beszerezni. Külső forrásnak számítanak az
-állami szervek, megosztó közösségek (\emph{Information Sharing and Analysis Center}, ISAC), 
-nyílt tudásbázisok (MITRE ATT\&CK) és kereskedelmi biztonsági 
-cégek, míg a szervezet saját adatai (pl. logok, korábbi incidensek) 
-adják a belső forrásokat. 
-
-A hírszerzés lehetőséget nyújt a vállalatoknak, kormányzati szerveknek 
-vagy más szervezeteknek, hogy jobban átlássák a számukra releváns támadási 
-mintázatokat és hatékonyabban védekezzenek ellenük. A vezetőségnek másfajta 
-adat kell, mint a biztonsági műveleti központ 
-(\emph{Security Operations Center}, SOC) elemzőjének, vagy incidenskezelőnek, 
-ezért a CTI-t típusokra szokás bontani (lásd a \ref{sec:lit:cti:types}. alfejezet).
-
-
-\subsection{A CTI szintjei}
-\label{sec:lit:cti:types}
-
-Különböző források máshogy csoportosítják a CTI-t, az általam választott forrás
-\todo{forrás} a következő négy csoportba osztja az adatokat: stratégiai, 
-operatív, taktikai és technikai.
-
-\begin{table}[htbp]
-	\centering
-	\caption{A CTI szintjei egy kitalált zsarolóvírusos csoport példáján}
-	\label{tab:lit:cti:tiers}
-	\small
-	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{2.1cm}|}
-		\hline
-		\textbf{Szint} & \textbf{Mit tudunk a csoportról?} & \textbf{Célközönség} & \textbf{Felhasználás} & \textbf{Élettartam} \\
-		\hline
-		Stratégiai & ,,Egyre több hazai egészségügyi intézményt támadnak, anyagi haszonért.'' & vezetés, CISO & kockázatértékelés, biztonsági beruházások & hónapok, évek \\
-		\hline
-		Operatív & ,,Jövő héten kampányt indítanak kórházak ellen, adathalász e-mailekkel.'' & incidenskezelők & felkészülés egy konkrét támadásra & napok, hetek \\
-		\hline
-		Taktikai & ,,Jelszót Kerberoastinggal szereznek, majd RDP-vel mozognak tovább.'' & SOC, detekciós mérnökök & viselkedésalapú detekciós szabályok & hónapok, évek \\
-		\hline
-		Technikai & ,,Erről az IP-címről támadnak, ez a kártevő hash-e.'' & gépek (SIEM, tűzfal) & automatikus blokkolás, riasztás & órák, napok \\
+		Hírszerzés & Ezt a technikát használó csoportok (pl.\ FIN7, Wizard Spider) az oldalirányú mozgás technikáit is használják. Ezért a szolgáltatásfiókok jelszavát le kell cserélni, és figyelni kell a bejelentkezéseiket. & Mit tegyünk? \\
 		\hline
 	\end{tabular}
 \end{table}
 
-Ahogy az a \ref{tab:lit:cti:tiers} táblázatban is látszik, lefelé haladva 
-konkrétabb információk lesznek, rövidebb élettartammal, ám ez alól kivételt 
-képez a taktikai szint, amely konkrétabb és mégis tartós.
+Az adatból úgy lesz információ, hogy a rendszerem felismeri a technikát a leírásból, ez a technikafelismerés folyamata. 
+Az információból pedig úgy lesz hírszerzés, hogy a rendszerem megbecsüli a következő lépéseket, és mitigációkat javasol ellenük. 
 
-Az IoC (\emph{Indicator of Compromise}) \todo{forrás a definícióhoz} 
-egy technikai nyom, amelyből kompromittálódásra, támadásra lehet 
-következtetni, erre példa lehet egy újra megjelenő IP-cím vagy egy domain. 
-A technikai információk automatikusan felhasználhatók védekezéshez 
+A CTI-tudás a konkrét nyomoktól a támadói viselkedésig terjed, és ezek máshogy segítik a védekezést.
+Az IoC (\emph{Indicator of Compromise}) 
+egy konkrét nyom, amelyből kompromittálódásra vagy támadásra lehet 
+következtetni~\cite{tounsi2018survey}. Ez jellemzően csak egy támadáshoz tartozik, 
+például egy IP-cím vagy egy domain. 
+Az IoC-k automatikusan felhasználhatók védekezéshez 
 emberi beavatkozás nélkül, viszont mivel a támadó számára 
-könnyű lecserélni (elég például egy új IP-címet használni), 
-hosszú távú védelmet nem ad az ismeretük.
+könnyű lecserélni őket, hosszú távú védelmet nem ad az ismeretük.
 
-A TTP (\emph{Tactics, Techniques and Procedures}), a taktikai adat a támadó 
-viselkedését ismerteti, amelyet nehezebb lecserélnie, mivel új módszert 
+Ezzel szemben a TTP (\emph{Tactics, Techniques and Procedures}) a támadó 
+viselkedését ismerteti, és visszatérhet különböző támadásoknál és csoportoknál. 
+A taktika a cél, amelyet a támadó el akar érni, a technika a mód, ahogy ezt 
+megteszi (például Kerberoasting), és az eljárás egy támadó konkrét 
+megvalósítása. A támadónak ezeket nehezebb lecserélnie, mivel új módszert 
 kell hozzá megtanulni, vagy új eszközt kell fejleszteni. Ezek ismerete 
 hosszabb távon nyújt segítséget potenciális támadások kivédésében. 
 
-A fájdalom piramisa (\emph{Pyramid of Pain}, \ref{fig:lit:cti:pyramid}. ábra) 
-\todo{forrás} jól körülírja ezt a helyzetet: minél 
+
+A fájdalom piramisa (\emph{Pyramid of Pain}, \ref{fig:lit:cti:pyramid}.~ábra) 
+jól összefoglalja ezt a helyzetet: minél 
 magasabb szinten észleli a védekező a támadót, annál nagyobb ,,fájdalmat'' 
-okozhat neki. Ezért érdemesebb a TTP-k ismeretére 
+okozhat neki~\cite{bianco2013pyramid}. Ezért érdemesebb a TTP-k ismeretére 
 építeni a védekezést, és nem csupán az IoC-re figyelni. 
 
-\todo[inline]{KIFEJTENDŐ: itt a TTP-t már használod, de a három betű jelentését (taktika = a támadó célja, technika = hogyan éri el, eljárás = egy konkrét támadó konkrét megvalósítása) csak a 2.2.2 mondja ki. Vagy itt definiáld egy mondatban, vagy hivatkozz előre a 2.2.2-re. Az \enquote{eljárás} (procedure) fogalmára a 3.6-ban az eljárás-példáknál építesz, ezért fontos.}
-Ráadásul az IoC-k jellemzően egy kampányhoz tartoznak,
-míg a TTP-k visszatérnek különböző támadásoknál, támadói csoportoknál, 
-ami lehetőséget nyújt a mintázatok keresésére.
-A rendszerem is erre épít. A hasonló támadók mintázataiból 
-ad előrejelzést. 
+A rendszerem a TTP-kre épít, mivel azok több támadásban is visszatérhetnek, 
+és így mintázatokat lehet felismerni bennük.
+
 
 \begin{figure}[htbp]
 	\centering
@@ -197,7 +106,7 @@ ad előrejelzést.
 		\draw[->, >=latex, thick] (-\halfbase-0.4,0) -- (-\halfbase-0.4,{6*\levelheight})
 			node[midway, left, align=right, font=\small] {a támadónak\\okozott\\,,fájdalom''};
 	\end{tikzpicture}
-	\caption{A fájdalom piramisa (\emph{Pyramid of Pain}) D.~Bianco (2013) alapján. Jobbra: mennyire nehéz a támadónak az adott jelet lecserélnie. Szürkével a szint, amelyen a rendszerem dolgozik.}
+	\caption{A fájdalom piramisa (\emph{Pyramid of Pain}) D.~Bianco (2013) alapján~\cite{bianco2013pyramid}. Jobbra: mennyire nehéz a támadónak az adott jelet lecserélnie. Szürkével a szint, amelyen a rendszerem dolgozik.}
 	\label{fig:lit:cti:pyramid}
 \end{figure}
 
@@ -213,73 +122,124 @@ Annak érdekében, hogy ezeket az adatokat hatékony és automatizált módon le
 A két formátum nem áll hierarchiában egymással, hanem kiegészítik egymást, és együtt adják a legnagyobb segítséget.
 
 A kiberbiztonságban keletkező nagy mennyiségű adat kezeléséhez fontos, hogy egységesen és érthetően lehessen feldolgozni őket, és kommunikálni róluk.
-\todo[inline]{ELEMZÉS -- a 2.2 bevezetője (most 4 bekezdés, kb. fél oldal; cél: 3--4 mondat). A gondolat jó (a jelentések szabad szövegek, a géppel feldolgozható közös nyelvhez szabványok kellenek), de a 4 bekezdés kétszer mondja el, és az utolsó általános. Javasolt felépítés, egy-egy mondatban: (1) a CTI forrásai szabad szövegű jelentések, géppel nehezen feldolgozhatók; (2) ezért kellenek közös fogalmi keretek és formátumok; (3) a négy, amelyre a rendszer épül, és mindegyik mit ad: a Cyber Kill Chain a támadás fázisait, az ATT\&CK a támadói viselkedés szókincsét, a STIX a gépi adatformátumot, az Attack Flow a lépések sorrendjét. Ez a felsorolás egyben térkép a négy alszakaszhoz. A \enquote{nem áll hierarchiában, kiegészítik egymást} mondat így feleslegessé válik.}
-
-\subsection{A Cyber Kill Chain}
-\label{sec:lit:killchain}
-\todo[inline]{ELŐLEKTORÁLÁS -- 2.2.1 (kb. fél oldal, esetleg egy kis ábra a 7 fázisról). MI KELL BELE: (1) Mi ez: a Lockheed Martin kutatóinak modellje (Hutchins, Cloppert és Amin, 2011: \emph{Intelligence-Driven Computer Network Defense Informed by Analysis of Adversary Campaigns and Intrusion Kill Chains}) -- a katonai \enquote{kill chain} fogalmát viszi át a hálózati behatolásokra. (2) A 7 fázis: felderítés (\emph{reconnaissance}), fegyverkezés (\emph{weaponization}), célba juttatás (\emph{delivery}), kihasználás (\emph{exploitation}), telepítés (\emph{installation}), vezérlés (\emph{command and control}), cselekvés a célon (\emph{actions on objectives}). (3) A fő gondolat: a támadónak minden fázison át kell jutnia, a védekezőnek elég egy láncszemet megszakítania -- ez a bevezetőben említett betolakodó dilemmája, mondd ki a kapcsolatot. (4) A kritikája: lineáris, a behatolás előtti, kártevő-központú fázisokra fókuszál, a bejutás utáni tevékenységet (oldalirányú mozgás, jogosultság-szerzés) egyetlen fázisba sűríti. Ezt finomítják az ATT\&CK taktikái (az Enterprise mátrixban a v20.0-ban 15 taktika), és ezt egyesíti a Unified Kill Chain is (Pols, 2017, 18 fázis) -- az utóbbi elég egy félmondatban. (5) Mit jelent a rendszerre: a taktikák sorrendje a támadás tipikus menetét írja le; a rendszer ezzel helyezi el a technikákat a gráfon (kill-chain nézet), és ezzel dönti el, hogy egy javaslat következő vagy elmulasztott lépés. DE: a 6. kísérlet szerint a sorrend nem idővonal, a valós incidensekben a fázisok keverednek -- ezért kell az Attack Flow (2.2.4). Ez a kapcsolat a legfontosabb mondat. FORRÁS: Hutchins et al.\ 2011 (Lockheed Martin white paper); Pols 2017 (Unified Kill Chain), ha említed. ELLENŐRIZD: a v20.0 taktikáinak számát az ATT\&CK oldalán (a 3. fejezet táblázatában 15 szerepel). KÉRDÉSEK, amelyekre utána válaszolni kell tudnod: Miért hasznos egy fázismodell a védekezőnek? Mi a különbség egy Kill Chain-fázis és egy ATT\&CK-taktika között? Miért nem használható a taktikák sorrendje idővonalként, és mit tesz emiatt a rendszered?}
-
-\input{images/killchain.tex}
-\todo[inline]{ÁBRA KÖRÜLÖTTE -- \az{\ref{fig:lit:killchain}}.~ábra (a kill chain hét fázisa). MIT MONDJ EL RÓLA: hivatkozz rá ott, ahol a hét fázist felsorolod; a felsorolás így rövidebb lehet, mert a nevek az ábrán vannak, a szövegben elég a fázisok LÉNYEGÉT elmondani (az első kettő a támadó saját oldalán történik, a 3--5. a bejutás, a 6--7. a bejutott támadó tevékenysége). Az ábra alján lévő zárójel a fő gondolat (a védekezőnek egy láncszem elég): mondd ki szövegben is, és kösd a bevezetőben említett betolakodó dilemmájához. A dolgozat szempontjából két dolgot érdemes kimondani: (1) a rendszer \enquote{következő} és \enquote{kimaradt} lépései ilyen fázis-sorrendre épülnek (4.3.4); (2) a valós támadások nem mindig lineárisak, és ez a 2.2.4 Attack Flow-ábráján látszik is -- ezzel előre is utalsz. FORRÁS: Hutchins, Cloppert és Amin (2011) a \texttt{.bib}-be, és a feliratban már szerepel a nevük; tedd mellé a \texttt{\textbackslash cite}-ot. TERJEDELEM: az ábra kb.\ 4 sor; ha a 2. fejezet túl hosszú lesz, ez az első, ami elhagyható.}
+\todo[inline]{ELEMZÉS -- a 2.2 bevezetője (most 4 bekezdés, kb. fél oldal; cél: 3--4 mondat). A gondolat jó (a jelentések szabad szövegek, a géppel feldolgozható közös nyelvhez szabványok kellenek), de a 4 bekezdés kétszer mondja el, és az utolsó általános. Javasolt felépítés, egy-egy mondatban: (1) a CTI forrásai szabad szövegű jelentések, géppel nehezen feldolgozhatók; (2) ezért kellenek közös fogalmi keretek és formátumok; (3) a három, amelyre a rendszer épül, és mindegyik mit ad: az ATT\&CK a támadói viselkedés szókincsét, a STIX a gépi adatformátumot, az Attack Flow a lépések sorrendjét. Ez a felsorolás egyben térkép a három alszakaszhoz. (A Cyber Kill Chain 2026-11-20 óta nem szerepel a dolgozatban.) A \enquote{nem áll hierarchiában, kiegészítik egymást} mondat így feleslegessé válik.}
 
 \subsection{MITRE ATT\&CK}
 \label{sec:lit:attack}
 
-A MITRE ATT\&CK egy ingyenes, globálisan elérhető tudásbázis, amely segít rendszerezni a támadók taktikáit, technikáit és eljárásait (tactics, techniques, procedures, TTP). A taktikák a támadók céljait reprezentálják, a technikák és altechnikák azok a módszerek, amelyekkel ezeket el tudják érni, az eljárások pedig konkrét példákat adnak arra, hogy bizonyos támadók hogyan alkalmazták ezeket a módszereket valós helyzetekben.
-
-Az ATT\&CK keretrendszer kiemelkedő szerepet játszik a támadói adatok strukturálásában és egységes leírásában. Kutatások is bizonyítják, hogy gyakorlati alkalmazása strukturáltabbá és hatékonyabbá teszi a szervezetek védekezési folyamatait \cite{strom2018mitre}.
-\todo[inline]{KIEGÉSZÍTENDŐ -- 2.2.2 (most 2 bekezdés; cél: kb. háromnegyed oldal). A két bekezdés jó alap; ami még kell: (1) Eredet: a MITRE (amerikai non-profit) 2013-ban kezdte, 2015 óta nyilvános; a \cite{strom2018mitre} leírja a tervezési elveit (valós, nyilvánosan dokumentált megfigyelésekből építkezik). (2) Szerkezet: mátrixok (Enterprise, Mobile, ICS); a mátrix oszlopai a taktikák, a cellák a technikák, alattuk az altechnikák (2020 óta). A technikákhoz kapcsolódnak a csoportok, a szoftverek, a kampányok és a mitigációk. (3) Az eljárás-példa (\emph{procedure example}): az a rövid szöveg, amely leírja, hogyan használta egy csoport vagy szoftver a technikát -- ezt a 3.6 használja, itt vezesd be. (4) Évente kétszer jelenik meg új kiadás; elavult és visszavont technikák (ez a 3.1.1-ben a szűrés oka -- itt elég egy félmondat). (5) Mire használják: a jelentések egységes leképezése, a detekciók lefedettségének mérése, a támadók emulálása. (6) Mit jelent a rendszerre: az ATT\&CK adja a közös szókincset (a technika-azonosítót), amelyen a felismerés, a mintatár és a rangsor osztozik. MIRE FIGYELJ: a v20.0 konkrét számai (706 technika stb.) és a STIX-fájl a 3.1-be valók, itt csak a fogalom. ELLENŐRIZD az évszámokat (2013, 2015, altechnikák 2020) az ATT\&CK oldalán vagy a \cite{strom2018mitre}-ben. KÉRDÉSEK: Mi a különbség taktika, technika és eljárás között? Miért viselkedés-alapú az ATT\&CK, és miért tartósabb ez az IoC-knél (2.1)? Honnan kerülnek adatok az ATT\&CK-ba, és ez milyen torzítást okoz (jelentési torzítás, 3.1.2)?}
+A MITRE ATT\&CK egy ingyenes, globálisan elérhető tudásbázis, amely segít rendszerezni a támadók taktikáit, 
+technikáit és eljárásait (tactics, techniques, procedures, TTP). A taktikák a támadók céljait reprezentálják, a 
+technikák és altechnikák azok a módszerek, amelyekkel ezeket el tudják érni, az eljárások pedig konkrét 
+példákat adnak arra, hogy bizonyos támadók hogyan alkalmazták ezeket a módszereket valós helyzetekben. 
+A taktikák rögzített sorrendben követik egymást a felderítéstől a hatásig, viszont ez csak nagyságrendben 
+követi egy tényleges támadás menetét, nem ad tényleges idővonalat. 
 
 \input{images/attack_szerkezet.tex}
-\todo[inline]{ÁBRA KÖRÜLÖTTE -- \az{\ref{fig:lit:attack}}.~ábra (az ATT\&CK szerkezete a Kerberoasting példáján). Az ábra a valódi ATT\&CK v20.0 adataiból készült: a T1558.003 Kerberoasting a T1558 altechnikája, a technika a Credential Access (TA0006) taktikába tartozik; használja pl.\ a FIN7, az Indrik Spider és a Wizard Spider csoport, valamint a Rubeus, az Impacket és az Empire szoftver; mitigációi a Password Policies, a Privileged Account Management és az Encrypt Sensitive Information. MIT MONDJ EL RÓLA: (1) a négy szintet (taktika = a cél, MIT akar elérni; technika és altechnika = a módszer, HOGYAN; eljárás = egy konkrét, megfigyelt használat leírása); (2) a technikához kapcsolódó három másik objektumot (csoport és szoftver \enquote{használja}, mitigáció \enquote{megfékezi}). Ez a négy dolog adja a rendszer alapanyagát: a csoportok és kampányok technikái lesznek a mintatár profiljai (3.4), a mitigációk a kritikus védekezési pontok (4.4), az eljárás-példák a keresési index (3.5). Ezt az összekötést mondd ki egy mondatban, mert ettől lesz a 2.2.2 a dolgozat része, nem általános ismertetés. MIÉRT EZ A PÉLDA: ugyanaz a Kerberoasting, mint a 2.1 táblázatában (\ref{tab:lit:cti:levels}), így az olvasó végig egy példát követ. ELLENŐRZŐ KÉRDÉS: Mi a különbség a taktika és a technika között, és melyik az, amelyik egy technikához több is tartozhat? (Egy technika több taktikába is tartozhat, pl.\ a Valid Accounts négybe.)}
+
+Ahogy \az{\ref{fig:lit:attack}}.~ábrán is látható, a technikák takikák alá vannak szervezve és egy technika több 
+taktikához is tartozhat. A technikákat csoportok, szoftverek és kampányok használhatják, és mitigációk fékezhetik meg. 
+
 
 \subsection{STIX}
 \label{sec:lit:stix}
 
-A Structured Threat Information Expression (STIX) egy nyelv és formátum, amely segít strukturáltan és egységesen reprezentálni a fenyegetésekkel kapcsolatos információkat. Az ATT\&CK-hoz hasonlóan lehetővé teszi az adatokkal kapcsolatos átláthatóbb kommunikációt és azok rendszerezését, de míg az ATT\&CK magát a támadói magatartást, a TTP-ket definiálja és adja meg jelentésüket, addig a STIX az adatok szerkezetét írja le géppel olvasható formában, és szabványosítja őket.
+A Structured Threat Information Expression (STIX) egy nyelv és formátum, amely segít strukturáltan és 
+egységesen reprezentálni a fenyegetésekkel kapcsolatos információkat. Az ATT\&CK-hoz hasonlóan lehetővé 
+teszi az adatokkal kapcsolatos átláthatóbb kommunikációt és azok rendszerezését, de míg az ATT\&CK magát a 
+támadói magatartást, a TTP-ket definiálja és adja meg jelentésüket, addig a STIX az adatok szerkezetét írja 
+le géppel olvasható formában, és szabványosítja őket.
 
-\todo[inline]{KIEGÉSZÍTENDŐ -- 2.2.3 STIX (most 1 bekezdés, jó; cél: kb. fél oldal). Ami még kell: (1) Ki adja ki: az OASIS (nemzetközi szabványügyi szervezet) CTI technikai bizottsága; a jelenlegi változat a STIX 2.1 (2021), JSON-alapú. (2) Két fő objektumcsoport: a tartományobjektumok (SDO, pl.\ \texttt{attack-pattern} = technika, \texttt{intrusion-set} = csoport, \texttt{campaign}, \texttt{malware}, \texttt{tool}, \texttt{course-of-action} = mitigáció) és a kapcsolatobjektumok (SRO: \texttt{relationship}, pl.\ \emph{uses}, \emph{mitigates}). A szabvány bővíthető: az ATT\&CK saját objektumokat is használ (pl.\ \texttt{x-mitre-tactic}, \texttt{x-mitre-matrix}), és az Attack Flow is egy STIX-bővítés. (3) A TAXII a STIX-adatok cseréjére szolgáló protokoll -- egy félmondat elég. (4) Mit jelent a rendszerre: az ATT\&CK egyetlen STIX 2.1 fájlként érhető el, ebből épül a gráf (3.1, 3.3); a STIX objektumai és kapcsolatai természetes módon gráfot alkotnak, ezért illik hozzá a gráfadatbázis. FORRÁS: az OASIS STIX 2.1 szabvány dokumentuma. KÉRDÉSEK: Mi a különbség az ATT\&CK és a STIX között (tartalom kontra formátum)? Miért kényelmes gráfként kezelni egy STIX-fájlt?}
-\subsection{Attack Flow}
+\subsection{Attack Flow-korpusz}
 \label{sec:lit:attackflow}
-\todo[inline]{ELŐLEKTORÁLÁS -- 2.2.4 (kb. fél oldal). MI KELL BELE: (1) Mi ez: a MITRE Center for Threat-Informed Defense (CTID) projektje (2022 óta), amely egy támadás lépéseinek \emph{sorrendjét} írja le, nem csak a halmazát -- ez a különbség az ATT\&CK-hoz képest. (2) Az adatmodell: egy flow gráf, amelynek csomópontjai az \emph{akciók} (egy-egy ATT\&CK-technika alkalmazása), az \emph{eszközök} (\emph{asset}: amit a támadó érint vagy használ, pl.\ egy fájl vagy egy gép), a \emph{feltételek} és az \emph{operátorok} (ÉS/VAGY elágazás), az élek pedig azt mutatják, mi mit tesz lehetővé (\enquote{ez előbb, mint az}). A formátum STIX-bővítés (2.2.3), és van hozzá grafikus szerkesztő (Attack Flow Builder). (3) A korpusz: a projekt nyilvános jelentések alapján elkészített mintaflow-kat is közread (pl.\ SolarWinds, NotPetya, Conti) -- ez az egyetlen nyilvános, sorrendet tartalmazó, ATT\&CK-ra leképezett incidensgyűjtemény, amelyre építeni tudtam. (4) Mit jelent a rendszerre: ebből tanul a sorrend-modell, és ezen mérem a rangsort valós incidenseken (3.2). Fontos: a sorrend részleges (nem minden lépés között van nyíl), és jelentésekből készült, nem naplókból -- ez a 3.2.2 korlátainak alapja. FORRÁS: a CTID Attack Flow projekt oldala és GitHub-tárolója (a dolgozatban rögzített commit). ELLENŐRIZD: a projekt indulásának évét és a jelenlegi változat számát (v2 vagy v3) a projekt oldalán. KÉRDÉSEK: Mit tud az Attack Flow, amit az ATT\&CK nem? Miért részleges a sorrend egy flow-ban, és hogyan lesz belőle lineáris lépéssor (3.2.1)? Miért kevés a 38 incidens, és mit jelent ez a modell felépítésére?}
 
-% =====================================================================
+Az Attack Flow-korpusz nyilvános jelentésekből készült valós incidensekből áll.\todo{forrás: MITRE CTID Attack Flow, rögzített commit} Abban különbözik az 
+ATT\&CK-tól, hogy egy incidenst, azon belül is a támadás lépéseinek sorrendjét írja le, nem csak a halmazát. 
+\Az{\ref{fig:lit:attackflow}}.~ábrán láthatók egy konkrét incidens lépései, és hogy a lépések 
+időrendje nem egyezik az ATT\&CK-mátrixbeli taktikák sorrendjével, a hitelesítőadat-szerzés a felderítés előtt és után is előfordul. 
+
 \input{images/attackflow_pelda.tex}
-\todo[inline]{ÁBRA KÖRÜLÖTTE -- \az{\ref{fig:lit:attackflow}}.~ábra (egy valós incidens az Attack Flow-korpuszból). Az ábra a korpusz egy valódi folyamata (Uber, 2022, a Lapsus\$ csoport támadása), a rögzített commitból, abban a sorrendben, ahogy a rendszer feldolgozás után látja (3.3.2): az eszköz- és operátor-csomópontok nélkül, csak az akciók. MIT MONDJ EL RÓLA: (1) mit mutat egy flow a puszta technikalistához képest: a SORRENDET -- ez a különbség az ATT\&CK csoportprofiljaihoz képest, és ez a 4.3.3 sorrend-modelljének alapanyaga; (2) a feliratban szereplő megfigyelést: a taktikák sorrendje nem követi a kill chaint (a hitelesítőadat-szerzés a felderítés előtt és után is előfordul, a Valid Accounts kétszer). Ez az egyik legfontosabb gondolata a dolgozatnak (a taktika-sorrend nem idővonal, 4.3.3 és 5.2.2), és itt, egy valódi példán látszik először. Érdemes egy mondatban előre utalni rá. (3) A teljes adatmodellt (akció, eszköz, feltétel, operátor) a szövegben írd le; az ábra szándékosan csak az akciókat mutatja, ezt a felirat is jelzi. TERJEDELEM: kb.\ negyed oldal; a 3.2-ben (Attack Flow) erre az ábrára visszautalhatsz, ott nem kell új. ELLENŐRZŐ KÉRDÉSEK: Miben ad többet egy Attack Flow-incidens, mint egy ATT\&CK-csoportprofil? Mi látszik ezen a példán a taktikák sorrendjéről?}
 
 \section{Támadások előrejelzése és tudásgráfok}
 \label{sec:lit:prediction}
 \label{sec:lit:graphs}
 % kb. 1,5 oldal (a fejezet egésze kb. 7 oldal; a 2.1-2.2 már kb. 5 oldal, ezért tömören)
 
+A rendszer a megfigyelt lépésekből egy előrejelzést ad, ami megadja, hogy milyen lépések történhettek meg, illetve 
+milyen lépések következhetnek még. Az előrejelzések két fő iránya a szekvencia- és hasonlóság-alapú előrejelzés. 
+Ezek adják a rangsoroló elméleti hátterét. 
+
+A tudásgráfok tárolják az adatokat a célomhoz feldolgozhatóbb formátumban, 
+
+
 \subsection{Szekvencia- és hasonlóság-alapú előrejelzés}
 \label{sec:lit:pred:seq}
 \label{sec:lit:pred:recsys}
-\todo[inline]{ELŐLEKTORÁLÁS -- 2.3.1 (kb. 1 oldal). A szakasz dolga: megmutatni a két fő irányt, és hogy a rendszered mindkettőből mit vesz át. (A) SZEKVENCIA-MODELLEK: a többlépéses támadás előrejelzésének klasszikus eszközei a Markov-láncok és a rejtett Markov-modellek (a megfigyelt riasztásokból a támadás rejtett fázisára következtetnek), a támadási gráfok (a hálózat sebezhetőségeiből építik fel a lehetséges támadási utakat) és a Bayes-féle támadási gráfok (valószínűségekkel). Közös bennük: \emph{sorrendet} vagy a hálózat topológiáját igénylik, sok tanítóadatból. Jó áttekintő kiindulópont: Husák és társai, \emph{Survey of Attack Projection, Prediction, and Forecasting in Cyber Security} (IEEE Communications Surveys \& Tutorials, 2019) -- ebből érdemes 2--3 jellemző munkát kiemelni. (B) HASONLÓSÁG- ÉS AJÁNLÁS-ALAPÚ: a megfigyelt technikák halmaza olyan, mint egy vásárlási kosár, a cél a \enquote{mit vesz még}: kNN, együttes előfordulás, asszociációs szabályok, mátrix-faktorizáció. Két kulcsmunka: Al-Shaer, Spring és Christou az ATT\&CK-technikák közötti asszociációkat tanulja meg a csoportprofilokból (IEEE CNS, 2020); a MITRE CTID \emph{Technique Inference Engine} (TIE) projektje ajánlórendszerrel jósolja meg a megfigyeltek mellé valószínű technikákat CTI-jelentésekből. A TIE a te munkádhoz legközelebbi rokon, ezért vele mindenképp foglalkozz, és mondd ki, miben különbözöl: sorrend-modell valós incidensekből (az ajánlórendszer sorrend nélküli), következő és kimaradt lépés szétválasztása, magyarázat minden javaslathoz, szivárgás-kezelt kiértékelés valós incidenseken, lokális futás. (C) Mit jelent a rendszerre: a hibrid modelled a (B) irányra épül (kNN, együttes előfordulás), és a sorrendet az Attack Flow-ból adja hozzá -- a két irány összekötése a hozzájárulásod. ELLENŐRIZD minden itt említett mű pontos adatait (szerzők, cím, év, megjelenés) az eredeti forrásban, mielőtt hivatkozol; a TIE-hez a CTID projektoldalát. KÉRDÉSEK: Miért nem használható a te helyzetedben egy rejtett Markov-modell vagy támadási gráf (milyen adat hiányzik)? Mi az ajánlórendszer-analógia, és hol sántít (nincs sorrend)? Miben más a rendszered, mint a TIE?}
-% - Markov-láncok, rejtett Markov-modellek, Bayes-hálók, támadási gráfok: sorrend-adatot
-%   igényelnek.
-% - kNN, együttes előfordulás, ajánlórendszerek analógiája (a megfigyelt technikák mint
-%   "vásárlási kosár") - erre épül a saját rangsor.
+
+A szekvencia-modellek sorrend tanulásával adnak előrejelzést és ehhez sok időrenddel rendelkező adatra van szükség. 
+Erre léteznek módszerek, köztük a Markov-láncok, amelyek az aktuális lépésből 
+segítenek a következő lépés valószínűségi eloszlását megadni. Emellett létezik két másik módszer, a támadási gráf, 
+amely egy konkrét hálózatból vezeti le a lehetséges utat, és a Bayes-féle támadási gráf, ahol mindez valószínűségekkel 
+történik. Ezek a modellek a rendszer esetében nem alkalmazhatók, mivel nincs elegendő incidens az Attack 
+Flow-korpuszban egy Markov-modell megbízható tanításához, illetve az elemző által megadott szöveges 
+leírásból nem lehet támadási gráfot építeni. Amit ezekből a modellekből megtartok, az a sorrend fontossága. 
+
+A hasonlóság-alapú modellek halmazokból tanulnak és így adnak előzejelzést. Ezek közé tartozik a kNN (legközelebbi szomszédok), 
+amely megkeresi az incidensben felismert technikákhoz leginkább hasonló csoportok profiljait, és megnézi, 
+milyen technikákat használtak még. Az együttes előfordulás szintén egy hasonlóság-alapú modell, 
+azt vizsgálja, hogy két technika milyen gyakran szerepel ugyanabban a profilban, és ennek alapján ad valószínűséget egy 
+technika előfordulására. A modellek nem ismerik a lépések sorrendjeit, 
+így nem járulnak hozzá azok szétválasztásához. \todo{al-shaer munkája ieee cns?}
+Ezeket a modelleket használom a rendszerben, mivel az adatabázisomban a profilok halmazokban tárolják a 
+technikákat.
+
+A TIE (Technique Inference Engine) egy ajánlórendszer, amely megjósolja, hogy milyen további technikák tartoznak valószínűleg az 
+incidenshez. Az én megoldásom abban különbözik ettől a rendszertől, hogy használ egy sorrend-modellt amely 
+valós incidensekből tanul, illetve szétválasztja a következő és kimaradt lépéseket. 
+
+
+
 
 \subsection{Tudásgráfok a CTI-ben}
 \label{sec:lit:graphs:kg}
 \label{sec:lit:graphs:graphrag}
-\todo[inline]{ELŐLEKTORÁLÁS -- 2.3.2 (kb. fél oldal). MI KELL BELE: (1) A tudásgráf fogalma: entitások (csomópontok) és a köztük lévő kapcsolatok (élek) hálózata; két elterjedt modell az RDF (szemantikus web, hármasok) és a tulajdonsággráf (\emph{property graph}, pl.\ Neo4j), amelyben a csomópontoknak és az éleknek tulajdonságaik is lehetnek -- a 3.3 erre épül, itt vezesd be. (2) A CTI-ben: az ATT\&CK maga is gráf (technikák, csoportok, szoftverek, mitigációk kapcsolatai); vannak kutatások, amelyek több tudásbázist kötnek össze egy gráfba, pl.\ a BRON (az ATT\&CK-t a CAPEC-kel, CWE-kkel és CVE-kkel köti össze, Hemberg és társai, MIT), és a MITRE D3FEND a védekező oldal ontológiája. (3) A gráf-alapú visszakeresés (GraphRAG, Edge és társai, Microsoft, 2024): a nyelvi modell a gráfból kinyert részgráf alapján válaszol. Ezt kipróbáltad a magyarázatokhoz, és elvetetted (F8. kísérlet, ADR 0002) -- itt elég annyi, hogy mi ez, a döntés a 4.--5. fejezetbe tartozik. (4) Mit jelent a rendszerre: a gráf a tudás tárolója és a felület vizualizációja; a számítás (hasonlóság, rangsor) a memóriában történik (ADR 0004) -- ez a 4. fejezet témája, itt csak előreutalás. ELLENŐRIZD a BRON és a GraphRAG cikk pontos adatait. KÉRDÉSEK: Mi a különbség a tulajdonsággráf és az RDF között, és miért elég neked a tulajdonsággráf? Mire jó a gráf egy CTI-eszközben? Mi a GraphRAG, és miért nem használja a rendszered a magyarázathoz?}
-% ATT&CK mint gráf, gráf-adatbázisok (Neo4j) a CTI-ben; GraphRAG egy-két mondatban,
-% csak annyira, amennyi az F8 döntéséhez kell.
 
+
+A tudásgráf egy gráf, amely az adatokat entitásokként (csomópontok) és köztük lévő kapcsolatokként (élek) tárolja. 
+Két fő fajtája létezik: az RDF, amely egy általános szabvány, viszont az élekhez közvetlenül nem lehet 
+tulajdonságot csatolni, illetve a tulajdonsággráf (\emph{property graph}), amelynél a csomópontoknak és 
+az éleknek is lehetnek tulajdonságaik. 
+
+Az ATT\&CK STIX-formátuma objektumokból és kapcsolat-objektumokból áll, így az adat további feldolgozás nélkül is gráf 
+formájú. 
+A rendszer tulajsonsággráfban tárolja a betöltött adatokat, mivel fontos, hogy a kapcsolatoknak is legyenek tulajdonságaik.  
+\todo{miért?}
+
+\todo{a gráf adatforrás csak, nem ezen mennek a számítások}
 % =====================================================================
 \section{Nyelvi modellek a CTI-ben: technikafelismerés szövegből}
 \label{sec:lit:nlp}
 \label{sec:lit:nlp:classic}
 \label{sec:lit:nlp:llm}
 \label{sec:lit:nlp:local}
-% kb. 1 oldal, alfejezetek nélkül:
-% - Szabály- és osztályozó-alapú eszközök (pl. TRAM, TTPDrill, BERT-alapú osztályozók);
-%   sok címke, kevés tanítóadat.
-% - LLM-ek a CTI-ben, hallucináció, RAG: a "keresd meg, aztán válassz" előzményei.
-% - Kvantált, lokálisan futó modellek; többnyelvű embedding modellek; adatvédelmi szempont.
-\todo[inline]{ELŐLEKTORÁLÁS -- 2.4 (kb. 1 oldal, három bekezdés). (1) OSZTÁLYOZÓK: a jelentésekből a technikák felismerése régi feladat. Szabály- és mintaalapú (TTPDrill, Husari és társai, 2017), klasszikus osztályozó (rcATT, Legoy és társai, 2020), majd BERT-alapú modellek; a CTID TRAM eszköze (\emph{Threat Report ATT\&CK Mapper}) az elemzőt segíti a jelentések leképezésében. Közös gondjuk: több száz címke (technika), kevés címkézett példa, ezért a ritka technikákat rosszul ismerik fel, és új technikánál újra kell tanítani őket. (2) NAGY NYELVI MODELLEK ÉS RAG: a nagy nyelvi modellek tanítás nélkül is képesek a feladatra, de kitalálnak nem létező vagy rossz azonosítókat (hallucináció). A visszakeresés-alapú generálás (RAG, Lewis és társai, NeurIPS 2020) a modell elé teszi a releváns dokumentumokat. A te \enquote{keresd meg, aztán válassz} megoldásod ennek egy szigorú változata: a keresés adja a jelölteket, a modell csak közülük választhat (a JSON-séma ezt ki is kényszeríti). Itt kell bevezetni a beágyazást (\emph{embedding}): a szöveghez rendelt számvektort, amelyben a hasonló jelentésű szövegek közel vannak egymáshoz -- erre a 3.5 épít. (3) LOKÁLIS, KIS MODELLEK: a kvantálás (pl.\ 4 bites súlyok) teszi lehetővé, hogy néhány milliárd paraméteres modellek egy átlagos gépen fussanak (Ollama); a többnyelvű beágyazó modellek (pl.\ BGE-M3, Qwen3-Embedding) a nyelvek között is keresni tudnak. A motiváció az adatvédelem és a költség (a problémafelvetés). Mit jelent a rendszerre: ez indokolja a lokális alapértelmezést és a felhős modell kifejezett, esetenkénti választását (ADR 0006). ELLENŐRIZD minden mű pontos adatait; a TRAM-hoz a CTID projektoldalát. KÉRDÉSEK: Miért nehéz feladat osztályozóval felismerni ~700 technikát? Mi a hallucináció, és hogyan védekezik ellene a rendszered? Mi az embedding, és hogyan talál meg egy magyar mondat egy angol leírást? Miért éri meg egy kisebb, lokális modell egy pontosabb felhős helyett?}
+
+A szöveges jelentésekből való technikafelismerésre sok megoldás született már. Két fő kategóriába lehet sorolni őket: 
+osztályozó, illetve nagy nyelvi modell. Az osztályozó modellek, pl.. az rcATT és a TRAM, címkézett példákból tanulnak, és 
+megtanulják szétválasztani a technikákat. A hátrányuk, hogy a címkézett jelentések nagy része néhány gyakori technikáról szól, 
+míg a ritkább technikákra kevés a példa. Az osztályozó így ezeket nem tanulja meg, új technikánál pedig újra kell tanítani. 
+
+A nagy nyelvi modellek betanítás és címkézett példák nélkül is működnek, viszont fennáll a veszély, hogy 
+hamis tartalmat generál, pl visszavont vagy nem létező azonosítót (hallucináció). 
+Ennek a megoldására a RAG (visszakeresés-alapú generálás) szolgál. Ez a módszer megkeresi a releváns adatokat, 
+majd abból ad választ. A beágyazás (\emph{embedding}) az a folyamat, amikor szöveges tartalomhoz egy 
+számsort (vektort) rendelünk, úgy hogy a hasonló jelentésű szövegek vektorai 
+közel kerüljenek egymáshoz. A rendszer minden szöveghez rendel egy vektort, ezzel lehetővé téve, hogy 
+lehessen kötni leíráshoz egy technikát akkor is, ha az elemző más szavakat használ. A rendszerben a RAG-ot 
+úgy implementáltam, hogy a keresés 15 technikát ad (jelöltek), és a modell 
+közülük választhat. A kimeneti technikáknál meg van kötve, hogy az azonosítójuk nem lehet elavult vagy visszavont.
+
+
+
+
 
 % =====================================================================
 \section{Összegzés és kutatási rés}
@@ -291,3 +251,10 @@ A Structured Threat Information Expression (STIX) egy nyelv és formátum, amely
 % erős alapvonal és a szivárgás-kezelés); (2) lokális, magyar nyelvű technikafelismerés;
 % (3) a kettő egy magyarázható, működő eszközben.
 \todo[inline]{ELŐLEKTORÁLÁS -- 2.5 (kb. fél oldal). Ez a fejezet legfontosabb bekezdése: az előző szakaszokból vezeti le, mi hiányzik, és ezzel megindokolja a dolgozatot. Felépítés: egy-egy mondat arról, mit tudnak a meglévő megoldások, majd három rés, és mindegyikhez, hogy a dolgozat melyik része tölti ki. (1) Az előrejelzés vagy sorrendet igényel nagy, gyakran nem nyilvános adatból (2.3.1, A), vagy sorrend nélküli ajánlást ad (2.3.1, B, pl.\ a TIE); hiányzik a kettő összekötése kis, nyilvános adaton, erős alapvonallal (popularitás) és szivárgás-kezeléssel mérve $\rightarrow$ 4.3 és 5.2. (2) A technikafelismerés vagy osztályozó (kevés példa a ritka technikákra), vagy felhős nagy modell (adatvédelem); hiányzik a lokálisan futó, magyar bemenetet is kezelő megoldás $\rightarrow$ 4.5 és 5.3. (3) A kettő egy eszközben, amely minden javaslatát meg is indokolja $\rightarrow$ 4.4 és 4.6. Óvatosan fogalmazz: ne azt írd, hogy \enquote{senki nem csinálta}, hanem hogy \enquote{a vizsgált munkákban nem találtam}. KÉRDÉSEK: Ha a bíráló megkérdezi, miben új a dolgozat, mi a három mondatos válaszod? Melyik meglévő munka áll hozzád a legközelebb, és miben különbözöl tőle?}
+
+A szekvencia-modellek sorrendet tanulnak, viszont ehhez sok sorrendes adatra van szükség, 
+míg az ajánlás-alapú módszerek nagy, nyilvános profilokból tanulnak, viszont nem ismerik a sorrendet, így nem tudják 
+szétválasztani a lépéseket. 
+Az egyik kutatási rés a két módszer összekötése. A nagy és sorrend nélkülni ATT\&CK illetve a kicsi, de sorrendes Attack Flow 
+együttes használata, és ezek valós incidensen való mérése. 
+

@@ -23,6 +23,15 @@ export interface GraphLimits {
 
 export const DEFAULT_LIMITS: GraphLimits = { next: 8, missed: 5 }
 
+/**
+ * The node whose details are shown after a click: the clicked node, unless it is the one
+ * already shown (a second click closes the details). A click on the background (null)
+ * closes them too.
+ */
+export function nextSelection(current: string | null, clicked: string | null): string | null {
+  return clicked === current ? null : clicked
+}
+
 const COLUMN_WIDTH = 190
 const ROW_HEIGHT = 80
 const HEADER_Y = -90

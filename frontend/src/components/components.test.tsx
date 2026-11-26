@@ -155,6 +155,8 @@ describe('Results', () => {
     }
     render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
     expect(screen.getByText('Expected to block 1.2 of the likely steps.').tagName).toBe('P')
+    expect(screen.getByText(/expected to stop 1\.2 likely steps/)).toBeTruthy()
+    expect(screen.queryByText(/coverage/)).toBeNull()
     expect(screen.queryByText(/^Blocks:/)).toBeNull()
     expect(screen.queryByText('How to apply')).toBeNull() // no steps: nothing to show
     expect((screen.getByText('ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
