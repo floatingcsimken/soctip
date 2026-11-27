@@ -5,13 +5,15 @@ import { diffAnalysis, type AnalysisChange, type AnalysisInput, type Shown } fro
 import { IncidentInput } from './components/IncidentInput'
 import { ObservedList } from './components/ObservedList'
 import { Results } from './components/Results'
+import { IncidentValues } from './incidentValues'
+import { mergeIndicators } from './indicators'
 import { addObserved, fromExtracted } from './observed'
-import type { AnalyzeResponse, ExtractResponse, ExtractedTechnique, Observed, Tactic } from './types'
+import type { AnalyzeResponse, ExtractResponse, ExtractedTechnique, Indicator, Observed, Tactic } from './types'
 import type { ExtractionNotes } from './components/ObservedList'
 
 const ANALYZE_DEBOUNCE_MS = 300
 
-const NO_NOTES: ExtractionNotes = { truncated: false, tacticTags: [], unknownTags: [], language: null }
+const NO_NOTES: ExtractionNotes = { truncated: false, unknownTags: [], language: null }
 
 export default function App() {
   const [observed, setObserved] = useState<Observed[]>([])
@@ -19,6 +21,8 @@ export default function App() {
   const [behaviors, setBehaviors] = useState<string[]>([])
   const [llmUsed, setLlmUsed] = useState<boolean | null>(null)
   const [translation, setTranslation] = useState('')
+  // Concrete values of every extraction of this incident (IP, domain, hash, ...)
+  const [indicators, setIndicators] = useState<Indicator[]>([])
   const [notes, setNotes] = useState<ExtractionNotes>(NO_NOTES)
   const [tactics, setTactics] = useState<Tactic[]>([])
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null)
@@ -77,10 +81,10 @@ export default function App() {
     setSuggestions(result.suggestions)
     setBehaviors(result.behaviors)
     setTranslation(result.translation)
+    setIndicators((current) => mergeIndicators(current, result.indicators))
     setLlmUsed(result.llm_used)
     setNotes({
       truncated: result.truncated,
-      tacticTags: result.tactic_tags,
       unknownTags: result.unknown_tags,
       language: result.language,
     })
@@ -108,6 +112,7 @@ export default function App() {
     setSuggestions([])
     setBehaviors([])
     setTranslation('')
+    setIndicators([])
     setLlmUsed(null)
     setNotes(NO_NOTES)
     setAnalysis(null)
@@ -152,18 +157,21 @@ export default function App() {
           suggestions={suggestions}
           behaviors={behaviors}
           translation={translation}
+          indicators={indicators}
           llmUsed={llmUsed}
           notes={notes}
           onChange={setObserved}
         />
         {/* An emptied list shows no stale result from before */}
-        <Results
-          result={observed.length > 0 ? analysis : null}
-          tactics={tactics}
-          loading={analyzing}
-          error={observed.length > 0 ? analysisError : null}
-          change={change}
-        />
+        <IncidentValues.Provider value={{ indicators, tactics }}>
+          <Results
+            result={observed.length > 0 ? analysis : null}
+            tactics={tactics}
+            loading={analyzing}
+            error={observed.length > 0 ? analysisError : null}
+            change={change}
+          />
+        </IncidentValues.Provider>
       </main>
     </div>
   )

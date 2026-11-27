@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS } from './graph'
 import type { AnalyzeResponse } from './types'
 
 /** What an analysis was computed from. */
@@ -12,7 +13,7 @@ export interface AnalysisChange {
   added: string[]
   removed: string[]
   confidenceChanged: boolean
-  /** Candidates (next or missed) that were not in the same list before. */
+  /** Shown candidates (next or missed) that were not shown in the same list before. */
   newCandidates: string[]
 }
 
@@ -43,9 +44,12 @@ export function diffAnalysis(previous: Shown | null, input: AnalysisInput, resul
     const seen = new Set(old.map((c) => c.technique_id))
     return current.map((c) => c.technique_id).filter((id) => !seen.has(id))
   }
+  // Only what the analyst can see: every next step is in the table, but only the top
+  // missed steps are drawn in the graph; a change further down is not news to anyone
+  const missed = (r: AnalyzeResponse) => r.missed_steps.slice(0, DEFAULT_LIMITS.missed)
   const newCandidates = [
     ...newIn(previous.result.next_steps, result.next_steps),
-    ...newIn(previous.result.missed_steps, result.missed_steps),
+    ...newIn(missed(previous.result), missed(result)),
   ]
   return { first: false, added, removed, confidenceChanged, newCandidates }
 }

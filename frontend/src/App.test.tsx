@@ -18,7 +18,7 @@ const EXTRACTED: ExtractResponse = {
     explanation: [],
   }],
   suggestions: [], llm_used: null, behaviors: [], translation: '', language: null, truncated: false,
-  tactic_tags: [], unknown_tags: [],
+  tactic_tags: [], unknown_tags: [], indicators: [{ kind: 'ip', value: '10.0.0.5' }],
 }
 
 vi.mock('./api', async (importOriginal) => {
@@ -62,6 +62,8 @@ describe('App', () => {
   it('empties the tag picker once its tags are in the observed list', async () => {
     await addTagAndExtract()
     expect(screen.queryByRole('list', { name: 'Selected tags' })).toBeNull()
+    // The values of the description are listed with the observed techniques
+    expect(screen.getByText('Values in the description:').parentElement?.textContent).toContain('10.0.0.5')
   })
 
   it('starts a new incident after asking, and keeps everything if the analyst says no', async () => {

@@ -12,6 +12,7 @@ from app.api.schemas import (
     CandidateOut,
     ExtractedTechniqueOut,
     ExtractResponse,
+    IndicatorOut,
     MitigationOut,
     ObservedTechnique,
     PatternRef,
@@ -39,6 +40,11 @@ def technique_out(info: TechniqueInfo, description: str = "") -> TechniqueOut:
     )
 
 
+def _source(service: AnalysisService, pattern: str, technique: str) -> dict[str, str]:
+    url, title = service.source(pattern, technique)
+    return {"url": url, "source": title}
+
+
 def analysis_response(
     service: AnalysisService, observed: Iterable[str], result: AnalysisResult
 ) -> AnalyzeResponse:
@@ -51,7 +57,8 @@ def analysis_response(
             phase=c.phase,
             tactic_orders=list(service.store.techniques[c.technique_id].tactic_orders),
             supporting_patterns=[
-                PatternRef(id=p, name=service.pattern_names.get(p, p)) for p in c.supporting_patterns
+                PatternRef(id=p, name=service.pattern_names.get(p, p), **_source(service, p, c.technique_id))
+                for p in c.supporting_patterns
             ],
             description=service.descriptions.get(c.technique_id, ""),
             explanation=result.explanations.get(c.technique_id, []),
@@ -70,7 +77,7 @@ def analysis_response(
                 description=display_description(s.mitigation.description),
                 coverage=s.coverage,
                 covered_techniques=list(s.covered_techniques),
-                explanation=result.mitigation_explanations.get(s.mitigation.id, ""),
+                explanation=result.mitigation_explanations.get(s.mitigation.id, []),
                 apply=[
                     ApplyStepOut(
                         technique_id=step.technique_id,
@@ -110,4 +117,5 @@ def extract_response(result: ExtractionResult) -> ExtractResponse:
         truncated=result.truncated,
         tactic_tags=result.tactic_tags,
         unknown_tags=result.unknown_tags,
+        indicators=[IndicatorOut(kind=i.kind, value=i.value) for i in result.indicators],
     )

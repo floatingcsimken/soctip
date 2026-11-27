@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import logging
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -45,8 +47,9 @@ from app.extraction.index import (
     technique_of,
     technique_text,
 )
+from app.extraction.indicators import find_indicators
 from app.extraction.tags import parse_tags
-from app.ingest.attack_import import load_attack_bundle
+from app.ingest.attack_import import Source, attack_page, load_attack_bundle, usage_sources
 from app.llm import ChatClient, LLMError, OllamaEmbeddingClient, Provider, chat_client
 
 log = logging.getLogger(__name__)
@@ -67,7 +70,7 @@ class AnalysisResult:
     missed_steps: list[Candidate]
     mitigations: list[MitigationScore]
     explanations: dict[str, list[str]] = field(default_factory=dict)  # candidate ID -> points
-    mitigation_explanations: dict[str, str] = field(default_factory=dict)  # mitigation ID -> paragraph
+    mitigation_explanations: dict[str, list[str]] = field(default_factory=dict)  # mitigation ID -> points
     apply_steps: dict[str, list[ApplyStep]] = field(default_factory=dict)  # mitigation ID -> how to apply
 
 
@@ -117,6 +120,7 @@ class AnalysisService:
         extractor: TechniqueExtractor | None = None,
         descriptions: Mapping[str, str] | None = None,
         cloud_models: Sequence[CloudModel] = (),
+        sources: Mapping[tuple[str, str], Source] | None = None,
         has_key: Callable[[Provider], bool] = _has_key,
         chat_factory: Callable[[Provider, str], ChatClient] = chat_client,
     ) -> None:
@@ -132,6 +136,8 @@ class AnalysisService:
         # ATT&CK descriptions of the techniques, with paragraphs, for display
         self.descriptions = dict(descriptions or {})
         self._tactic_names = {t.order: t.name for t in self.tactics}
+        # (pattern, technique) -> the report ATT&CK cites for that use
+        self._sources = dict(sources or {})
 
     @classmethod
     def from_neo4j(cls, driver: Driver) -> AnalysisService:
@@ -140,6 +146,7 @@ class AnalysisService:
         store = load_pattern_store(driver)
         flows = load_flows(driver)
         mitigations = load_mitigations(driver)
+        bundle = load_attack_bundle()
         log.info(
             "Loaded from Neo4j in %.1f s: %d patterns, %d techniques, %d incidents, %d mitigations, %d tactics",
             time.perf_counter() - started,
@@ -154,10 +161,17 @@ class AnalysisService:
             flows=flows,
             mitigations=mitigations,
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
-            extractor=build_extractor(driver, store),
+            extractor=build_extractor(driver, store, bundle=bundle),
             descriptions=load_technique_descriptions(driver, display=True),
             cloud_models=settings.cloud_models,
+            sources=usage_sources(bundle),
         )
+
+    def source(self, pattern: str, technique: str) -> tuple[str, str]:
+        """(URL, title) of the report that says the pattern used the technique; without
+        one (e.g. a use through the pattern's software), its ATT&CK page and no title."""
+        cited = self._sources.get((pattern, technique))
+        return (cited.url, cited.title) if cited else (attack_page(pattern), "")
 
     def models(self) -> list[ModelOption]:
         """The local model first, then the cloud models; unusable ones say why."""
@@ -249,6 +263,7 @@ class AnalysisService:
             suggestions=[e for e in result.suggestions if e.technique_id not in alert.techniques],
             tactic_tags=alert.tactics,
             unknown_tags=alert.unknown,
+            indicators=find_indicators(text),
         )
 
     def analyze(
@@ -282,8 +297,6 @@ class AnalysisService:
         mitigations = rank_mitigations(candidates, self.mitigations)[:10]
         by_id = {c.technique_id: c for c in candidates}
         probability = {t: c.probability for t, c in by_id.items()}
-        next_ids = {c.technique_id for c in next_steps}
-        missed_ids = {c.technique_id for c in missed_steps}
         return AnalysisResult(
             next_steps=next_steps,
             missed_steps=missed_steps,
@@ -297,12 +310,9 @@ class AnalysisService:
                     s.coverage,
                     MitigationEvidence(
                         blocked=[
-                            (f"{t} {self.store.techniques[t].name}", probability[t]) for t in s.covered_techniques
+                            (f"{t} {self.store.techniques[t].name}", probability[t], by_id[t].phase)
+                            for t in s.covered_techniques
                         ],
-                        in_next=len(next_ids.intersection(s.covered_techniques)),
-                        next_listed=len(next_steps),
-                        in_missed=len(missed_ids.intersection(s.covered_techniques)),
-                        missed_listed=len(missed_steps),
                     ),
                 )
                 for s in mitigations
@@ -369,6 +379,7 @@ def build_extractor(
     chat_model: str = settings.chat_model,
     decompose: bool = settings.extraction_decompose,
     chat_provider: Provider = "ollama",
+    bundle: dict[str, Any] | None = None,
 ) -> TechniqueExtractor | None:
     """Embed technique descriptions and procedure examples (cached); None if Ollama is down.
 
@@ -379,8 +390,7 @@ def build_extractor(
     names = {t: info.name for t, info in store.techniques.items()}
     documents = {t: technique_text(names[t], descriptions.get(t, "")) for t in names}
     if procedures_per_technique > 0:
-        bundle = load_attack_bundle()
-        examples = procedure_examples(bundle, procedures_per_technique)
+        examples = procedure_examples(bundle or load_attack_bundle(), procedures_per_technique)
         documents.update({doc: text for doc, text in examples.items() if technique_of(doc) in names})
     log.info("Search index: %d documents, embedding model %s", len(documents), embedding_model)
     try:

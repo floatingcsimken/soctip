@@ -1,7 +1,6 @@
 """English explanations of the results, filled into fixed templates.
 
-A ranked candidate and the recognised techniques get a few short points, a mitigation
-a short paragraph.
+A ranked candidate, a mitigation and the recognised techniques get a few short points.
 Deterministic: every sentence states a number the algorithm computed, so the
 explanation cannot claim more than the evidence (ADR 0002). The only words of the
 language model are its short selection reason, quoted and marked as the model's
@@ -36,11 +35,9 @@ class CandidateEvidence:
 class MitigationEvidence:
     """What the explanation of a mitigation refers to, collected by the service."""
 
-    blocked: Sequence[tuple[str, float]]  # (label, probability) of the covered candidates, most probable first
-    in_next: int  # how many of them are among the listed next steps
-    next_listed: int  # how many next steps are listed
-    in_missed: int  # how many of them are among the listed probably missed steps
-    missed_listed: int
+    # (label, probability, phase) of the covered candidates, most probable first;
+    # phase "next" (still ahead) or "missed" (probably happened already)
+    blocked: Sequence[tuple[str, float, str]]
 
 
 # The covered steps named in the explanation of a mitigation
@@ -168,65 +165,45 @@ def _sequence_point(evidence: CandidateEvidence) -> str:
     )
 
 
-def explain_mitigation(coverage: float, evidence: MitigationEvidence) -> str:
-    """Why the mitigation is suggested for this incident, for the analyst: which likely
-    steps of the attack it counters, whether they are still ahead (to prevent) or probably
-    happened already (to check), and whether it is a targeted or a broad measure.
+def explain_mitigation(coverage: float, evidence: MitigationEvidence) -> list[str]:
+    """Short points for the analyst: which likely steps of this attack the mitigation can
+    still prevent, for which it may come too late (they probably happened: worth checking),
+    and whether it is a targeted or a broad measure.
 
     The score itself (the sum of the covered probabilities) is not explained here: the
     UI shows it as the expected number of steps the mitigation stops.
     """
     blocked = evidence.blocked
     if not blocked:
-        return ""
-    single = len(blocked) == 1
-    named = [f"{label} ({_percent(p)})" for label, p in blocked[:MITIGATION_NAMED]]
-    top = sum(p for _, p in blocked[:TARGETED_TOP])
-    targeted = coverage <= 0 or top / coverage >= TARGETED_SHARE
+        return []
 
-    if single:
-        sentences = [f"It counters one likely step of this attack: {named[0]}."]
-    elif targeted:
-        more = len(blocked) - len(named)
-        steps = f"{', '.join(named)} and {more} more" if more else _list(named)
-        sentences = [f"It counters some of the most likely steps of this attack: {steps}."]
-    else:
-        sentences = [f"It counters {len(blocked)} possible steps of this attack, among them {_list(named)}."]
+    def named(phase: str) -> list[str]:
+        return [f"{label} ({_percent(p)})" for label, p, ph in blocked if ph == phase][:MITIGATION_NAMED]
 
-    def subject(count: int) -> str:
-        return "It" if single else f"{count} of them"
-
-    def pronoun(count: int) -> str:
-        return "it" if count == 1 else "they"
-
-    ahead = "is a likely next step" if evidence.in_next == 1 else "are likely next steps"
-    if evidence.in_next and evidence.in_missed:
-        sentences.append(
-            f"{subject(evidence.in_next)} {ahead} it can still prevent, and {evidence.in_missed} probably "
-            f"happened already: worth checking whether {pronoun(evidence.in_missed)} did."
-        )
-    elif evidence.in_next:
-        sentences.append(f"{subject(evidence.in_next)} {ahead} it can still prevent.")
-    elif evidence.in_missed:
-        sentences.append(
-            f"{subject(evidence.in_missed)} probably happened already: worth checking whether "
-            f"{pronoun(evidence.in_missed)} did."
-        )
-    else:
-        sentences.append(
-            "It is not among the listed next or probably missed steps."
-            if single
-            else "None of them is among the listed next or probably missed steps."
+    points = []
+    ahead, behind = named("next"), named("missed")
+    if ahead:
+        points.append(f"Can still prevent: {_list(ahead)}.")
+    if behind:
+        points.append(
+            f"May come too late for: {_list(behind)}. "
+            f"Check whether {'it' if len(behind) == 1 else 'they'} already happened."
         )
 
-    if not single:
+    if len(blocked) > 1:
+        top = sum(p for _, p, _ in blocked[:TARGETED_TOP])
+        targeted = coverage <= 0 or top / coverage >= TARGETED_SHARE
+        rest = len(blocked) - len(ahead) - len(behind)
         if not targeted:
-            sentences.append("A broad measure: it helps against many less likely steps at once rather than a few specific ones.")
-        elif len(blocked) <= TARGETED_TOP:
-            sentences.append("A targeted measure: all of its effect comes from these steps.")
+            points.append(
+                f"Broad measure: it also covers {rest} further, less likely "
+                f"{'step' if rest == 1 else 'steps'}, so its value adds up across the attack."
+            )
+        elif rest <= 0:
+            points.append("Targeted measure: all of its value comes from these steps.")
         else:
-            sentences.append("A targeted measure: almost all of its effect comes from these few steps.")
-    return " ".join(sentences)
+            points.append("Targeted measure: almost all of its value comes from these steps.")
+    return points
 
 
 def explain_extracted(technique: ExtractedTechnique, chosen: bool, llm_used: bool | None) -> list[str]:

@@ -19,6 +19,8 @@ class AnalyzeRequest(BaseModel):
 class PatternRef(BaseModel):
     id: str
     name: str
+    url: str  # the report that says it used the technique, else its ATT&CK page ("" if none)
+    source: str  # the title of that report ("" for the ATT&CK page)
 
 
 class TechniqueOut(BaseModel):
@@ -60,7 +62,7 @@ class MitigationOut(BaseModel):
     description: str
     coverage: float
     covered_techniques: list[str]  # most probable first
-    explanation: str  # English paragraph for the analyst: why it is suggested here
+    explanation: list[str]  # English points for the analyst: why it is suggested here
     apply: list[ApplyStepOut]  # the most probable covered steps, how to apply it against each
 
 
@@ -95,6 +97,11 @@ class ExtractedTechniqueOut(BaseModel):
     explanation: list[str]  # English sentences: why it was recognised or suggested
 
 
+class IndicatorOut(BaseModel):
+    kind: Literal["url", "email", "ip", "hash", "path", "account", "file", "domain", "host"]
+    value: str  # as written in the text (a defanged value stays defanged)
+
+
 class ExtractResponse(BaseModel):
     techniques: list[ExtractedTechniqueOut]
     suggestions: list[ExtractedTechniqueOut]
@@ -105,6 +112,7 @@ class ExtractResponse(BaseModel):
     truncated: bool  # only the start of a long text was read
     tactic_tags: list[str]  # tactics named by the tags (a hint for the selection step)
     unknown_tags: list[str]  # tags that are no technique or tactic of the ATT&CK release
+    indicators: list[IndicatorOut]  # concrete values of the text (IP, domain, hash, ...)
 
 
 class ExtractEvent(BaseModel):

@@ -6,7 +6,6 @@ import {
   parentTechniques,
   removeTag,
   subTechniques,
-  tacticTag,
   tagsText,
   techniqueTag,
 } from './tagPicker'
@@ -52,7 +51,7 @@ describe('tag picker', () => {
   })
 
   it('writes the tags as detection rules do', () => {
-    const tags = [techniqueTag(CATALOG[2]), tacticTag({ id: 'TA0002', name: 'Execution', order: 3 })]
-    expect(tagsText(tags)).toBe('attack.t1059.001 attack.ta0002')
+    const tags = [techniqueTag(CATALOG[2]), techniqueTag(CATALOG[0])]
+    expect(tagsText(tags)).toBe(`attack.t1059.001 attack.${CATALOG[0].id.toLowerCase()}`)
   })
 })

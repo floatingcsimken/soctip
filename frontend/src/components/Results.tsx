@@ -2,11 +2,15 @@ import { Fragment, useState, type CSSProperties } from 'react'
 
 import { describeChange, freshIds, type AnalysisChange } from '../changes'
 import { formatCoverage, formatProbability, formatSupport } from '../format'
+import { useIncidentValues } from '../incidentValues'
+import { forMitigation } from '../indicators'
 import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, MitigationScore, Tactic } from '../types'
 import { ApplyCard } from './ApplyCard'
-import { CandidateDetails, CollapsedAttackText } from './AttackText'
+import { CandidateDetails, CollapsedAttackText, Explanation } from './AttackText'
 import { GraphView } from './GraphView'
+import { IndicatorList } from './Indicators'
+import { KnownUsers } from './KnownUsers'
 import { Pager } from './Pager'
 
 interface Props {
@@ -87,6 +91,7 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
 }
 
 function DefencePoints({ mitigations }: { mitigations: MitigationScore[] }) {
+  const { indicators } = useIncidentValues()
   return (
     <>
       <p className="muted small">
@@ -112,13 +117,12 @@ function DefencePoints({ mitigations }: { mitigations: MitigationScore[] }) {
                   expected to stop {formatCoverage(m.coverage)} likely steps
                 </span>
               </div>
-              {m.explanation ? (
-                <p className="explanation-text small" lang="en">
-                  {m.explanation}
-                </p>
+              {m.explanation.length > 0 ? (
+                <Explanation lines={m.explanation} />
               ) : (
                 <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
               )}
+              <IndicatorList label="Apply to:" indicators={forMitigation(indicators, m.id)} />
               <ApplyCard mitigation={m} />
               <CollapsedAttackText text={m.description} />
             </li>
@@ -153,7 +157,9 @@ function CandidateTable({
               <tr>
                 <th>Technique</th>
                 <th>Probability</th>
-                <th>Supported by</th>
+                <th title="Known attackers (groups, campaigns) that used this technique; each name links to the report MITRE ATT&CK cites">
+                  Known users
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -176,7 +182,9 @@ function CandidateTable({
                       {formatProbability(c.probability)}
                     </div>
                   </td>
-                  <td className="small">{formatSupport(c.supporting_patterns.map((p) => p.name))}</td>
+                  <td className="small">
+                    <KnownUsers patterns={c.supporting_patterns} />
+                  </td>
                 </tr>
                 {open === c.technique_id && (
                   <tr className="expanded">

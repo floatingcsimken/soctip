@@ -2,7 +2,15 @@ import json
 
 import pytest
 
-from app.ingest.attack_import import Relationship, bundle_version, fetch_bundle, parse_bundle
+from app.ingest.attack_import import (
+    Relationship,
+    Source,
+    attack_page,
+    bundle_version,
+    fetch_bundle,
+    parse_bundle,
+    usage_sources,
+)
 
 
 def _ext(attack_id: str) -> list[dict[str, str]]:
@@ -167,3 +175,22 @@ def test_objects_with_missing_fields_are_imported_safely():
     # No tactic from another kill chain, and no relationship to the skipped object
     assert not any(r.type == "IN_TACTIC" for r in parsed.relationships)
     assert [(r.type, r.target_id) for r in parsed.relationships] == [("USES", "T1000")]
+
+
+def test_usage_sources_take_the_first_cited_report_with_a_url():
+    report = {"source_name": "Vendor Report", "url": "https://example.org/r"}
+    bundle = {
+        "objects": [
+            *BUNDLE["objects"],
+            _rel("uses", "tool--rubeus", "attack-pattern--kerb", external_references=[{"source_name": "No URL"}, report]),
+            {**_rel("uses", "campaign--c", "attack-pattern--steal"), "external_references": [report], "revoked": True},
+        ]
+    }
+    assert usage_sources(bundle) == {("S0001", "T1558.003"): Source("Vendor Report", "https://example.org/r")}
+
+
+def test_attack_pages():
+    assert attack_page("G0016") == "https://attack.mitre.org/groups/G0016/"
+    assert attack_page("C0032") == "https://attack.mitre.org/campaigns/C0032/"
+    assert attack_page("S0154") == "https://attack.mitre.org/software/S0154/"
+    assert attack_page("flow-1") == ""

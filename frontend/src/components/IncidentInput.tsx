@@ -141,10 +141,10 @@ export function IncidentInput({ tactics, onExtracted, onModelChange, onInputChan
       {language === 'en' && <p className="muted small">English text: split into steps directly, without translation.</p>}
       <h3>ATT&amp;CK tags of the alert (if any)</h3>
       <p className="muted small">
-        Tags of the detection rule (Sigma, SIEM, EDR): techniques are added with full confidence, tactics guide the
-        extraction.
+        Techniques from the tags of the detection rule (Sigma, SIEM, EDR) are added with full confidence. The tactic
+        only filters the list.
       </p>
-      <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
+      <TagPicker tactics={tactics} tags={tags} onChange={setTags} disabled={running} />
       <div className="row actions">
         {running ? (
           <button type="button" className="danger" onClick={stop}>

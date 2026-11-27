@@ -1,6 +1,6 @@
-import type { Tactic, Technique } from './types'
+import type { Technique } from './types'
 
-/** An ATT&CK tag of the alert: a technique (T…) or a tactic (TA…). */
+/** An ATT&CK technique tag of the alert (T…). */
 export interface AlertTag {
   id: string
   label: string
@@ -26,10 +26,6 @@ export function subTechniques(catalog: Technique[], parent: string): Technique[]
 
 export function techniqueTag(technique: Technique): AlertTag {
   return { id: technique.id, label: technique.name }
-}
-
-export function tacticTag(tactic: Tactic): AlertTag {
-  return { id: tactic.id, label: tactic.name }
 }
 
 /** Adds the tag once; the order of selection is kept. */

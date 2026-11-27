@@ -1,12 +1,12 @@
 import { formatProbability } from '../format'
 import { addObserved, fromExtracted, removeObserved, setConfidence } from '../observed'
-import type { ExtractedTechnique, Observed } from '../types'
+import type { ExtractedTechnique, Indicator, Observed } from '../types'
 import { Explanation } from './AttackText'
+import { IndicatorList } from './Indicators'
 
 /** What the last extraction says about its own input. */
 export interface ExtractionNotes {
   truncated: boolean
-  tacticTags: string[]
   unknownTags: string[]
   /** The backend's decision (not the UI's guess while typing): did the model translate? */
   language: 'hu' | 'en' | null
@@ -17,6 +17,7 @@ interface Props {
   suggestions: ExtractedTechnique[]
   behaviors: string[]
   translation: string
+  indicators: Indicator[]
   llmUsed: boolean | null // null: no extraction yet, or tags only
   notes: ExtractionNotes
   onChange: (observed: Observed[]) => void
@@ -33,6 +34,7 @@ export function ObservedList({
   suggestions,
   behaviors,
   translation,
+  indicators,
   llmUsed,
   notes,
   onChange,
@@ -59,9 +61,7 @@ export function ObservedList({
           older release, or a group or software tag).
         </p>
       )}
-      {notes.tacticTags.length > 0 && (
-        <p className="muted small">Tactic tags (passed to the extraction as hints): {notes.tacticTags.join(', ')}</p>
-      )}
+      <IndicatorList label="Values in the description:" indicators={indicators} />
       {(behaviors.length > 0 || translation) && (
         <details className="small">
           <summary>How did the model read the description? ({behaviors.length} {behaviors.length === 1 ? 'step' : 'steps'})</summary>
@@ -137,25 +137,12 @@ export function ObservedList({
                 type="button"
                 key={s.technique_id}
                 className="chip"
-                title={s.explanation.join('\n')}
                 onClick={() => onChange(addObserved(observed, [fromExtracted(s)]))}
               >
                 + <span className="tid">{s.technique_id}</span> {s.name}
               </button>
             ))}
           </div>
-          {/* The tooltip is for the mouse; this list reaches keyboard and touch users too */}
-          <details className="small">
-            <summary>Why these?</summary>
-            <ul className="suggestion-reasons">
-              {open.map((s) => (
-                <li key={s.technique_id}>
-                  <span className="tid">{s.technique_id}</span> {s.name}
-                  <Explanation lines={s.explanation} />
-                </li>
-              ))}
-            </ul>
-          </details>
         </div>
       )}
     </section>

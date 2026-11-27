@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { diffAnalysis, type Shown } from '../changes'
 import type { AnalyzeResponse, Candidate, MitigationScore, ModelOption } from '../types'
 import { IncidentInput } from './IncidentInput'
+import { KnownUsers } from './KnownUsers'
 import { ModelPicker } from './ModelPicker'
 import { Results } from './Results'
 
@@ -98,8 +99,15 @@ describe('IncidentInput', () => {
     // The request carries the model
     expect(vi.mocked(api.extractWithProgress).mock.calls[0][0]).toMatchObject({ model: 'local' })
 
+    // Nothing can be tagged while the extraction runs
+    const tactic = () => screen.getByRole('combobox', { name: 'Tactic (filter)' }) as HTMLSelectElement
+    expect(tactic().disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '+ Add' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Add tactic' })).toBeNull()
+
     fireEvent.click(await screen.findByRole('button', { name: /Stop/ }))
     expect(signal?.aborted).toBe(true)
+    await waitFor(() => expect(tactic().disabled).toBe(false))
     expect(await screen.findByText(/The model stopped too/)).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull() // a stop is no error
   })
@@ -165,10 +173,10 @@ describe('Results', () => {
   it('explains what the coverage of a mitigation adds up from', () => {
     const mitigation: MitigationScore = {
       id: 'M1026', name: 'Privileged Account Management', description: 'Manage privileged accounts.', coverage: 1.2,
-      covered_techniques: ['T1059.001'], explanation: 'Expected to block 1.2 of the likely steps.', apply: [],
+      covered_techniques: ['T1059.001'], explanation: ['Can still prevent: T1059.001 PowerShell (60%).'], apply: [],
     }
     render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
-    expect(screen.getByText('Expected to block 1.2 of the likely steps.').tagName).toBe('P')
+    expect(screen.getByText('Can still prevent: T1059.001 PowerShell (60%).').tagName).toBe('LI')
     expect(screen.getByText(/expected to stop 1\.2 likely steps/)).toBeTruthy()
     expect(screen.queryByText(/coverage/)).toBeNull()
     expect(screen.queryByText(/^Blocks:/)).toBeNull()
@@ -179,7 +187,7 @@ describe('Results', () => {
   it('shows how to apply a mitigation, folded: the mitigation, the technique and the guidance', () => {
     const mitigation: MitigationScore = {
       id: 'M1041', name: 'Encrypt Sensitive Information', description: '', coverage: 0.3,
-      covered_techniques: ['T1558.003'], explanation: '',
+      covered_techniques: ['T1558.003'], explanation: [],
       apply: [
         {
           technique_id: 'T1558.003', name: 'Kerberoasting', probability: 0.3, phase: 'next', platforms: ['Windows'],
@@ -238,3 +246,22 @@ const CANDIDATE: Candidate = {
   technique_id: 'T1105', name: 'Ingress Tool Transfer', probability: 0.3, lift: 1, phase: 'next', tactic_orders: [],
   supporting_patterns: [], description: 'Adversaries may transfer tools.', explanation: ['May still be ahead.', 'Similar attackers use it.'],
 }
+
+describe('KnownUsers', () => {
+  it('links each name to its source and counts the rest', () => {
+    const patterns = [
+      { id: 'G0119', name: 'Indrik Spider', url: 'https://example.org/report', source: 'Symantec WastedLocker June 2020' },
+      { id: 'C0032', name: 'C0032', url: 'https://attack.mitre.org/campaigns/C0032/', source: '' },
+      { id: 'G1', name: 'Group 1', url: '', source: '' },
+      { id: 'G2', name: 'Group 2', url: '', source: '' },
+    ]
+    const { container } = render(<KnownUsers patterns={patterns} />)
+    const report = screen.getByRole('link', { name: 'Indrik Spider' })
+    expect(report.getAttribute('href')).toBe('https://example.org/report')
+    expect(report.getAttribute('title')).toBe('Source: Symantec WastedLocker June 2020')
+    expect(report.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.getByRole('link', { name: 'C0032' }).getAttribute('title')).toBe('C0032 on MITRE ATT&CK')
+    expect(screen.queryByRole('link', { name: 'Group 1' })).toBeNull() // no URL: plain text
+    expect(container.textContent).toBe('Indrik Spider, C0032, Group 1 +1 more')
+  })
+})

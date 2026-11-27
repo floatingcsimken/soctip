@@ -20,7 +20,7 @@ const ANALYSIS: AnalyzeResponse = {
   next_steps: [candidate('N1', [6, 10], 0.6, 'next'), candidate('N2', [10], 0.4, 'next')],
   missed_steps: [candidate('M_STEP', [2, 4], 0.3, 'missed')],
   mitigations: [
-    { id: 'M1', name: 'Blocks both', description: '', coverage: 1, covered_techniques: ['N1', 'N2'], explanation: '', apply: [] },
+    { id: 'M1', name: 'Blocks both', description: '', coverage: 1, covered_techniques: ['N1', 'N2'], explanation: [], apply: [] },
   ],
 }
 const TACTICS = [

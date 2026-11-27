@@ -33,6 +33,7 @@ from typing import Any, Literal
 from app import cancellation
 from app.config import settings
 from app.extraction.index import TechniqueIndex
+from app.extraction.indicators import Indicator
 from app.extraction.language import Language, detect_language
 from app.llm import ChatClient, LLMError
 
@@ -112,6 +113,7 @@ class ExtractionResult:
     tactic_tags: list[str] = field(default_factory=list)
     unknown_tags: list[str] = field(default_factory=list)
     language: Language | None = None  # of the text; decides the path; None: no text
+    indicators: list[Indicator] = field(default_factory=list)  # concrete values in the text
 
 
 @dataclass(frozen=True)

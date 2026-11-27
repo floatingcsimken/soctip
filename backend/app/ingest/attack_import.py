@@ -78,6 +78,48 @@ def attack_id_of(obj: dict[str, Any]) -> str | None:
     return None
 
 
+# The ATT&CK web pages of the objects a pattern can be, by the first letter of the ID
+ATTACK_PAGES = {"G": "groups", "C": "campaigns", "S": "software"}
+
+
+def attack_page(attack_id: str) -> str:
+    """The ATT&CK web page of a group, campaign or software (e.g. G0016); "" for others."""
+    kind = ATTACK_PAGES.get(attack_id[:1])
+    return f"https://attack.mitre.org/{kind}/{attack_id}/" if kind else ""
+
+
+@dataclass(frozen=True)
+class Source:
+    """A report ATT&CK cites, e.g. for "group X used technique T"."""
+
+    title: str
+    url: str
+
+
+def usage_sources(bundle: dict[str, Any]) -> dict[tuple[str, str], Source]:
+    """The report behind each "X used technique T" of ATT&CK, keyed by the ATT&CK IDs
+    (X, T): the first source the relationship cites that has a URL. X is a group, a
+    campaign or a software."""
+    ids = {
+        obj["id"]: attack_id
+        for obj in bundle["objects"]
+        if obj["type"] in {"intrusion-set", "campaign", "malware", "tool", "attack-pattern"}
+        and is_active(obj)
+        and (attack_id := attack_id_of(obj))
+    }
+    sources: dict[tuple[str, str], Source] = {}
+    for obj in bundle["objects"]:
+        if obj["type"] != "relationship" or obj.get("relationship_type") != "uses" or not is_active(obj):
+            continue
+        user, technique = ids.get(obj.get("source_ref", "")), ids.get(obj.get("target_ref", ""))
+        if not user or not technique or not technique.startswith("T") or user.startswith("T"):
+            continue
+        cited = next((r for r in obj.get("external_references", []) if r.get("url")), None)
+        if cited:
+            sources.setdefault((user, technique), Source(cited.get("source_name", "") or cited["url"], cited["url"]))
+    return sources
+
+
 def _node_properties(obj: dict[str, Any], attack_id: str) -> dict[str, Any]:
     props: dict[str, Any] = {
         "id": attack_id,

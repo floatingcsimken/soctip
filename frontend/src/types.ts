@@ -3,6 +3,10 @@
 export interface PatternRef {
   id: string
   name: string
+  /** The report that says it used the technique, else its ATT&CK page ("" if none). */
+  url: string
+  /** The title of that report ("" for the ATT&CK page). */
+  source: string
 }
 
 export interface Technique {
@@ -38,6 +42,15 @@ export interface ExtractResponse {
   truncated: boolean
   tactic_tags: string[]
   unknown_tags: string[]
+  /** Concrete values of the text (IP, domain, hash, ...), as written in it. */
+  indicators: Indicator[]
+}
+
+export type IndicatorKind = 'url' | 'email' | 'ip' | 'hash' | 'path' | 'account' | 'file' | 'domain' | 'host'
+
+export interface Indicator {
+  kind: IndicatorKind
+  value: string
 }
 
 export type ExtractStage = 'decompose' | 'search' | 'select'
@@ -83,8 +96,8 @@ export interface MitigationScore {
   coverage: number
   /** Most probable first. */
   covered_techniques: string[]
-  /** English paragraph for the analyst: why it is suggested here (the steps it counters). */
-  explanation: string
+  /** English points for the analyst: what it can still prevent, what to check. */
+  explanation: string[]
   /** The most probable covered steps, how to apply the mitigation against each. */
   apply: ApplyStep[]
 }

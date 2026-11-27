@@ -1025,3 +1025,35 @@ tr.expanded td {
     margin-left: 0;
   }
 }
+
+/* Concrete values of the incident (IP, hash, account, ...) next to a step or mitigation */
+.indicators {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.4rem;
+  margin: 0.3rem 0 0.4rem;
+}
+
+.indicator {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  overflow-wrap: anywhere;
+}
+
+.indicator-kind {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.known-users a {
+  color: var(--accent);
+}

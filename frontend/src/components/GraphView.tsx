@@ -1,10 +1,11 @@
 import cytoscape from 'cytoscape'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { formatProbability, formatSupport, specificity, specificityTitle } from '../format'
+import { formatProbability, specificity, specificityTitle } from '../format'
 import { LABEL_FONT_SIZE, LABEL_WIDTH, buildGraph, nextSelection } from '../graph'
 import type { AnalyzeResponse, Tactic } from '../types'
 import { CandidateDetails, CollapsedAttackText } from './AttackText'
+import { KnownUsers } from './KnownUsers'
 
 interface Props {
   analysis: AnalyzeResponse
@@ -170,7 +171,7 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
           </p>
           {candidate.supporting_patterns.length > 0 && (
             <p className="small muted">
-              Supported by: {formatSupport(candidate.supporting_patterns.map((p) => p.name), 6)}
+              Known users: <KnownUsers patterns={candidate.supporting_patterns} shown={6} />
             </p>
           )}
           <CandidateDetails candidate={candidate} />

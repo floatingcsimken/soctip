@@ -80,48 +80,44 @@ def test_evidence_from_a_coarser_level_or_the_average():
     assert not any("ahead" in p for p in points)  # no observed tactic to compare to
 
 
-def _blocked(*probabilities: float) -> list[tuple[str, float]]:
-    return [(f"T{i} Name{i}", p) for i, p in enumerate(probabilities, start=1)]
+def _blocked(*steps: tuple[float, str]) -> list[tuple[str, float, str]]:
+    return [(f"T{i} Name{i}", p, phase) for i, (p, phase) in enumerate(steps, start=1)]
 
 
-def test_a_targeted_mitigation_names_the_steps_it_counters_and_when_they_matter():
-    blocked = _blocked(0.6, 0.5, 0.4, 0.3, 0.2, 0.08, 0.02)
-    evidence = MitigationEvidence(blocked, in_next=3, next_listed=15, in_missed=2, missed_listed=15)
-    assert explain_mitigation(2.1, evidence) == (
-        "It counters some of the most likely steps of this attack: T1 Name1 (60%), T2 Name2 (50%), "
-        "T3 Name3 (40%) and 4 more. "
-        "3 of them are likely next steps it can still prevent, and 2 probably happened already: "
-        "worth checking whether they did. "
-        "A targeted measure: almost all of its effect comes from these few steps."
+def test_a_targeted_mitigation_says_what_it_can_still_prevent_and_what_to_check():
+    blocked = _blocked(
+        (0.6, "next"), (0.5, "missed"), (0.4, "next"), (0.3, "next"), (0.2, "next"), (0.08, "missed"), (0.02, "next")
     )
-    assert "sum of the probabilities" not in explain_mitigation(2.1, evidence)  # no score arithmetic
+    assert explain_mitigation(2.1, MitigationEvidence(blocked)) == [
+        "Can still prevent: T1 Name1 (60%), T3 Name3 (40%) and T4 Name4 (30%).",
+        "May come too late for: T2 Name2 (50%) and T6 Name6 (8%). Check whether they already happened.",
+        "Targeted measure: almost all of its value comes from these steps.",
+    ]
 
 
 def test_a_broad_mitigation():
-    blocked = _blocked(0.2, 0.1, 0.1, 0.1, 0.1, *([0.05] * 20))  # the top 5 give 0.6 of 1.6
-    evidence = MitigationEvidence(blocked, in_next=1, next_listed=15, in_missed=0, missed_listed=15)
-    assert explain_mitigation(1.6, evidence) == (
-        "It counters 25 possible steps of this attack, among them T1 Name1 (20%), T2 Name2 (10%) "
-        "and T3 Name3 (10%). "
-        "1 of them is a likely next step it can still prevent. "
-        "A broad measure: it helps against many less likely steps at once rather than a few specific ones."
-    )
+    blocked = _blocked((0.2, "next"), (0.1, "next"), (0.1, "next"), (0.1, "next"), (0.1, "next"), *([(0.05, "next")] * 20))
+    assert explain_mitigation(1.6, MitigationEvidence(blocked)) == [
+        "Can still prevent: T1 Name1 (20%), T2 Name2 (10%) and T3 Name3 (10%).",
+        "Broad measure: it also covers 22 further, less likely steps, so its value adds up across the attack.",
+    ]
 
 
 def test_mitigation_explanation_of_a_few_steps():
-    one = MitigationEvidence(_blocked(0.4), in_next=1, next_listed=15, in_missed=0, missed_listed=15)
-    assert explain_mitigation(0.4, one) == (
-        "It counters one likely step of this attack: T1 Name1 (40%). It is a likely next step it can still prevent."
-    )
-    two = MitigationEvidence(_blocked(0.4, 0.1), in_next=0, next_listed=15, in_missed=1, missed_listed=4)
-    assert explain_mitigation(0.5, two) == (
-        "It counters some of the most likely steps of this attack: T1 Name1 (40%) and T2 Name2 (10%). "
-        "1 of them probably happened already: worth checking whether it did. "
-        "A targeted measure: all of its effect comes from these steps."
-    )
-    none = MitigationEvidence(_blocked(0.4, 0.1), in_next=0, next_listed=15, in_missed=0, missed_listed=15)
-    assert "None of them is among the listed next or probably missed steps." in explain_mitigation(0.5, none)
-    assert explain_mitigation(0.0, MitigationEvidence([], 0, 15, 0, 15)) == ""
+    assert explain_mitigation(0.4, MitigationEvidence(_blocked((0.4, "next")))) == [
+        "Can still prevent: T1 Name1 (40%).",
+    ]
+    assert explain_mitigation(0.5, MitigationEvidence(_blocked((0.4, "missed"), (0.1, "next")))) == [
+        "Can still prevent: T2 Name2 (10%).",
+        "May come too late for: T1 Name1 (40%). Check whether it already happened.",
+        "Targeted measure: all of its value comes from these steps.",
+    ]
+    assert explain_mitigation(0.0, MitigationEvidence([])) == []
+
+
+def test_no_score_arithmetic_in_the_mitigation_points():
+    text = " ".join(explain_mitigation(2.0, MitigationEvidence(_blocked((0.6, "next"), (0.5, "next")))))
+    assert "sum" not in text and "coverage" not in text and "It counters" not in text
 
 
 def test_extracted_explanations():

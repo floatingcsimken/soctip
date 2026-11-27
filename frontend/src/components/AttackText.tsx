@@ -1,4 +1,7 @@
+import { forStep } from '../indicators'
 import type { Candidate } from '../types'
+import { useIncidentValues } from '../incidentValues'
+import { IndicatorList } from './Indicators'
 
 /** The ATT&CK description of a technique or mitigation, paragraph by paragraph. */
 export function AttackText({ text }: { text: string }) {
@@ -36,10 +39,12 @@ export function Explanation({ lines }: { lines: string[] }) {
 
 /** Why a candidate got its place, and what the technique is (table row and graph panel). */
 export function CandidateDetails({ candidate }: { candidate: Candidate }) {
+  const { indicators, tactics } = useIncidentValues()
   return (
     <div className="candidate-details">
       <h4>Why here?</h4>
       <Explanation lines={candidate.explanation} />
+      <IndicatorList label="Check in your data:" indicators={forStep(indicators, candidate.tactic_orders, tactics)} />
       <CollapsedAttackText text={candidate.description} />
     </div>
   )

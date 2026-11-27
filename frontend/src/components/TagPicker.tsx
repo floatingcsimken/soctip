@@ -8,7 +8,6 @@ import {
   parentTechniques,
   removeTag,
   subTechniques,
-  tacticTag,
   techniqueTag,
 } from '../tagPicker'
 import type { Tactic, Technique } from '../types'
@@ -17,10 +16,12 @@ interface Props {
   tactics: Tactic[]
   tags: AlertTag[]
   onChange: (tags: AlertTag[]) => void
+  /** While an extraction runs: nothing can be chosen, added or removed until it ends. */
+  disabled?: boolean
 }
 
 /** The alert's ATT&CK tags, chosen from the release: technique, then sub-technique. */
-export function TagPicker({ tactics, tags, onChange }: Props) {
+export function TagPicker({ tactics, tags, onChange, disabled = false }: Props) {
   const [catalog, setCatalog] = useState<Technique[]>([])
   const [failed, setFailed] = useState(false)
   const [tactic, setTactic] = useState('')
@@ -71,30 +72,24 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
     <div className="tag-picker">
       <div className="field small">
         <label htmlFor={tacticId}>Tactic (filter)</label>
-        <div className="row tight">
-          <select id={tacticId} value={tactic} onChange={(e) => chooseTactic(e.target.value)}>
-            <option value="">All tactics</option>
-            {[...tactics]
-              .sort((a, b) => a.order - b.order)
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {optionLabel(t)}
-                </option>
-              ))}
-          </select>
-          <button
-            type="button"
-            className="secondary"
-            disabled={!selectedTactic}
-            onClick={() => selectedTactic && onChange(addTag(tags, tacticTag(selectedTactic)))}
-          >
-            Add tactic
-          </button>
-        </div>
+        <select id={tacticId} value={tactic} onChange={(e) => chooseTactic(e.target.value)} disabled={disabled}>
+          <option value="">All tactics</option>
+          {[...tactics]
+            .sort((a, b) => a.order - b.order)
+            .map((t) => (
+              <option key={t.id} value={t.id}>
+                {optionLabel(t)}
+              </option>
+            ))}
+        </select>
       </div>
       <label className="field small">
         Technique
-        <select value={technique} onChange={(e) => chooseTechnique(e.target.value)} disabled={catalog.length === 0}>
+        <select
+          value={technique}
+          onChange={(e) => chooseTechnique(e.target.value)}
+          disabled={disabled || catalog.length === 0}
+        >
           <option value="">{catalog.length === 0 ? 'Loading…' : `– choose (${parents.length}) –`}</option>
           {parents.map((t) => (
             <option key={t.id} value={t.id}>
@@ -105,7 +100,7 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
       </label>
       <label className="field small">
         Sub-technique
-        <select value={sub} onChange={(e) => setSub(e.target.value)} disabled={subs.length === 0}>
+        <select value={sub} onChange={(e) => setSub(e.target.value)} disabled={disabled || subs.length === 0}>
           <option value="">{technique && subs.length === 0 ? 'No sub-techniques' : '(none – the technique itself)'}</option>
           {subs.map((t) => (
             <option key={t.id} value={t.id}>
@@ -115,7 +110,7 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
         </select>
       </label>
       <div className="row add-tag">
-        <button type="button" className="secondary" disabled={!technique} onClick={add}>
+        <button type="button" className="secondary" disabled={disabled || !technique} onClick={add}>
           + Add
         </button>
       </div>
@@ -127,6 +122,7 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
               <button
                 type="button"
                 className="icon"
+                disabled={disabled}
                 aria-label={`Remove ${t.label}`}
                 onClick={() => onChange(removeTag(tags, t.id))}
               >

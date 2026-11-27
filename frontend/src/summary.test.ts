@@ -16,7 +16,7 @@ describe('summarize', () => {
       next_steps: [
         { technique_id: 'T3', name: 'RDP', probability: 0.43, lift: 2, phase: 'next', tactic_orders: [10], supporting_patterns: [], description: '', explanation: [] },
       ],
-      mitigations: [{ id: 'M1026', name: 'Privileged Account Management', description: '', coverage: 1, covered_techniques: [], explanation: '', apply: [] }],
+      mitigations: [{ id: 'M1026', name: 'Privileged Account Management', description: '', coverage: 1, covered_techniques: [], explanation: [], apply: [] }],
     }
     expect(summarize(analysis)).toEqual([
       { label: 'Most likely next step', value: 'RDP (43%)', id: 'T3', kind: 'next' },

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.analysis.flows import Flow
 from app.analysis.mitigation import Mitigation
 from app.api.main import create_app
+from app.ingest.attack_import import Source
 from app.service import AnalysisService, Tactic
 
 LOCAL = "http://127.0.0.1:8000"
@@ -22,6 +23,7 @@ def client(store):
         ],
         tactics=[Tactic("TA0001", "Initial Access", 0), Tactic("TA0002", "Execution", 2)],
         descriptions={"T1": "Technique one.\n\nSecond paragraph.", "T3": "Technique three."},
+        sources={("G1", "T3"): Source("Vendor Report 2024", "https://example.org/report")},
     )
     with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         yield test_client
@@ -59,10 +61,12 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     body = response.json()
     assert body["next_steps"][0]["technique_id"] == "T3"
     assert body["next_steps"][0]["supporting_patterns"][0]["name"]  # resolved to a name
+    links = {p["id"]: (p["url"], p["source"]) for p in body["next_steps"][0]["supporting_patterns"]}
+    assert links["G1"] == ("https://example.org/report", "Vendor Report 2024")  # the cited report
     probabilities = [c["probability"] for c in body["next_steps"]]
     assert probabilities == sorted(probabilities, reverse=True)
     assert body["mitigations"][0]["id"] == "M1"
-    assert body["mitigations"][0]["explanation"].startswith("It counters")
+    assert body["mitigations"][0]["explanation"][0].startswith("Can still prevent")
     [step] = body["mitigations"][0]["apply"]
     assert step["technique_id"] == "T3"
     assert step["guidance"] == "Turn three off."  # markup and citations removed
@@ -125,7 +129,10 @@ def test_extract_returns_selected_techniques(store):
     with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         body = test_client.post("/api/extract", json={"text": "three"}).json()
         tagged = test_client.post("/api/extract", json={"text": "three", "tags": "T3 attack.t1"}).json()
+        values = test_client.post("/api/extract", json={"text": "three from 10.0.0.5"}).json()
     assert body["llm_used"] is True
+    assert body["indicators"] == []
+    assert values["indicators"] == [{"kind": "ip", "value": "10.0.0.5"}]
     assert body["behaviors"] == ["three"]
     assert [(t["technique_id"], t["source"]) for t in body["techniques"]] == [("T3", "llm")]
     assert body["techniques"][0]["explanation"][1] == 'The model\'s note: "r"'
