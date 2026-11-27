@@ -45,10 +45,10 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
           {describeChange(change, result.observed.length)}
         </p>
       )}
-      <dl className="summary card">
+      <dl className="summary">
         {summarize(result).map((item) => (
-          <div key={item.label}>
-            <dt className="muted small">{item.label}</dt>
+          <div key={item.label} className={`summary-tile summary-${item.kind}`}>
+            <dt>{item.label}</dt>
             <dd>
               {item.id && <span className="tid">{item.id}</span>} {item.value}
             </dd>
@@ -99,13 +99,17 @@ function DefencePoints({ mitigations }: { mitigations: MitigationScore[] }) {
         <ol className="mitigations">
           {mitigations.map((m, index) => (
             <li key={m.id} className={index < CRITICAL_POINTS ? 'critical' : ''}>
-              <div>
+              <div className="mitigation-head">
+                <span className="rank" aria-hidden="true">
+                  {index + 1}
+                </span>
                 <span className="tid">{m.id}</span> <strong>{m.name}</strong>
+                {index < CRITICAL_POINTS && <span className="badge badge-critical">critical</span>}
                 <span
-                  className="muted small"
+                  className="coverage small"
                   title="How many of the likely steps (next and probably missed) it is expected to stop: the sum of their probabilities"
                 >
-                  {' '}– expected to stop {formatCoverage(m.coverage)} likely steps
+                  expected to stop {formatCoverage(m.coverage)} likely steps
                 </span>
               </div>
               {m.explanation ? (

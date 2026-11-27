@@ -14,6 +14,8 @@ export interface GraphNode {
   label: string
   x: number
   y: number
+  /** Diameter of the dot (0 for a tactic header, which has its own shape). */
+  size: number
   probability?: number
 }
 
@@ -34,8 +36,28 @@ export function nextSelection(current: string | null, clicked: string | null): s
 }
 
 const COLUMN_WIDTH = 190
-const ROW_HEIGHT = 80
-const HEADER_Y = -90
+const HEADER_Y = -70
+// The label under a dot: GraphView draws it with these, wrapped at LABEL_WIDTH
+export const LABEL_WIDTH = 160
+export const LABEL_FONT_SIZE = 12
+const LINE_HEIGHT = 15
+const CHAR_WIDTH = 6.6 // average at LABEL_FONT_SIZE: an estimate, so it errs on the wide side
+const LABEL_MARGIN = 4
+const GAP = 14 // between the end of a label and the next dot
+
+/** Diameter of a dot: an observed one fixed, a candidate by its probability. */
+export function dotSize(kind: Exclude<NodeKind, 'tactic'>, probability = 0): number {
+  if (kind === 'observed') return 32
+  const [min, max] = kind === 'next' ? [16, 56] : [16, 44]
+  return min + (max - min) * Math.min(1, Math.max(0, probability))
+}
+
+/** How many lines a label takes once wrapped at LABEL_WIDTH. */
+export function labelLines(label: string): number {
+  return label
+    .split('\n')
+    .reduce((lines, line) => lines + Math.max(1, Math.ceil((line.length * CHAR_WIDTH) / LABEL_WIDTH)), 0)
+}
 
 export function buildGraph(
   analysis: AnalyzeResponse,
@@ -46,7 +68,7 @@ export function buildGraph(
   const next = analysis.next_steps.slice(0, limits.next)
   const missed = analysis.missed_steps.slice(0, limits.missed)
 
-  const placed: { id: string; kind: NodeKind; label: string; order: number; probability?: number }[] = [
+  const placed: { id: string; kind: Exclude<NodeKind, 'tactic'>; label: string; order: number; probability?: number }[] = [
     ...analysis.observed.map((t) => ({
       id: t.id,
       kind: 'observed' as const,
@@ -60,7 +82,8 @@ export function buildGraph(
   // Columns only for tactics that actually occur, in the order of the matrix
   const orders = [...new Set(placed.map((p) => p.order))].sort((a, b) => a - b)
   const column = new Map(orders.map((order, index) => [order, index]))
-  const rows = new Map<number, number>()
+  // Where the next dot of a column may start: below the previous dot and its whole label
+  const bottoms = new Map<number, number>()
 
   const nodes: GraphNode[] = orders.map((order) => ({
     id: `tactic-${order}`,
@@ -68,17 +91,21 @@ export function buildGraph(
     label: tactics.find((t) => t.order === order)?.name ?? `Tactic ${order}`,
     x: column.get(order)! * COLUMN_WIDTH,
     y: HEADER_Y,
+    size: 0,
   }))
   for (const p of withParents(placed)) {
-    const row = rows.get(p.order) ?? 0
-    rows.set(p.order, row + 1)
+    const size = dotSize(p.kind, p.probability)
+    const top = bottoms.get(p.order) ?? 0
+    const y = top + size / 2
+    bottoms.set(p.order, y + size / 2 + LABEL_MARGIN + labelLines(p.label) * LINE_HEIGHT + GAP)
     nodes.push({
       id: p.id,
       kind: p.kind,
       label: p.label,
       probability: p.probability,
+      size,
       x: column.get(p.order)! * COLUMN_WIDTH,
-      y: row * ROW_HEIGHT,
+      y,
     })
   }
 

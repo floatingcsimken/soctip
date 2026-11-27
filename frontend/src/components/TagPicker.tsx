@@ -114,7 +114,7 @@ export function TagPicker({ tactics, tags, onChange }: Props) {
           ))}
         </select>
       </label>
-      <div className="row">
+      <div className="row add-tag">
         <button type="button" className="secondary" disabled={!technique} onClick={add}>
           + Add
         </button>

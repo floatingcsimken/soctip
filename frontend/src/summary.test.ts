@@ -19,8 +19,8 @@ describe('summarize', () => {
       mitigations: [{ id: 'M1026', name: 'Privileged Account Management', description: '', coverage: 1, covered_techniques: [], explanation: '', apply: [] }],
     }
     expect(summarize(analysis)).toEqual([
-      { label: 'Most likely next step', value: 'RDP (43%)', id: 'T3' },
-      { label: 'Top defence point', value: 'Privileged Account Management', id: 'M1026' },
+      { label: 'Most likely next step', value: 'RDP (43%)', id: 'T3', kind: 'next' },
+      { label: 'Top defence point', value: 'Privileged Account Management', id: 'M1026', kind: 'defence' },
     ])
   })
 

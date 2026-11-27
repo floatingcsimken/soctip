@@ -42,7 +42,9 @@ export function ObservedList({
 
   return (
     <section className="card">
-      <h2>2. Observed techniques</h2>
+      <h2>
+        <span className="step">2</span> Observed techniques
+      </h2>
       {llmUsed === false && (
         <p className="warning small">
           The language model was not available: these are only the closest search hits – check them.
@@ -91,8 +93,20 @@ export function ObservedList({
             <li key={o.technique_id}>
               <div className="observed-main">
                 <span className="tid">{o.technique_id}</span>
-                <span>{o.name}</span>
+                <span className="observed-name">{o.name}</span>
                 <span className={`badge badge-${o.source}`}>{SOURCE_LABELS[o.source]}</span>
+                <label className="confidence small">
+                  Confidence
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={o.confidence}
+                    onChange={(e) => onChange(setConfidence(observed, o.technique_id, Number(e.target.value)))}
+                  />
+                  <span>{formatProbability(o.confidence)}</span>
+                </label>
                 <button
                   type="button"
                   className="icon"
@@ -102,18 +116,6 @@ export function ObservedList({
                   ✕
                 </button>
               </div>
-              <label className="confidence small">
-                Confidence
-                <input
-                  type="range"
-                  min={0.05}
-                  max={1}
-                  step={0.05}
-                  value={o.confidence}
-                  onChange={(e) => onChange(setConfidence(observed, o.technique_id, Number(e.target.value)))}
-                />
-                <span>{formatProbability(o.confidence)}</span>
-              </label>
               {o.explanation && o.explanation.length > 0 && (
                 <details className="small">
                   <summary>Why?</summary>

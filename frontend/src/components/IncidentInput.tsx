@@ -115,7 +115,9 @@ export function IncidentInput({ tactics, onExtracted, onModelChange, onInputChan
 
   return (
     <section className="card">
-      <h2>1. Incident description</h2>
+      <h2>
+        <span className="step">1</span> Incident description
+      </h2>
       <ModelPicker options={models} value={model} onChange={chooseModel} disabled={running} />
       <p className="muted small">
         Paste a log or an alert, or describe in your own words what you see.
@@ -128,7 +130,7 @@ export function IncidentInput({ tactics, onExtracted, onModelChange, onInputChan
         aria-describedby="text-length"
         placeholder="E.g.: A non-admin account queried SPN information from Active Directory…"
       />
-      <p id="text-length" className={`small ${tooLong ? 'error' : 'muted'}`}>
+      <p id="text-length" className={`small counter ${tooLong ? 'error' : 'muted'}`}>
         {text.length.toLocaleString('en-US')} / {MAX_TEXT_CHARS.toLocaleString('en-US')} characters
         {tooLong &&
           ` – ${(text.length - MAX_TEXT_CHARS).toLocaleString('en-US')} too many: shorten it to the key events to extract.`}
@@ -139,12 +141,11 @@ export function IncidentInput({ tactics, onExtracted, onModelChange, onInputChan
       {language === 'en' && <p className="muted small">English text: split into steps directly, without translation.</p>}
       <h3>ATT&amp;CK tags of the alert (if any)</h3>
       <p className="muted small">
-        Techniques from the tags of detection rules (e.g. Sigma, SIEM, EDR) are added without a model,
-        with full confidence; tactic tags help the extraction. In a drop-down list, typing a letter
-        jumps to the first item with that name.
+        Tags of the detection rule (Sigma, SIEM, EDR): techniques are added with full confidence, tactics guide the
+        extraction.
       </p>
       <TagPicker tactics={tactics} tags={tags} onChange={setTags} />
-      <div className="row">
+      <div className="row actions">
         {running ? (
           <button type="button" className="danger" onClick={stop}>
             ■ Stop

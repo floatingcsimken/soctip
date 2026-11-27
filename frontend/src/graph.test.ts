@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildGraph, nextSelection, withParents } from './graph'
+import { buildGraph, labelLines, nextSelection, withParents } from './graph'
 import type { AnalyzeResponse, Candidate } from './types'
 
 const candidate = (id: string, orders: number[], probability: number, phase: 'next' | 'missed'): Candidate => ({
@@ -50,6 +50,27 @@ describe('buildGraph', () => {
   it('shows the steps, not the mitigations', () => {
     expect(nodes.map((n) => n.id)).not.toContain('M1')
     expect(nodes.find((n) => n.id === 'M_STEP')?.kind).toBe('missed') // missed steps stay, marked
+  })
+})
+
+describe('labels', () => {
+  it('count their wrapped lines', () => {
+    expect(labelLines('PowerShell\nT1059.001')).toBe(2)
+    expect(labelLines('System Network Configuration Discovery\nT1016 · 24%')).toBe(3)
+  })
+
+  it('never reach the next dot of their column', () => {
+    const long = (id: string, p: number) => ({
+      ...candidate(id, [10], p, 'next'),
+      name: 'Deobfuscate/Decode Files or Information With a Long Name',
+    })
+    const nodes = buildGraph({ ...ANALYSIS, next_steps: [long('A', 0.9), long('B', 0.8), long('C', 0.1)] }, TACTICS)
+    const column = nodes.filter((n) => n.kind !== 'tactic' && n.x === nodes.find((m) => m.id === 'A')!.x)
+    for (let i = 1; i < column.length; i++) {
+      const above = column[i - 1]
+      const labelEnd = above.y + above.size / 2 + labelLines(above.label) * 12 // at least a 12px line
+      expect(column[i].y - column[i].size / 2).toBeGreaterThan(labelEnd)
+    }
   })
 })
 

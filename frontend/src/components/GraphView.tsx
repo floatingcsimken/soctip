@@ -2,7 +2,7 @@ import cytoscape from 'cytoscape'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { formatProbability, formatSupport, specificity, specificityTitle } from '../format'
-import { buildGraph, nextSelection } from '../graph'
+import { LABEL_FONT_SIZE, LABEL_WIDTH, buildGraph, nextSelection } from '../graph'
 import type { AnalyzeResponse, Tactic } from '../types'
 import { CandidateDetails, CollapsedAttackText } from './AttackText'
 
@@ -14,6 +14,9 @@ interface Props {
 }
 
 const NO_FRESH = new Set<string>()
+const GRAPH_PADDING = 24
+const MIN_HEIGHT = 220
+const MAX_HEIGHT = 640
 
 export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
   const container = useRef<HTMLDivElement>(null)
@@ -33,7 +36,7 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
           id: n.id,
           label: n.label,
           kind: n.kind,
-          p: n.probability ?? 0,
+          size: n.size,
           fresh: fresh.has(n.id) ? 1 : 0,
         },
         position: { x: n.x, y: n.y },
@@ -51,36 +54,35 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
           style: {
             label: 'data(label)',
             'text-wrap': 'wrap',
-            'text-max-width': '160px',
-            'font-size': 11,
+            'text-max-width': `${LABEL_WIDTH}px`,
+            'font-size': LABEL_FONT_SIZE,
+            'line-height': 1.25,
             color: color('--text'),
             'text-valign': 'bottom',
             'text-margin-y': 4,
-            width: 26,
-            height: 26,
+            width: 'data(size)',
+            height: 'data(size)',
           },
         },
         {
           selector: 'node[kind = "tactic"]',
           style: {
             shape: 'round-rectangle',
-            width: 170,
-            height: 26,
-            'background-color': color('--border'),
+            width: 176,
+            height: 32,
+            'background-color': color('--accent-soft-solid'),
             'text-valign': 'center',
             'text-margin-y': 0,
             'font-weight': 'bold',
-            'font-size': 12,
-            color: color('--muted'),
+            'font-size': 13,
+            color: color('--accent'),
           },
         },
-        { selector: 'node[kind = "observed"]', style: { 'background-color': color('--node-observed'), width: 32, height: 32 } },
+        { selector: 'node[kind = "observed"]', style: { 'background-color': color('--node-observed') } },
         {
           selector: 'node[kind = "next"]',
           style: {
             'background-color': color('--node-next'),
-            width: 'mapData(p, 0, 1, 16, 56)',
-            height: 'mapData(p, 0, 1, 16, 56)',
           },
         },
         {
@@ -91,8 +93,6 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
             'border-width': 2,
             'border-style': 'dashed',
             'border-color': color('--node-missed'),
-            width: 'mapData(p, 0, 1, 16, 44)',
-            height: 'mapData(p, 0, 1, 16, 44)',
           },
         },
         // After the kind-specific styles, so the ring also replaces the dashed border of a missed step
@@ -110,7 +110,13 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
     cy.on('tap', (event) => {
       if (event.target === cy) setSelected((current) => nextSelection(current, null))
     })
-    cy.fit(undefined, 30)
+    // As tall as the drawing needs at the zoom that fits its width: no empty band above
+    // and below a few rows, no tiny graph for many columns
+    const box = cy.elements().boundingBox()
+    const zoom = Math.min(1.2, (container.current.clientWidth - 2 * GRAPH_PADDING) / box.w)
+    container.current.style.height = `${Math.round(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, box.h * zoom + 2 * GRAPH_PADDING)))}px`
+    cy.resize()
+    cy.fit(undefined, GRAPH_PADDING)
     graph.current = cy
     return () => {
       graph.current = null

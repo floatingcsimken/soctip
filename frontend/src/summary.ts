@@ -5,6 +5,7 @@ export interface SummaryItem {
   label: string
   value: string
   id?: string // technique or mitigation ID, shown next to the value
+  kind: 'next' | 'defence'
 }
 
 /**
@@ -20,9 +21,10 @@ export function summarize(analysis: AnalyzeResponse): SummaryItem[] {
       label: 'Most likely next step',
       value: `${next.name} (${formatProbability(next.probability)})`,
       id: next.technique_id,
+      kind: 'next',
     })
   }
   const [mitigation] = analysis.mitigations
-  if (mitigation) items.push({ label: 'Top defence point', value: mitigation.name, id: mitigation.id })
+  if (mitigation) items.push({ label: 'Top defence point', value: mitigation.name, id: mitigation.id, kind: 'defence' })
   return items
 }
