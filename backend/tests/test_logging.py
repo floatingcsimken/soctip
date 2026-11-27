@@ -10,6 +10,7 @@ from app.extraction.extractor import TechniqueExtractor
 from app.extraction.index import TechniqueIndex
 from app.llm import LLMError, OllamaChatClient
 from app.logging_config import LOG_FILE, LOGGER, request_id, setup_logging
+from app.model_catalog import ModelCatalog
 from app.service import AnalysisService
 from tests.test_extraction import NAMES, TEXTS, FakeChat, FakeEmbedding
 from tests.test_llm import FakeStream, ollama_chunks
@@ -111,7 +112,7 @@ def test_a_streamed_extraction_logs_under_the_id_of_its_request(store, tmp_path)
         {t: info.name for t, info in store.techniques.items()},
         texts,
     )
-    service = AnalysisService(store, [], [], [], extractor=extractor)
+    service = AnalysisService(store, [], [], [], models=ModelCatalog(extractor))
     with TestClient(create_app(lambda: service, log_dir=tmp_path), base_url=LOCAL) as client:
         client.post("/api/extract/stream", json={"text": "three"})
     for handler in _soctip_handlers():

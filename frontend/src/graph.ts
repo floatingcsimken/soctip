@@ -21,10 +21,9 @@ export interface GraphNode {
 
 export interface GraphLimits {
   next: number
-  missed: number
 }
 
-export const DEFAULT_LIMITS: GraphLimits = { next: 8, missed: 5 }
+export const DEFAULT_LIMITS: GraphLimits = { next: 8 }
 
 /**
  * The node whose details are shown after a click: the clicked node, unless it is the one
@@ -46,7 +45,7 @@ const LABEL_MARGIN = 4
 const GAP = 14 // between the end of a label and the next dot
 
 /** Diameter of a dot: an observed one fixed, a candidate by its probability. */
-export function dotSize(kind: Exclude<NodeKind, 'tactic'>, probability = 0): number {
+function dotSize(kind: Exclude<NodeKind, 'tactic'>, probability = 0): number {
   if (kind === 'observed') return 32
   const [min, max] = kind === 'next' ? [16, 56] : [16, 44]
   return min + (max - min) * Math.min(1, Math.max(0, probability))
@@ -66,7 +65,8 @@ export function buildGraph(
 ): GraphNode[] {
   const current = Math.max(-1, ...analysis.observed.flatMap((t) => t.tactic_orders))
   const next = analysis.next_steps.slice(0, limits.next)
-  const missed = analysis.missed_steps.slice(0, limits.missed)
+  // The backend sends only the missed steps the graph shows; the table lists every next step
+  const missed = analysis.missed_steps
 
   const placed: { id: string; kind: Exclude<NodeKind, 'tactic'>; label: string; order: number; probability?: number }[] = [
     ...analysis.observed.map((t) => ({

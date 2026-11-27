@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatProbability, specificity, specificityTitle } from '../format'
 import { LABEL_FONT_SIZE, LABEL_WIDTH, buildGraph, nextSelection } from '../graph'
 import type { AnalyzeResponse, Tactic } from '../types'
-import { CandidateDetails, CollapsedAttackText } from './AttackText'
+import { CollapsedAttackText } from './AttackText'
+import { CandidateDetails } from './CandidateDetails'
 import { KnownUsers } from './KnownUsers'
 
 interface Props {

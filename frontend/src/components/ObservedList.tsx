@@ -1,7 +1,7 @@
 import { formatProbability } from '../format'
 import { addObserved, fromExtracted, removeObserved, setConfidence } from '../observed'
 import type { ExtractedTechnique, Indicator, Observed } from '../types'
-import { Explanation } from './AttackText'
+import { Explanation } from './Explanation'
 import { IndicatorList } from './Indicators'
 
 /** What the last extraction says about its own input. */

@@ -49,11 +49,7 @@ class ApplyStepOut(BaseModel):
 
     technique_id: str
     name: str
-    probability: float
-    phase: str  # "next" or "missed", as for the candidates
-    platforms: list[str]
     guidance: str  # ATT&CK's text for this mitigation and technique, markup removed
-    references: list[str]  # the sources that text cites
 
 
 class MitigationOut(BaseModel):
@@ -110,7 +106,6 @@ class ExtractResponse(BaseModel):
     translation: str  # Hungarian text only: English text is not translated
     language: Literal["hu", "en"] | None  # detected; decides the path; None: no text
     truncated: bool  # only the start of a long text was read
-    tactic_tags: list[str]  # tactics named by the tags (a hint for the selection step)
     unknown_tags: list[str]  # tags that are no technique or tactic of the ATT&CK release
     indicators: list[IndicatorOut]  # concrete values of the text (IP, domain, hash, ...)
 

@@ -31,8 +31,3 @@ export const specificityTitle = (lift: number) =>
 
 /** Expected number of likely attacker steps (next and missed) a mitigation blocks. */
 export const formatCoverage = (coverage: number) => oneDecimal.format(coverage)
-
-export function formatSupport(names: string[], shown = 3): string {
-  if (names.length <= shown) return names.join(', ')
-  return `${names.slice(0, shown).join(', ')} and ${names.length - shown} more`
-}

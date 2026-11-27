@@ -15,7 +15,7 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import StreamingResponse
 
@@ -26,7 +26,6 @@ from app.api.schemas import (
     AnalyzeResponse,
     ExtractEvent,
     ExtractRequest,
-    ExtractResponse,
     ModelOut,
     TacticOut,
     TechniqueOut,
@@ -35,12 +34,8 @@ from app.cancellation import Cancelled, CancelToken
 from app.config import settings
 from app.db import get_driver
 from app.logging_config import new_request_id, request_id, setup_logging
-from app.service import (
-    AnalysisService,
-    ExtractionUnavailableError,
-    UnknownModelError,
-    UnknownTechniquesError,
-)
+from app.model_catalog import ExtractionUnavailableError, UnknownModelError
+from app.service import AnalysisService, UnknownTechniquesError
 
 log = logging.getLogger(__name__)
 
@@ -110,13 +105,6 @@ def create_app(
     def tactics(request: Request) -> list[TacticOut]:
         return [TacticOut(id=t.id, name=t.name, order=t.order) for t in service(request).tactics]
 
-    @app.get("/api/techniques")
-    def techniques(
-        request: Request, q: str = Query(min_length=1), limit: int = Query(20, ge=1, le=100)
-    ) -> list[TechniqueOut]:
-        svc = service(request)
-        return [technique_out(info, svc.descriptions.get(info.id, "")) for info in svc.search_techniques(q, limit)]
-
     @app.get("/api/techniques/catalog")
     def technique_catalog(request: Request) -> list[TechniqueOut]:
         """Every technique without its description: the tag picker loads it once."""
@@ -128,7 +116,7 @@ def create_app(
         """The chat models for the extraction: the local one first, then the cloud ones."""
         return [
             ModelOut(id=o.id, label=o.label, cloud=o.cloud, available=o.available, reason=o.reason)
-            for o in service(request).models()
+            for o in service(request).models.options()
         ]
 
     def check_model(svc: AnalysisService, body: ExtractRequest) -> None:
@@ -136,28 +124,15 @@ def create_app(
         if not body.text.strip():
             return  # tags alone need no model
         try:
-            svc.model_option(body.model)
+            svc.models.option(body.model)
         except UnknownModelError as error:
             raise HTTPException(422, str(error)) from error
         except ExtractionUnavailableError as error:
             raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
 
-    @app.post("/api/extract")
-    def extract(request: Request, body: ExtractRequest) -> ExtractResponse:
-        """For scripts: the UI uses /api/extract/stream. This one cannot be stopped - a
-        closed connection does not cancel it - so a request holds the model until done."""
-        svc = service(request)
-        check_model(svc, body)
-        try:
-            return extract_response(
-                svc.extract(body.text, body.tags, model=body.model)
-            )
-        except ExtractionUnavailableError as error:
-            raise HTTPException(503, f"Technique extraction unavailable: {error}") from error
-
     @app.post("/api/extract/stream")
     def extract_stream(request: Request, body: ExtractRequest) -> StreamingResponse:
-        """The same as /api/extract, as newline-delimited JSON: one {"stage": ...} line
+        """Techniques of the text and the tags, as newline-delimited JSON: one {"stage": ...} line
         when each step starts (30-70 s with the local model), then {"result": ...}
         or {"error": ...}."""
         svc = service(request)
@@ -210,7 +185,8 @@ def create_app(
                         continue
                     if event is None:
                         return
-                    yield event.model_dump_json(exclude_none=True) + "\n"
+                    # Only the fields of this event; nulls inside the result stay null
+                    yield event.model_dump_json(exclude_unset=True) + "\n"
             finally:
                 token.cancel()  # no effect on an extraction that has finished
 

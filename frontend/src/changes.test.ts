@@ -45,15 +45,6 @@ describe('diffAnalysis', () => {
     expect(diffAnalysis(BEFORE, BEFORE.input, result).newCandidates).toEqual(['T1059.005'])
   })
 
-  it('counts only the missed steps the graph shows', () => {
-    const missed = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6'].map((id) => candidate(id, 'missed'))
-    const before = { ...BEFORE, result: { ...EMPTY, missed_steps: missed.slice(0, 5) } }
-    const hidden = { ...EMPTY, missed_steps: [...missed.slice(0, 5), candidate('M_NEW', 'missed')] }
-    expect(diffAnalysis(before, before.input, hidden).newCandidates).toEqual([]) // 6th: not drawn
-    const shown = { ...EMPTY, missed_steps: [candidate('M_NEW', 'missed'), ...missed.slice(0, 5)] }
-    expect(diffAnalysis(before, before.input, shown).newCandidates).toEqual(['M_NEW'])
-  })
-
   it('reports removal and confidence changes', () => {
     const change = diffAnalysis(BEFORE, input(['T1566.001'], 0.5), BEFORE.result)
     expect(change.removed).toEqual(['T1204.002'])

@@ -14,6 +14,7 @@ from app import cancellation
 from app.api.main import create_app
 from app.extraction.extractor import TechniqueExtractor
 from app.extraction.index import TechniqueIndex
+from app.model_catalog import ModelCatalog
 from app.service import AnalysisService
 from tests.test_extraction import FakeChat, FakeEmbedding
 
@@ -47,7 +48,7 @@ def _service(store, chat) -> AnalysisService:
     extractor = TechniqueExtractor(
         TechniqueIndex.build(texts, FakeEmbedding()), chat, {t: i.name for t, i in store.techniques.items()}, texts
     )
-    return AnalysisService(store, [], [], [], extractor=extractor)
+    return AnalysisService(store, [], [], [], models=ModelCatalog(extractor))
 
 
 @pytest.fixture

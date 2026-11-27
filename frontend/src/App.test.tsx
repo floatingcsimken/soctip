@@ -18,7 +18,7 @@ const EXTRACTED: ExtractResponse = {
     explanation: [],
   }],
   suggestions: [], llm_used: null, behaviors: [], translation: '', language: null, truncated: false,
-  tactic_tags: [], unknown_tags: [], indicators: [{ kind: 'ip', value: '10.0.0.5' }],
+  unknown_tags: [], indicators: [{ kind: 'ip', value: '10.0.0.5' }],
 }
 
 vi.mock('./api', async (importOriginal) => {

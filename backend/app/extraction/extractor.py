@@ -110,7 +110,6 @@ class ExtractionResult:
     behaviors: list[str] = field(default_factory=list)  # English sentences used for the search
     translation: str = ""  # Hungarian text only
     truncated: bool = False  # longer than max_chars: only the start of the text was read
-    tactic_tags: list[str] = field(default_factory=list)
     unknown_tags: list[str] = field(default_factory=list)
     language: Language | None = None  # of the text; decides the path; None: no text
     indicators: list[Indicator] = field(default_factory=list)  # concrete values in the text

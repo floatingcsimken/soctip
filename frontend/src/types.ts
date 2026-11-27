@@ -40,7 +40,6 @@ export interface ExtractResponse {
   /** Detected language of the text; decides the path. null: there was no text. */
   language: 'hu' | 'en' | null
   truncated: boolean
-  tactic_tags: string[]
   unknown_tags: string[]
   /** Concrete values of the text (IP, domain, hash, ...), as written in it. */
   indicators: Indicator[]
@@ -79,14 +78,8 @@ export interface Candidate {
 export interface ApplyStep {
   technique_id: string
   name: string
-  probability: number
-  phase: 'next' | 'missed'
-  /** Empty when ATT&CK gives none; then not shown. */
-  platforms: string[]
   /** ATT&CK's own text for this mitigation and technique; empty when there is none. */
   guidance: string
-  /** The sources the guidance cites. */
-  references: string[]
 }
 
 export interface MitigationScore {

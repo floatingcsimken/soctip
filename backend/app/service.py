@@ -6,7 +6,7 @@ from typing import Any
 
 import logging
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from neo4j import Driver
@@ -20,11 +20,11 @@ from app.analysis.mitigation import (
     load_mitigations,
     rank_mitigations,
 )
-from app.analysis.patterns import PatternStore, TechniqueInfo, is_preparation_only, load_pattern_store
+from app.analysis.patterns import PatternStore, is_preparation_only, load_pattern_store
 from app.analysis.ranking import Candidate, Ranker, RankingConfig
 from app.analysis.sequence import SequenceModel
 from app.analysis.similarity import Match
-from app.config import CloudModel, settings
+from app.config import settings
 from app.explain import (
     MITIGATION_NAMED,
     CandidateEvidence,
@@ -50,7 +50,8 @@ from app.extraction.index import (
 from app.extraction.indicators import find_indicators
 from app.extraction.tags import parse_tags
 from app.ingest.attack_import import Source, attack_page, load_attack_bundle, usage_sources
-from app.llm import ChatClient, LLMError, OllamaEmbeddingClient, Provider, chat_client
+from app.llm import LLMError, OllamaEmbeddingClient, Provider, chat_client
+from app.model_catalog import LOCAL_MODEL, ExtractionUnavailableError, ModelCatalog
 
 log = logging.getLogger(__name__)
 
@@ -80,33 +81,10 @@ class UnknownTechniquesError(ValueError):
         super().__init__(f"unknown techniques: {', '.join(self.technique_ids)}")
 
 
-class ExtractionUnavailableError(RuntimeError):
-    """Technique extraction needs the embedding model, which is not reachable."""
-
-
-class UnknownModelError(ValueError):
-    """The request names a chat model that is not offered."""
-
-
-LOCAL_MODEL = "local"  # the model ID of the default, local chat model
-
-
-@dataclass(frozen=True)
-class ModelOption:
-    """A chat model the analyst can choose for the extraction (ADR 0006)."""
-
-    id: str  # "local", or "<provider>:<model>"
-    label: str
-    provider: Provider
-    model: str
-    cloud: bool  # the incident text leaves the machine
-    available: bool
-    reason: str = ""  # why it is not available
-
-
-def _has_key(provider: Provider) -> bool:
-    key = {"anthropic": settings.anthropic_api_key, "openrouter": settings.openrouter_api_key}.get(provider)
-    return key is not None and bool(key.get_secret_value().strip())
+# As many steps as the UI shows: every next step in its table, the probably missed
+# ones in the graph. The mitigations are ranked over all candidates all the same.
+NEXT_STEPS_SHOWN = 15
+MISSED_STEPS_SHOWN = 5
 
 
 class AnalysisService:
@@ -117,22 +95,17 @@ class AnalysisService:
         mitigations: Iterable[Mitigation],
         tactics: Iterable[Tactic],
         config: RankingConfig = RankingConfig(),
-        extractor: TechniqueExtractor | None = None,
+        models: ModelCatalog | None = None,
         descriptions: Mapping[str, str] | None = None,
-        cloud_models: Sequence[CloudModel] = (),
         sources: Mapping[tuple[str, str], Source] | None = None,
-        has_key: Callable[[Provider], bool] = _has_key,
-        chat_factory: Callable[[Provider, str], ChatClient] = chat_client,
     ) -> None:
         self.store = store
-        self._cloud_models = list(cloud_models)
-        self._has_key, self._chat_factory = has_key, chat_factory
-        self._chats: dict[str, ChatClient] = {}  # cloud clients, reused across requests
+        # The chat models of the extraction; without one, only the analysis works
+        self.models = models or ModelCatalog()
         self.mitigations = list(mitigations)
         self.tactics = list(tactics)
         self.ranker = Ranker(store, config, SequenceModel(flows, store.techniques))
         self.pattern_names = {p.id: p.name for p in store.patterns}
-        self.extractor = extractor
         # ATT&CK descriptions of the techniques, with paragraphs, for display
         self.descriptions = dict(descriptions or {})
         self._tactic_names = {t.order: t.name for t in self.tactics}
@@ -161,9 +134,8 @@ class AnalysisService:
             flows=flows,
             mitigations=mitigations,
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
-            extractor=build_extractor(driver, store, bundle=bundle),
+            models=ModelCatalog(build_extractor(driver, store, bundle=bundle), settings.cloud_models),
             descriptions=load_technique_descriptions(driver, display=True),
-            cloud_models=settings.cloud_models,
             sources=usage_sources(bundle),
         )
 
@@ -172,51 +144,6 @@ class AnalysisService:
         one (e.g. a use through the pattern's software), its ATT&CK page and no title."""
         cited = self._sources.get((pattern, technique))
         return (cited.url, cited.title) if cited else (attack_page(pattern), "")
-
-    def models(self) -> list[ModelOption]:
-        """The local model first, then the cloud models; unusable ones say why."""
-        no_index = "technique extraction is not available (is Ollama running?)"
-        options = [
-            ModelOption(
-                LOCAL_MODEL,
-                f"Local ({settings.chat_model})",
-                "ollama",
-                settings.chat_model,
-                cloud=False,
-                available=self.extractor is not None,
-                reason="" if self.extractor is not None else no_index,
-            )
-        ]
-        for m in self._cloud_models:
-            if self.extractor is None:
-                reason = no_index
-            elif not self._has_key(m.provider):
-                reason = f"no API key ({m.provider.upper()}_API_KEY in .env)"
-            else:
-                reason = ""
-            options.append(
-                ModelOption(f"{m.provider}:{m.model}", m.label, m.provider, m.model, True, not reason, reason)
-            )
-        return options
-
-    def model_option(self, model_id: str) -> ModelOption:
-        """The offered model with this ID; raises if it is unknown or unusable."""
-        option = next((o for o in self.models() if o.id == model_id), None)
-        if option is None:
-            raise UnknownModelError(f"unknown model: {model_id}")
-        if not option.available:
-            raise ExtractionUnavailableError(f"{option.label}: {option.reason}")
-        return option
-
-    def _extractor_for(self, model_id: str) -> TechniqueExtractor:
-        if self.extractor is None:
-            raise ExtractionUnavailableError("the embedding model was not reachable at startup")
-        option = self.model_option(model_id)
-        if option.id == LOCAL_MODEL:
-            return self.extractor
-        if option.id not in self._chats:
-            self._chats[option.id] = self._chat_factory(option.provider, option.model)
-        return self.extractor.with_chat(self._chats[option.id])
 
     def extract(
         self,
@@ -249,7 +176,7 @@ class AnalysisService:
             for technique, tag in alert.techniques.items()
         ]
         if text.strip():
-            extractor = self._extractor_for(model)
+            extractor = self.models.extractor_for(model)
             try:
                 result = extractor.extract(text, progress=progress, tactic_hints=alert.tactics)
             except LLMError as error:  # the search itself needs the embedding model
@@ -261,16 +188,11 @@ class AnalysisService:
             result,
             techniques=tagged + [e for e in result.techniques if e.technique_id not in alert.techniques],
             suggestions=[e for e in result.suggestions if e.technique_id not in alert.techniques],
-            tactic_tags=alert.tactics,
             unknown_tags=alert.unknown,
             indicators=find_indicators(text),
         )
 
-    def analyze(
-        self,
-        observed: Mapping[str, float],
-        top_n: int = 15,
-    ) -> AnalysisResult:
+    def analyze(self, observed: Mapping[str, float]) -> AnalysisResult:
         """Techniques of the attacker's own preparation (platform PRE only) are never
         suggested: they happen on no system of the analyst, who cannot observe or block
         them. The evaluation ranks with the Ranker directly, so its results keep them."""
@@ -283,8 +205,8 @@ class AnalysisService:
         candidates = [
             c for c in result.candidates if not is_preparation_only(self.store.techniques[c.technique_id].platforms)
         ]
-        next_steps = [c for c in candidates if c.phase == "next"][:top_n]
-        missed_steps = [c for c in candidates if c.phase == "missed"][:top_n]
+        next_steps = [c for c in candidates if c.phase == "next"][:NEXT_STEPS_SHOWN]
+        missed_steps = [c for c in candidates if c.phase == "missed"][:MISSED_STEPS_SHOWN]
         log.info(
             "Analysis of %d observed techniques (%s) -> %d candidates, top: %s, in %.0f ms",
             len(observed),
@@ -319,9 +241,7 @@ class AnalysisService:
             },
             # The same most probable candidates the explanation names, with ATT&CK's guidance
             apply_steps={
-                s.mitigation.id: apply_steps(
-                    s, by_id, lambda t: self.store.techniques[t].platforms, MITIGATION_NAMED
-                )
+                s.mitigation.id: apply_steps(s, by_id, MITIGATION_NAMED)
                 for s in mitigations
             },
         )
@@ -357,18 +277,6 @@ class AnalysisService:
 
     def _label(self, technique: str) -> str:
         return f"{technique} ({self.store.techniques[technique].name})"
-
-    def search_techniques(self, query: str, limit: int = 20) -> list[TechniqueInfo]:
-        """Techniques whose ID starts with, or whose name contains, the query."""
-        query = query.strip().lower()
-        matches = [
-            info
-            for info in self.store.techniques.values()
-            if info.id.lower().startswith(query) or query in info.name.lower()
-        ]
-        # Exact ID first, then parent techniques before their sub-techniques
-        matches.sort(key=lambda info: (info.id.lower() != query, info.id))
-        return matches[:limit]
 
 
 def build_extractor(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatLift, formatProbability, formatSupport, specificity, specificityTitle } from './format'
+import { formatLift, formatProbability, specificity, specificityTitle } from './format'
 import { addObserved, removeObserved, setConfidence } from './observed'
 import type { Observed } from './types'
 
@@ -47,10 +47,5 @@ describe('formatting', () => {
     expect(specificity(0)).toBe('no known attacker uses it')
     expect(specificityTitle(2.14)).toBe('2.1× its usual frequency among known attackers')
     expect(specificityTitle(0)).toMatch(/no known attacker/i)
-  })
-
-  it('shortens long support lists', () => {
-    expect(formatSupport(['A', 'B'])).toBe('A, B')
-    expect(formatSupport(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more')
   })
 })

@@ -1,4 +1,3 @@
-import { DEFAULT_LIMITS } from './graph'
 import type { AnalyzeResponse } from './types'
 
 /** What an analysis was computed from. */
@@ -44,12 +43,10 @@ export function diffAnalysis(previous: Shown | null, input: AnalysisInput, resul
     const seen = new Set(old.map((c) => c.technique_id))
     return current.map((c) => c.technique_id).filter((id) => !seen.has(id))
   }
-  // Only what the analyst can see: every next step is in the table, but only the top
-  // missed steps are drawn in the graph; a change further down is not news to anyone
-  const missed = (r: AnalyzeResponse) => r.missed_steps.slice(0, DEFAULT_LIMITS.missed)
+  // The backend sends only what the UI shows, so every new candidate can be seen
   const newCandidates = [
     ...newIn(previous.result.next_steps, result.next_steps),
-    ...newIn(missed(previous.result), missed(result)),
+    ...newIn(previous.result.missed_steps, result.missed_steps),
   ]
   return { first: false, added, removed, confidenceChanged, newCandidates }
 }

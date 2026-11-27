@@ -190,10 +190,9 @@ describe('Results', () => {
       covered_techniques: ['T1558.003'], explanation: [],
       apply: [
         {
-          technique_id: 'T1558.003', name: 'Kerberoasting', probability: 0.3, phase: 'next', platforms: ['Windows'],
-          guidance: 'Prefer AES over RC4.', references: ['Microsoft'],
+          technique_id: 'T1558.003', name: 'Kerberoasting', guidance: 'Prefer AES over RC4.',
         },
-        { technique_id: 'T1003', name: 'OS Credential Dumping', probability: 0.2, phase: 'next', platforms: [], guidance: '', references: [] },
+        { technique_id: 'T1003', name: 'OS Credential Dumping', guidance: '' },
       ],
     }
     render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
@@ -203,7 +202,7 @@ describe('Results', () => {
     expect(card.textContent).toContain('M1041 Encrypt Sensitive Information')
     expect(screen.getByText('Prefer AES over RC4.').tagName).toBe('P')
     expect(screen.getAllByText('How to')).toHaveLength(1) // a step without guidance has none
-    expect(card.textContent).not.toMatch(/Windows|Microsoft|30%|YAML/)
+    expect(card.textContent).not.toMatch(/YAML/)
   })
 
   it('pages under the graph from the next steps to the defence points and around', () => {

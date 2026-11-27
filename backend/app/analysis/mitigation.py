@@ -10,8 +10,7 @@ and made the recommendation worse than a static list (docs/experiments.md, exper
 
 from __future__ import annotations
 
-import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from neo4j import Driver
@@ -26,9 +25,6 @@ RETURN m.id AS id, m.name AS name, m.description AS description,
 ORDER BY id
 """
 
-CITATION = re.compile(r"\(Citation:\s*([^)]*)\)")
-
-
 @dataclass(frozen=True)
 class Mitigation:
     id: str
@@ -41,21 +37,12 @@ class Mitigation:
 
 @dataclass(frozen=True)
 class ApplyStep:
-    """How to apply a mitigation against one covered candidate. Only ATT&CK data and
-    the ranking: a field without data stays empty and is not shown."""
+    """How to apply a mitigation against one covered candidate: ATT&CK's guidance for
+    the pair, empty when ATT&CK gives none."""
 
     technique_id: str
     name: str
-    probability: float
-    phase: str
-    platforms: tuple[str, ...]
     guidance: str  # raw ATT&CK text, markup and citations included
-    references: tuple[str, ...]  # the sources the guidance cites, in order
-
-
-def citations(text: str) -> tuple[str, ...]:
-    """The (Citation: ...) names of an ATT&CK text, each once, in order."""
-    return tuple(dict.fromkeys(name.strip() for name in CITATION.findall(text or "") if name.strip()))
 
 
 @dataclass(frozen=True)
@@ -82,25 +69,13 @@ def load_mitigations(driver: Driver) -> list[Mitigation]:
 def apply_steps(
     score: MitigationScore,
     candidates: Mapping[str, Candidate],
-    platforms: Callable[[str], Sequence[str]],
     limit: int,
 ) -> list[ApplyStep]:
     """The most probable covered candidates with ATT&CK's guidance for each."""
     steps = []
     for technique in score.covered_techniques[:limit]:  # most probable first
-        candidate = candidates[technique]
         guidance = score.mitigation.guidance.get(technique, "")
-        steps.append(
-            ApplyStep(
-                technique_id=technique,
-                name=candidate.name,
-                probability=candidate.probability,
-                phase=candidate.phase,
-                platforms=tuple(platforms(technique)),
-                guidance=guidance,
-                references=citations(guidance),
-            )
-        )
+        steps.append(ApplyStep(technique, candidates[technique].name, guidance))
     return steps
 
 

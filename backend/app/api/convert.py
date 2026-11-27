@@ -82,11 +82,7 @@ def analysis_response(
                     ApplyStepOut(
                         technique_id=step.technique_id,
                         name=step.name,
-                        probability=step.probability,
-                        phase=step.phase,
-                        platforms=list(step.platforms),
                         guidance=display_description(step.guidance),
-                        references=list(step.references),
                     )
                     for step in result.apply_steps.get(s.mitigation.id, [])
                 ],
@@ -115,7 +111,6 @@ def extract_response(result: ExtractionResult) -> ExtractResponse:
         translation=result.translation,
         language=result.language,
         truncated=result.truncated,
-        tactic_tags=result.tactic_tags,
         unknown_tags=result.unknown_tags,
         indicators=[IndicatorOut(kind=i.kind, value=i.value) for i in result.indicators],
     )

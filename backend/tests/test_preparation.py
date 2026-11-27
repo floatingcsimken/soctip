@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.analysis.patterns import PREPARATION, TechniqueInfo, is_preparation_only
 from app.api.main import create_app
-from app.service import AnalysisService
+from app.service import MISSED_STEPS_SHOWN, NEXT_STEPS_SHOWN, AnalysisService
 
 LOCAL = "http://127.0.0.1"
 
@@ -32,6 +32,7 @@ def test_preparation_techniques_are_never_suggested(store_with_preparation):
     suggested = {c.technique_id for c in [*result.next_steps, *result.missed_steps]}
     assert "T7" not in suggested
     assert suggested  # the others still are
+    assert len(result.next_steps) <= NEXT_STEPS_SHOWN and len(result.missed_steps) <= MISSED_STEPS_SHOWN
     # The ranker itself (used by the evaluation) still scores it
     assert "T7" in {c.technique_id for c in service.ranker.rank({"T1": 1.0, "T2": 1.0}).candidates}
 

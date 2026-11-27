@@ -30,7 +30,7 @@ const TACTICS = [
 ]
 
 describe('buildGraph', () => {
-  const nodes = buildGraph(ANALYSIS, TACTICS, { next: 8, missed: 5 })
+  const nodes = buildGraph(ANALYSIS, TACTICS, { next: 8 })
   const node = (id: string) => nodes.find((n) => n.id === id)!
 
   it('creates columns only for occurring tactics, in the order of the matrix', () => {

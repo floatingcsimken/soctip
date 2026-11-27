@@ -125,7 +125,8 @@ npm test
 |---|---|
 | `api/main.py` | REST API (FastAPI): végpontok, Host-fejléc-ellenőrzés, kérésnaplózás |
 | `api/schemas.py`, `api/convert.py` | a kérések és válaszok modelljei (a felülettel kötött szerződés), és az átalakításuk |
-| `service.py` | az alkalmazás magja: induláskor egyszer mindent betölt, és összeköti a felismerést, a rangsort, a mitigációkat és az indoklást |
+| `service.py` | az alkalmazás magja: induláskor egyszer mindent betölt, és összeköti a felismerést, a rangsort, a mitigációkat, az indoklást és a források linkjeit |
+| `model_catalog.py` | a felismeréshez választható nyelvi modellek (lokális és felhős), elérhetőségük, és a választott modellhez kötött felismerő |
 | `analysis/patterns.py` | a mintatár memóriában: technikák (szülő, taktikák, platformok) és a profilok (saját technikák, szoftveren keresztüliek) |
 | `analysis/similarity.py` | IDF-súlyozott koszinusz-hasonlóság az incidens és a profilok között (a szülő–altechnika viszonnyal) |
 | `analysis/ranking.py` | a rangsor: kNN, együttes előfordulás, hibrid, a sorrend-modell bekeverése, a lift, a következő és kimaradt lépések szétválasztása |
@@ -136,7 +137,8 @@ npm test
 | `extraction/extractor.py` | a felismerés három lépése (felbontás, keresés, kiválasztás) és a tartalék út, ha a modell nem elérhető |
 | `extraction/index.py` | a szemantikus keresési index (embeddingek, lemezre gyorsítótárazva) |
 | `extraction/language.py`, `extraction/tags.py` | a szöveg nyelvének felismerése; a riasztás ATT&CK-tagjeinek kiolvasása modell nélkül |
-| `llm.py` | cserélhető nyelvi- és embedding-kliensek (Ollama; a kódban még felhős kliens is van, kivezetésre vár) |
+| `extraction/indicators.py` | az incidens konkrét értékei (IP, domain, URL, hash, fájl, fiók) a szövegből, reguláris kifejezésekkel |
+| `llm.py` | cserélhető nyelvi- és embedding-kliensek: Ollama (lokális), Anthropic és OpenRouter (felhős, az elemző választja) |
 | `cancellation.py`, `logging_config.py` | a felismerés leállítása (a futó modellhívást is megszakítja); naplózás az incidens szövege nélkül |
 | `ingest/attack_import.py`, `ingest/attack_flow_import.py` | egyszeri betöltés a Neo4j-be: ATT&CK v20.0 (verzió-ellenőrzéssel) és az Attack Flow-korpusz (rögzített commit) |
 | `config.py`, `db.py` | beállítások (`.env`), Neo4j-kapcsolat |
@@ -145,12 +147,12 @@ npm test
 
 | Fájl | Feladat |
 |---|---|
-| `App.tsx` | az állapot: a megfigyelt technikák és az eredmény; minden módosításra újraelemez |
+| `App.tsx`, `components/Incident.tsx`, `useAnalysis.ts` | a fejléc és egy incidens; az incidens minden állapota egy komponensben él, így az új incidens egy újracsatolás; az elemzés minden módosításra újrafut |
 | `api.ts` | a backend hívása, a felismerés lépésenkénti válaszának feldolgozása, a leállítás |
 | `components/IncidentInput.tsx`, `TagPicker.tsx` | bevitel: szöveg, tagek legördülő listából, folyamatjelző és leállítás |
-| `components/ObservedList.tsx`, `TechniqueSearch.tsx` | a megfigyelt technikák szerkeszthető listája, javaslatok, kézi keresés |
-| `components/Results.tsx`, `GraphView.tsx`, `Pager.tsx`, `AttackText.tsx`, `ApplyCard.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), alatta körbeérő lapozó: a következő lépések táblázata indoklással, majd a kritikus védekezési pontok „How to apply” kártyával |
-| `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts`, `applyCard.ts`, `pager.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás, a kártya YAML-formája, a körbeérő lapozás |
+| `components/ObservedList.tsx` | a megfigyelt technikák szerkeszthető listája, javaslatok, a leírás konkrét értékei |
+| `components/Results.tsx`, `GraphView.tsx`, `Pager.tsx`, `CandidateTable.tsx`, `CandidateDetails.tsx`, `DefencePoints.tsx`, `ApplyCard.tsx`, `KnownUsers.tsx`, `Explanation.tsx`, `AttackText.tsx`, `Indicators.tsx` | az eredmény: összefoglaló, gráf (taktika-oszlopok, Cytoscape.js), alatta körbeérő lapozó: a következő lépések táblázata indoklással és forrásolt „Known users” linkekkel, majd a kritikus védekezési pontok „How to apply” kártyával; mindkettőnél az incidens odaillő konkrét értékei |
+| `graph.ts`, `summary.ts`, `changes.ts`, `observed.ts`, `format.ts`, `indicators.ts`, `pager.ts` | tiszta segédfüggvények: a gráf elrendezése, az összefoglaló, az újraelemzés változásai, a lista műveletei, a számformázás, hogy melyik érték melyik lépéshez és mitigációhoz illik, a körbeérő lapozás |
 | `language.ts`, `tagPicker.ts`, `models.ts` | a backenddel közös nyelvszabály, a modellválasztás megjegyzése, a tagválasztó logikája |
 
 ### Mérések (`backend/evaluation/`)

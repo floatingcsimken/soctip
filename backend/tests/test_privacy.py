@@ -11,6 +11,7 @@ from app.extraction.extractor import TechniqueExtractor
 from app.extraction.index import TechniqueIndex
 from app.llm import LLMError
 from app.logging_config import LOG_FILE, LOGGER
+from app.model_catalog import ModelCatalog
 from app.service import AnalysisService
 from tests.test_extraction import FakeChat, FakeEmbedding
 
@@ -42,12 +43,11 @@ def test_the_incident_text_is_never_logged(store, tmp_path, chat):
     extractor = TechniqueExtractor(
         TechniqueIndex.build(texts, FakeEmbedding()), chat, {t: i.name for t, i in store.techniques.items()}, texts
     )
-    service = AnalysisService(store, [], [], [], extractor=extractor)
+    service = AnalysisService(store, [], [], [], models=ModelCatalog(extractor))
     app = create_app(lambda: service, log_dir=tmp_path, log_level="DEBUG")
     # A bug answers 500 like a real server would, instead of raising in the test
     with TestClient(app, base_url=LOCAL, raise_server_exceptions=False) as client:
         client.post("/api/extract/stream", json={"text": f"three: {SECRET}", "tags": "T1"})
-        client.post("/api/extract", json={"text": f"three: {SECRET}"})
         client.post("/api/analyze", json={"observed": [{"technique_id": "T1"}]})
     for handler in logging.getLogger(LOGGER).handlers:
         handler.flush()

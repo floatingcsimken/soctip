@@ -5,7 +5,9 @@ from app.analysis.flows import Flow
 from app.analysis.mitigation import Mitigation
 from app.api.main import create_app
 from app.ingest.attack_import import Source
+from app.model_catalog import ModelCatalog
 from app.service import AnalysisService, Tactic
+from tests.helpers import extract
 
 LOCAL = "http://127.0.0.1:8000"
 
@@ -37,15 +39,6 @@ def test_tactics(client):
     assert [t["id"] for t in client.get("/api/tactics").json()] == ["TA0001", "TA0002"]
 
 
-def test_technique_search_by_id_and_name(client):
-    assert [t["id"] for t in client.get("/api/techniques", params={"q": "t5"}).json()] == [
-        "T5",
-        "T5.001",
-    ]
-    assert [t["id"] for t in client.get("/api/techniques", params={"q": "sub"}).json()] == ["T5.001"]
-    assert client.get("/api/techniques", params={"q": ""}).status_code == 422
-
-
 def test_technique_catalog_lists_every_technique_without_descriptions(client, store):
     catalog = client.get("/api/techniques/catalog").json()
     assert [t["id"] for t in catalog] == sorted(store.techniques)
@@ -70,7 +63,6 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     [step] = body["mitigations"][0]["apply"]
     assert step["technique_id"] == "T3"
     assert step["guidance"] == "Turn three off."  # markup and citations removed
-    assert step["references"] == ["Vendor Guide"]
     assert body["observed"] == [
         {
             "id": "T1",
@@ -87,29 +79,22 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     assert any("Attack Flow" in point for point in first["explanation"])  # T3 followed T1 twice
 
 
-def test_extract_unavailable_without_extractor(client):
-    response = client.post("/api/extract", json={"text": "SPN query"})
-    assert response.status_code == 503
-
-
 def test_tags_alone_need_no_model(client):
-    body = client.post("/api/extract", json={"tags": "attack.t3, attack.execution T9999"}).json()
+    _, body = extract(client, {"tags": "attack.t3, attack.execution T9999"})
     assert [(t["technique_id"], t["source"], t["confidence"]) for t in body["techniques"]] == [
         ("T3", "tag", 1.0)
     ]
     assert body["techniques"][0]["explanation"][0].startswith("Taken directly from the alert tag")
-    assert body["llm_used"] is None
-    assert body["tactic_tags"] == ["Execution"] and body["unknown_tags"] == ["T9999"]
-    stream = client.post("/api/extract/stream", json={"tags": "T3"})
-    assert stream.status_code == 200 and '"T3"' in stream.text
+    assert body["llm_used"] is None  # kept as null in the stream
+    assert body["unknown_tags"] == ["T9999"]
 
 
 def test_extract_needs_text_or_tags(client):
-    assert client.post("/api/extract", json={"text": " ", "tags": ""}).status_code == 422
+    assert extract(client, {"text": " ", "tags": ""})[0] == 422
 
 
 def test_extract_takes_at_most_500_characters(client):
-    assert client.post("/api/extract", json={"text": "x" * 501}).status_code == 422
+    assert extract(client, {"text": "x" * 501})[0] == 422
 
 
 def test_extract_returns_selected_techniques(store):
@@ -125,11 +110,11 @@ def test_extract_returns_selected_techniques(store):
         {t: info.name for t, info in store.techniques.items()},
         texts,
     )
-    service = AnalysisService(store, [], [], [], extractor=extractor)
+    service = AnalysisService(store, [], [], [], models=ModelCatalog(extractor))
     with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
-        body = test_client.post("/api/extract", json={"text": "three"}).json()
-        tagged = test_client.post("/api/extract", json={"text": "three", "tags": "T3 attack.t1"}).json()
-        values = test_client.post("/api/extract", json={"text": "three from 10.0.0.5"}).json()
+        _, body = extract(test_client, {"text": "three"})
+        _, tagged = extract(test_client, {"text": "three", "tags": "T3 attack.t1"})
+        _, values = extract(test_client, {"text": "three from 10.0.0.5"})
     assert body["llm_used"] is True
     assert body["indicators"] == []
     assert values["indicators"] == [{"kind": "ip", "value": "10.0.0.5"}]
@@ -165,7 +150,7 @@ def test_extract_stream_reports_steps_then_the_result(store):
         {t: info.name for t, info in store.techniques.items()},
         texts,
     )
-    service = AnalysisService(store, [], [], [], extractor=extractor)
+    service = AnalysisService(store, [], [], [], models=ModelCatalog(extractor))
     with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         response = test_client.post("/api/extract/stream", json={"text": "three"})
     events = [json.loads(line) for line in response.text.splitlines()]
@@ -186,10 +171,10 @@ def test_requests_for_other_hosts_are_rejected(client):
 @pytest.mark.parametrize(
     ("path", "body"),
     [
-        ("/api/extract", {"text": "x" * 20_001}),
-        ("/api/extract", {"tags": "T1 " * 1_000}),
-        ("/api/extract", {"text": "x", "model": "m" * 201}),
-        ("/api/extract", {"text": "  ", "tags": ""}),
+        ("/api/extract/stream", {"text": "x" * 20_001}),
+        ("/api/extract/stream", {"tags": "T1 " * 1_000}),
+        ("/api/extract/stream", {"text": "x", "model": "m" * 201}),
+        ("/api/extract/stream", {"text": "  ", "tags": ""}),
         ("/api/analyze", {"observed": []}),
         ("/api/analyze", {"observed": [{"technique_id": "T1", "confidence": 0}]}),
         ("/api/analyze", {"observed": [{"technique_id": "T1", "confidence": 1.5}]}),
