@@ -2,7 +2,6 @@ import { formatProbability } from '../format'
 import { addObserved, fromExtracted, removeObserved, setConfidence } from '../observed'
 import type { ExtractedTechnique, Observed } from '../types'
 import { Explanation } from './AttackText'
-import { TechniqueSearch } from './TechniqueSearch'
 
 /** What the last extraction says about its own input. */
 export interface ExtractionNotes {
@@ -21,15 +20,12 @@ interface Props {
   llmUsed: boolean | null // null: no extraction yet, or tags only
   notes: ExtractionNotes
   onChange: (observed: Observed[]) => void
-  /** The results below were recomputed after an edit of this list. */
-  updated?: boolean
 }
 
 const SOURCE_LABELS: Record<Observed['source'], string> = {
   llm: 'model',
   search: 'search',
   tag: 'tag',
-  manual: 'manual',
 }
 
 export function ObservedList({
@@ -40,7 +36,6 @@ export function ObservedList({
   llmUsed,
   notes,
   onChange,
-  updated = false,
 }: Props) {
   const present = new Set(observed.map((o) => o.technique_id))
   const open = suggestions.filter((s) => !present.has(s.technique_id))
@@ -89,7 +84,7 @@ export function ObservedList({
       )}
 
       {observed.length === 0 ? (
-        <p className="muted">No techniques yet. Run the extraction, or search below.</p>
+        <p className="muted">No techniques yet. Run the extraction, or add the ATT&amp;CK tags of the alert above.</p>
       ) : (
         <ul className="observed">
           {observed.map((o) => (
@@ -160,20 +155,6 @@ export function ObservedList({
             </ul>
           </details>
         </div>
-      )}
-
-      <TechniqueSearch
-        onSelect={(t) =>
-          onChange(
-            addObserved(observed, [{ technique_id: t.id, name: t.name, confidence: 1, source: 'manual' }]),
-          )
-        }
-      />
-      {/* The results may be out of sight below; the status bar there tells what changed */}
-      {updated && (
-        <p className="small">
-          <a href="#results">The results were updated ↓</a>
-        </p>
       )}
     </section>
   )

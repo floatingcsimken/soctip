@@ -11,14 +11,20 @@ import { TagPicker } from './TagPicker'
 interface Props {
   tactics: Tactic[]
   onExtracted: (result: ExtractResponse) => void
+  /**
+   * Asked before another model is chosen: whether the switch may happen. A switch after
+   * an extraction starts a new incident, so one incident is never extracted with two models.
+   */
+  onModelChange?: () => boolean
   /** Whether there is text or a tag in the form (a new incident asks before clearing it). */
   onInputChange?: (hasInput: boolean) => void
 }
 
-// The backend's limit (ExtractRequest.text): longer text is rejected, so it is not accepted here
-const MAX_TEXT_CHARS = 20_000
+// The backend's limit (ExtractRequest.text): longer text may be typed or pasted whole (the
+// browser would cut it silently), but it cannot be sent until it is shortened
+const MAX_TEXT_CHARS = 500
 
-export function IncidentInput({ tactics, onExtracted, onInputChange }: Props) {
+export function IncidentInput({ tactics, onExtracted, onModelChange, onInputChange }: Props) {
   const [text, setText] = useState('')
   const [tags, setTags] = useState<AlertTag[]>([])
   const [models, setModels] = useState<ModelOption[]>([])
@@ -58,8 +64,10 @@ export function IncidentInput({ tactics, onExtracted, onInputChange }: Props) {
   }, [running])
 
   function chooseModel(id: string) {
-    setModel(id)
+    if (id === model || onModelChange?.() === false) return
+    // Saved first: a new incident remounts this form, which then loads the new choice
     saveModelChoice(id)
+    setModel(id)
   }
 
   async function extract() {
@@ -95,6 +103,7 @@ export function IncidentInput({ tactics, onExtracted, onInputChange }: Props) {
   }
 
   const usesModel = text.trim() !== ''
+  const tooLong = text.length > MAX_TEXT_CHARS
   const language = usesModel ? detectLanguage(text) : null
   const cloud = models.find((o) => o.id === model)?.cloud ?? false
   const stages: { stage: ExtractStage; label: string }[] = [
@@ -115,21 +124,16 @@ export function IncidentInput({ tactics, onExtracted, onInputChange }: Props) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={6}
-        maxLength={MAX_TEXT_CHARS}
+        aria-invalid={tooLong}
         aria-describedby="text-length"
         placeholder="E.g.: A non-admin account queried SPN information from Active Directory…"
       />
-      <p id="text-length" className={`small ${text.length >= MAX_TEXT_CHARS ? 'warning' : 'muted'}`}>
+      <p id="text-length" className={`small ${tooLong ? 'error' : 'muted'}`}>
         {text.length.toLocaleString('en-US')} / {MAX_TEXT_CHARS.toLocaleString('en-US')} characters
-        {text.length >= MAX_TEXT_CHARS && ' – the text cannot be longer.'}
+        {tooLong &&
+          ` – ${(text.length - MAX_TEXT_CHARS).toLocaleString('en-US')} too many: shorten it to the key events to extract.`}
       </p>
-      {language === 'hu' && !cloud && (
-        <p className="warning small">
-          This looks like Hungarian: the local model translates it first, which is slower and less
-          accurate. Writing in English is faster, or choose a cloud model. You can still send it.
-        </p>
-      )}
-      {language === 'hu' && cloud && (
+      {language === 'hu' && (
         <p className="muted small">Hungarian text: the model translates it first, then splits it into steps.</p>
       )}
       {language === 'en' && <p className="muted small">English text: split into steps directly, without translation.</p>}
@@ -146,7 +150,7 @@ export function IncidentInput({ tactics, onExtracted, onInputChange }: Props) {
             ■ Stop
           </button>
         ) : (
-          <button type="button" disabled={!usesModel && tags.length === 0} onClick={extract}>
+          <button type="button" disabled={tooLong || (!usesModel && tags.length === 0)} onClick={extract}>
             {usesModel ? 'Extract techniques' : 'Add tags'}
           </button>
         )}

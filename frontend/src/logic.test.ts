@@ -8,7 +8,7 @@ const item = (technique_id: string, confidence = 1): Observed => ({
   technique_id,
   name: technique_id,
   confidence,
-  source: 'manual',
+  source: 'tag',
 })
 
 describe('observed list', () => {
@@ -38,15 +38,13 @@ describe('formatting', () => {
   })
 
   it('puts the lift into words, with the exact number in the tooltip', () => {
-    expect(specificity(4.2)).toEqual({ label: 'highly specific', phrase: 'highly specific to this case', distinctive: true })
-    expect(specificity(2).label).toBe('highly specific')
-    expect(specificity(1.99).label).toBe('somewhat specific')
-    expect(specificity(1.25).label).toBe('somewhat specific')
-    expect(specificity(1.24).label).toBe('generic')
-    expect(specificity(0.8).label).toBe('generic')
-    expect(specificity(0.79).label).toBe('atypical here')
-    expect(specificity(0).label).toBe('no baseline')
-    expect([1.5, 1, 0.5, 0].some((lift) => specificity(lift).distinctive)).toBe(false)
+    expect(specificity(2)).toBe('highly specific to this case')
+    expect(specificity(1.99)).toBe('somewhat specific to this case')
+    expect(specificity(1.25)).toBe('somewhat specific to this case')
+    expect(specificity(1.24)).toBe('generic')
+    expect(specificity(0.8)).toBe('generic')
+    expect(specificity(0.79)).toBe('atypical for this case')
+    expect(specificity(0)).toBe('no known attacker uses it')
     expect(specificityTitle(2.14)).toBe('2.1× its usual frequency among known attackers')
     expect(specificityTitle(0)).toMatch(/no known attacker/i)
   })

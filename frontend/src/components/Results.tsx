@@ -1,11 +1,11 @@
 import { Fragment, useState, type CSSProperties } from 'react'
 
 import { describeChange, freshIds, type AnalysisChange } from '../changes'
-import { formatCoverage, formatProbability, formatSupport, specificity, specificityTitle } from '../format'
+import { formatCoverage, formatProbability, formatSupport } from '../format'
 import { summarize } from '../summary'
 import type { AnalyzeResponse, Candidate, MitigationScore, Tactic } from '../types'
 import { ApplyCard } from './ApplyCard'
-import { AttackText, CandidateDetails } from './AttackText'
+import { CandidateDetails, CollapsedAttackText } from './AttackText'
 import { GraphView } from './GraphView'
 import { Pager } from './Pager'
 
@@ -46,7 +46,7 @@ export function Results({ result, tactics, loading, error, change = null }: Prop
         </p>
       )}
       <dl className="summary card">
-        {summarize(result, tactics).map((item) => (
+        {summarize(result).map((item) => (
           <div key={item.label}>
             <dt className="muted small">{item.label}</dt>
             <dd>
@@ -116,10 +116,7 @@ function DefencePoints({ mitigations }: { mitigations: MitigationScore[] }) {
                 <div className="muted small">Blocks: {formatSupport(m.covered_techniques, 6)}</div>
               )}
               <ApplyCard mitigation={m} />
-              <details className="small">
-                <summary>ATT&amp;CK description</summary>
-                <AttackText text={m.description} />
-              </details>
+              <CollapsedAttackText text={m.description} />
             </li>
           ))}
         </ol>
@@ -142,7 +139,7 @@ function CandidateTable({
 
   return (
     <>
-      <p className="muted small">{hint} Click a technique for the reasoning and the ATT&amp;CK description.</p>
+      <p className="muted small">{hint} Click a technique for the reasoning and the MITRE ATT&amp;CK description.</p>
       {candidates.length === 0 ? (
         <p className="muted">No candidates.</p>
       ) : (
@@ -152,9 +149,6 @@ function CandidateTable({
               <tr>
                 <th>Technique</th>
                 <th>Probability</th>
-                <th title="Probability says how likely a step is; this says how typical it is of this incident compared with known attackers in general. A generic step (e.g. PowerShell) can be likely yet tell little about this attacker.">
-                  Specific to this case
-                </th>
                 <th>Supported by</th>
               </tr>
             </thead>
@@ -178,14 +172,11 @@ function CandidateTable({
                       {formatProbability(c.probability)}
                     </div>
                   </td>
-                  <td className={specificity(c.lift).distinctive ? 'distinctive' : ''} title={specificityTitle(c.lift)}>
-                    {specificity(c.lift).label}
-                  </td>
                   <td className="small">{formatSupport(c.supporting_patterns.map((p) => p.name))}</td>
                 </tr>
                 {open === c.technique_id && (
                   <tr className="expanded">
-                    <td colSpan={4}>
+                    <td colSpan={3}>
                       <CandidateDetails candidate={c} />
                     </td>
                   </tr>

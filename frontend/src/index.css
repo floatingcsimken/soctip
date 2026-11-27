@@ -192,7 +192,8 @@ button.icon {
   gap: 0.5rem;
 }
 
-.observed li {
+/* Only the techniques themselves are boxed, not the points of their explanation */
+.observed > li {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.5rem 0.6rem;
@@ -228,11 +229,6 @@ button.icon {
 .badge-search {
   background: var(--warning-soft);
   color: var(--warning);
-}
-
-.badge-manual {
-  background: var(--border);
-  color: var(--muted);
 }
 
 .badge-tag {
@@ -383,11 +379,6 @@ th {
   );
   border-radius: 4px;
   padding: 0 0.3rem;
-}
-
-.distinctive {
-  color: var(--good);
-  font-weight: 600;
 }
 
 .mitigations {
@@ -674,19 +665,64 @@ tr.expanded td {
   }
 }
 
-/* "How to apply": the Sigma-like YAML card of a mitigation */
+/* "How to apply": the mitigation, then each technique with ATT&CK's guidance for it */
 .apply-card {
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  line-height: 1.45;
   background: var(--bg);
   border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
   border-radius: var(--radius);
-  padding: 0.6rem 0.75rem;
   margin: 0.4rem 0;
-  max-width: 100%;
-  overflow-x: auto;
-  white-space: pre;
+  max-width: 80ch;
+}
+
+.apply-head,
+.apply-step {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0.3rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+}
+
+.apply-head {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.apply-step + .apply-step,
+.apply-head + .apply-step {
+  border-top: 1px solid var(--border);
+}
+
+.apply-key {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-top: 0.1rem;
+}
+
+.apply-guidance p {
+  margin: 0 0 0.4rem;
+  line-height: 1.5;
+}
+
+.apply-guidance p:last-child {
+  margin-bottom: 0;
+}
+
+.apply-source {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 480px) {
+  .apply-head,
+  .apply-step {
+    grid-template-columns: 1fr;
+  }
 }
 
 .attack-text {

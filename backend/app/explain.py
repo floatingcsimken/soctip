@@ -1,7 +1,7 @@
 """English explanations of the results, filled into fixed templates.
 
-A ranked candidate and a mitigation get a short paragraph, the recognised techniques
-a few lines.
+A ranked candidate and the recognised techniques get a few short points, a mitigation
+a short paragraph.
 Deterministic: every sentence states a number the algorithm computed, so the
 explanation cannot claim more than the evidence (ADR 0002). The only words of the
 language model are its short selection reason, quoted and marked as the model's
@@ -58,96 +58,113 @@ def _list(items: Sequence[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" and {items[-1]}"
 
 
-def explain_candidate(candidate: Candidate, evidence: CandidateEvidence) -> str:
-    """A short paragraph: the estimate, where it comes from (largest share first) and
-    why the candidate counts as a next or a probably missed step."""
-    sentences = [_estimate_sentence(candidate)]
+def explain_candidate(candidate: Candidate, evidence: CandidateEvidence) -> list[str]:
+    """Short points for the analyst: where the step stands in the attack, what in this
+    incident points to it (strongest evidence first), and how typical it is of this case.
+
+    The probability itself is shown next to the explanation, so it is not repeated, and
+    the inner workings of the score (its parts and their weights) are left out: the
+    points state the evidence, not the arithmetic.
+    """
+    points = []
+    stage = _stage_point(candidate, evidence)
+    if stage:
+        points.append(stage)
 
     shares = candidate.contributions
     total = shares.similar + shares.cooccurrence + shares.sequence
     sources = [
-        (shares.similar, "similar known attackers", _similar_detail(evidence)),
-        (shares.cooccurrence, "co-occurrence", _together_detail(evidence)),
-        (shares.sequence, "real incident sequences", _sequence_detail(evidence)),
+        (shares.similar, _similar_point(evidence)),
+        (shares.cooccurrence, _together_point(evidence)),
+        (shares.sequence, _sequence_point(evidence)),
     ]
-    # Largest share first; the stable sort keeps the order above for ties
-    sources = sorted(
-        ((value / total, name, detail) for value, name, detail in sources if total > 0 and value / total >= MIN_SHARE),
-        key=lambda source: -source[0],
+    # Strongest evidence first; the stable sort keeps the order above for ties
+    points.extend(
+        point
+        for _, point in sorted(
+            ((value, point) for value, point in sources if total > 0 and value / total >= MIN_SHARE),
+            key=lambda source: -source[0],
+        )
     )
-    for index, (share, name, detail) in enumerate(sources):
-        if len(sources) == 1:
-            sentences.append(f"It comes from {name}: {detail}.")
-        elif index == 0:
-            sentences.append(f"The largest part ({_percent(share)}) comes from {name}: {detail}.")
-        else:
-            sentences.append(f"{name[0].upper()}{name[1:]} add{'' if name.endswith('s') else 's'} {_percent(share)}: {detail}.")
 
-    if evidence.current_tactic and evidence.tactics:
-        tactics = _list(evidence.tactics)
-        if candidate.phase == "next":
-            sentences.append(
-                f"Shown as a next step: its tactic ({tactics}) does not come before the latest "
-                f"observed one ({evidence.current_tactic})."
-            )
-        else:
-            sentences.append(
-                f"Marked as probably missed: its tactic ({tactics}) comes before the latest "
-                f"observed one ({evidence.current_tactic}), so it may have happened unnoticed."
-            )
-    return " ".join(sentences)
+    typical = _specificity_point(candidate)
+    if typical:
+        points.append(typical)
+    return points
 
 
 # How specific a candidate is to this incident, by its lift. The same bands label the
-# "Specific to this case" column of the UI (frontend/src/format.ts, specificity): change
-# them together.
+# graph's details panel in the UI (frontend/src/format.ts, specificity): change them together.
 HIGHLY_SPECIFIC = 2.0
 SOMEWHAT_SPECIFIC = 1.25
 GENERIC = 0.8
 
 
-def _estimate_sentence(candidate: Candidate) -> str:
-    """The estimate compared with the technique's usual frequency among known attackers.
+def _stage_point(candidate: Candidate, evidence: CandidateEvidence) -> str | None:
+    if not (evidence.current_tactic and evidence.tactics):
+        return None
+    tactics = _list(evidence.tactics)
+    if candidate.phase == "next":
+        return (
+            f"May still be ahead: it is a {tactics} step, at or after the latest observed "
+            f"tactic ({evidence.current_tactic})."
+        )
+    return (
+        f"May have happened unnoticed: it is a {tactics} step, before the latest observed "
+        f"tactic ({evidence.current_tactic}). Worth checking the logs for it."
+    )
+
+
+def _specificity_point(candidate: Candidate) -> str | None:
+    """How typical the step is of this incident, against its frequency among known attackers.
 
     Both numbers are written out instead of their ratio (the lift), so that the reader
-    sees what is compared, and every band says the same thing: where the estimate stands
-    relative to the usual frequency. The closing words are the UI's label for the band.
+    sees what is compared.
     """
-    estimate = f"Estimated probability {_percent(candidate.probability)}"
     if candidate.lift <= 0:  # no known attacker has it: there is no average to compare to
-        return f"{estimate}."
-    usual = f"its usual frequency among known attackers (about {_percent(candidate.probability / candidate.lift)})"
+        return None
+    here = _percent(candidate.probability)
+    usual = _percent(candidate.probability / candidate.lift)
     if candidate.lift >= HIGHLY_SPECIFIC:
-        return f"{estimate}, far above {usual}: highly specific to this case."
+        return f"Characteristic of this case: {here} here, against about {usual} among known attackers in general."
     if candidate.lift >= SOMEWHAT_SPECIFIC:
-        return f"{estimate}, above {usual}: somewhat specific to this case."
+        return f"Somewhat characteristic of this case: {here} here, against about {usual} among known attackers in general."
     if candidate.lift >= GENERIC:
-        return f"{estimate}, close to {usual}: a generic step."
-    return f"{estimate}, below {usual}: atypical for this case."
+        return (
+            f"A common step: about as frequent among known attackers in general ({usual}), "
+            "so it says little about this attacker."
+        )
+    return f"Unusual for this case: {here} here, against about {usual} among known attackers in general."
 
 
-def _similar_detail(evidence: CandidateEvidence) -> str:
+def _similar_point(evidence: CandidateEvidence) -> str:
     if evidence.neighbours and evidence.closest:
         # "Use it" includes their software (weight 0.25), as in the profiles
-        return f"{evidence.neighbours} of the {evidence.k} most similar use it (closest: {evidence.closest[0]})"
+        return (
+            f"Similar attackers use it: {evidence.neighbours} of the {evidence.k} known attackers most "
+            f"similar to this incident (closest: {evidence.closest[0]})."
+        )
     # Only the smoothing towards the average frequency (beta) gives this part
-    return f"none of the {evidence.k} most similar use it, so this part is its general frequency"
+    return f"None of the {evidence.k} most similar known attackers use it; it is ranked by how common it is in general."
 
 
-def _together_detail(evidence: CandidateEvidence) -> str:
+def _together_point(evidence: CandidateEvidence) -> str:
     if evidence.together:
         technique, count = evidence.together
-        return f"{count} known {'attacker' if count == 1 else 'attackers'} that used {technique} also used it"
-    return "known attackers often use it together with the observed techniques"
+        return (
+            f"Goes with what you observed: {count} known {'attacker' if count == 1 else 'attackers'} "
+            f"that used {technique} also used it."
+        )
+    return "Goes with what you observed: known attackers often use it together with the observed techniques."
 
 
-def _sequence_detail(evidence: CandidateEvidence) -> str:
+def _sequence_point(evidence: CandidateEvidence) -> str:
     if evidence.followed and evidence.followed[1] > 0:
         technique, later, total = evidence.followed
-        return f"it followed {technique} in {later} of {total} Attack Flow incidents"
+        return f"Seen in real incidents: it followed {technique} in {later} of {total} documented incidents (Attack Flow)."
     return (
-        "in the Attack Flow incidents, steps of the same technique family or tactic as the "
-        "observed ones were often followed by it"
+        "Seen in real incidents: in documented incidents (Attack Flow), steps similar to the observed "
+        "ones were often followed by it."
     )
 
 

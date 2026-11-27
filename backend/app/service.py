@@ -66,7 +66,7 @@ class AnalysisResult:
     next_steps: list[Candidate]
     missed_steps: list[Candidate]
     mitigations: list[MitigationScore]
-    explanations: dict[str, str] = field(default_factory=dict)  # candidate ID -> paragraph
+    explanations: dict[str, list[str]] = field(default_factory=dict)  # candidate ID -> points
     mitigation_explanations: dict[str, str] = field(default_factory=dict)  # mitigation ID -> paragraph
     apply_steps: dict[str, list[ApplyStep]] = field(default_factory=dict)  # mitigation ID -> how to apply
 

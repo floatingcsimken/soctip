@@ -1,8 +1,9 @@
 import type { AnalyzeResponse, Candidate, Tactic } from './types'
 
 /**
- * Kill-chain layout: one column per tactic that occurs (in ATT&CK order), observed
- * techniques on top, then likely next steps, then likely missed steps.
+ * Matrix layout: one column per tactic that occurs (in the order of the ATT&CK Enterprise
+ * matrix), observed techniques on top, then likely next steps, then likely missed steps.
+ * A sub-technique sits right below its parent when both are in the same column.
  */
 
 export type NodeKind = 'tactic' | 'observed' | 'next' | 'missed'
@@ -56,7 +57,7 @@ export function buildGraph(
     ...missed.map((c) => candidateEntry(c, 'missed', missedOrder(c, current))),
   ]
 
-  // Columns only for tactics that actually occur, in kill-chain order
+  // Columns only for tactics that actually occur, in the order of the matrix
   const orders = [...new Set(placed.map((p) => p.order))].sort((a, b) => a - b)
   const column = new Map(orders.map((order, index) => [order, index]))
   const rows = new Map<number, number>()
@@ -68,7 +69,7 @@ export function buildGraph(
     x: column.get(order)! * COLUMN_WIDTH,
     y: HEADER_Y,
   }))
-  for (const p of placed) {
+  for (const p of withParents(placed)) {
     const row = rows.get(p.order) ?? 0
     rows.set(p.order, row + 1)
     nodes.push({
@@ -82,6 +83,27 @@ export function buildGraph(
   }
 
   return nodes
+}
+
+/**
+ * The entries with every sub-technique moved right after its parent (or after the
+ * parent's sub-techniques placed before it), when the parent is in the same column.
+ * The rest keep their order, so a sub-technique added by an edit does not end up at the
+ * bottom of its column.
+ */
+export function withParents<T extends { id: string; order: number }>(entries: T[]): T[] {
+  const parentOf = (e: T) => {
+    const parent = e.id.split('.')[0]
+    return parent !== e.id && entries.some((p) => p.id === parent && p.order === e.order) ? parent : null
+  }
+  const children = new Map<string, T[]>()
+  for (const e of entries) {
+    const parent = parentOf(e)
+    if (parent) children.set(`${parent}@${e.order}`, [...(children.get(`${parent}@${e.order}`) ?? []), e])
+  }
+  return entries
+    .filter((e) => !parentOf(e))
+    .flatMap((e) => [e, ...(children.get(`${e.id}@${e.order}`) ?? [])])
 }
 
 function candidateEntry(c: Candidate, kind: 'next' | 'missed', order: number) {

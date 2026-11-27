@@ -58,8 +58,8 @@ export interface Candidate {
   tactic_orders: number[]
   supporting_patterns: PatternRef[]
   description: string
-  /** English paragraph: why this probability and this phase. */
-  explanation: string
+  /** English points for the analyst: why this step, and why here. */
+  explanation: string[]
 }
 
 /** How to apply a mitigation against one likely step: ATT&CK data and the ranking only. */
@@ -119,6 +119,6 @@ export interface Observed {
   technique_id: string
   name: string
   confidence: number
-  source: 'llm' | 'search' | 'tag' | 'manual'
+  source: 'llm' | 'search' | 'tag'
   explanation?: string[]
 }

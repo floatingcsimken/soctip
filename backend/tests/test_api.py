@@ -79,8 +79,8 @@ def test_analyze_returns_ranked_steps_and_mitigations(client):
     ]
     first = body["next_steps"][0]
     assert first["description"] == "Technique three."
-    assert first["explanation"].startswith("Estimated probability")
-    assert "Attack Flow" in first["explanation"]  # T3 followed T1 twice
+    assert isinstance(first["explanation"], list)  # points for the analyst
+    assert any("Attack Flow" in point for point in first["explanation"])  # T3 followed T1 twice
 
 
 def test_extract_unavailable_without_extractor(client):
@@ -102,6 +102,10 @@ def test_tags_alone_need_no_model(client):
 
 def test_extract_needs_text_or_tags(client):
     assert client.post("/api/extract", json={"text": " ", "tags": ""}).status_code == 422
+
+
+def test_extract_takes_at_most_500_characters(client):
+    assert client.post("/api/extract", json={"text": "x" * 501}).status_code == 422
 
 
 def test_extract_returns_selected_techniques(store):

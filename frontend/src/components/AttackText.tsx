@@ -2,7 +2,7 @@ import type { Candidate } from '../types'
 
 /** The ATT&CK description of a technique or mitigation, paragraph by paragraph. */
 export function AttackText({ text }: { text: string }) {
-  if (!text) return <p className="muted small">No ATT&amp;CK description.</p>
+  if (!text) return <p className="muted small">No MITRE ATT&amp;CK description.</p>
   return (
     <div className="attack-text small" lang="en">
       {text.split('\n\n').map((paragraph, index) => (
@@ -16,7 +16,7 @@ export function AttackText({ text }: { text: string }) {
 export function CollapsedAttackText({ text }: { text: string }) {
   return (
     <details className="small">
-      <summary>ATT&amp;CK description</summary>
+      <summary>MITRE ATT&amp;CK description</summary>
       <AttackText text={text} />
     </details>
   )
@@ -39,11 +39,7 @@ export function CandidateDetails({ candidate }: { candidate: Candidate }) {
   return (
     <div className="candidate-details">
       <h4>Why here?</h4>
-      {candidate.explanation && (
-        <p className="explanation-text small" lang="en">
-          {candidate.explanation}
-        </p>
-      )}
+      <Explanation lines={candidate.explanation} />
       <CollapsedAttackText text={candidate.description} />
     </div>
   )

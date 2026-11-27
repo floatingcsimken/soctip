@@ -64,11 +64,23 @@ describe('IncidentInput', () => {
     return api
   }
 
-  it('warns about Hungarian text with the local model, but lets it be sent', async () => {
+  it('does not warn about Hungarian text, only notes the translation', async () => {
     await renderInput()
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'A támadó letöltött egy fájlt.' } })
-    expect(screen.getByText(/This looks like Hungarian/)).toBeTruthy()
+    expect(screen.queryByText(/This looks like Hungarian/)).toBeNull()
+    expect(screen.getByText(/Hungarian text: the model translates it first/).className).toContain('muted')
     expect((screen.getByRole('button', { name: 'Extract techniques' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('takes longer text but does not send it until it is at most 500 characters', async () => {
+    await renderInput()
+    const button = () => screen.getByRole('button', { name: 'Extract techniques' }) as HTMLButtonElement
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x'.repeat(503) } })
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toHaveLength(503) // not cut
+    expect(button().disabled).toBe(true)
+    expect(screen.getByText(/503 \/ 500 characters – 3 too many/)).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x'.repeat(500) } })
+    expect(button().disabled).toBe(false)
   })
 
   it('the Stop button aborts the request and says the model stopped too', async () => {
@@ -103,7 +115,7 @@ describe('Results', () => {
 
   it('tells what an edit changed and marks the new rows and graph nodes', () => {
     const step = (id: string, phase: 'next' | 'missed'): Candidate => ({
-      technique_id: id, name: id, probability: 0.3, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: '',
+      technique_id: id, name: id, probability: 0.3, lift: 1, phase, tactic_orders: [], supporting_patterns: [], description: '', explanation: [],
     })
     const before: Shown = {
       input: { observed: [{ technique_id: 'T1566.001', confidence: 1 }] },
@@ -137,15 +149,17 @@ describe('Results', () => {
     expect(screen.getByTestId('graph').textContent).toBe('')
   })
 
-  it('explains a candidate in one paragraph and keeps the ATT&CK text folded', () => {
+  it('explains a candidate in points and keeps the MITRE ATT&CK text folded', () => {
     const candidate: Candidate = {
       technique_id: 'T1105', name: 'Ingress Tool Transfer', probability: 0.3, lift: 1, phase: 'next', tactic_orders: [],
-      supporting_patterns: [], description: 'Adversaries may transfer tools.', explanation: 'Estimated probability 30%.',
+      supporting_patterns: [], description: 'Adversaries may transfer tools.', explanation: ['May still be ahead.', 'Similar attackers use it.'],
     }
     render(<Results result={{ ...EMPTY_RESULT, next_steps: [candidate] }} tactics={[]} loading={false} error={null} />)
     fireEvent.click(screen.getByRole('button', { name: /T1105/ }))
-    expect(screen.getByText('Estimated probability 30%.').tagName).toBe('P')
-    expect((screen.getByText('ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
+    expect(screen.getByText('May still be ahead.').tagName).toBe('LI')
+    expect(screen.getByText('Similar attackers use it.').tagName).toBe('LI')
+    expect(screen.queryByRole('columnheader', { name: /Specific/ })).toBeNull()
+    expect((screen.getByText('MITRE ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
   })
 
   it('explains what the coverage of a mitigation adds up from', () => {
@@ -159,27 +173,29 @@ describe('Results', () => {
     expect(screen.queryByText(/coverage/)).toBeNull()
     expect(screen.queryByText(/^Blocks:/)).toBeNull()
     expect(screen.queryByText('How to apply')).toBeNull() // no steps: nothing to show
-    expect((screen.getByText('ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
+    expect((screen.getByText('MITRE ATT&CK description').closest('details') as HTMLDetailsElement).open).toBe(false)
   })
 
-  it('shows how to apply a mitigation, folded, and copies it as YAML', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  it('shows how to apply a mitigation, folded: the mitigation, the technique and the guidance', () => {
     const mitigation: MitigationScore = {
       id: 'M1041', name: 'Encrypt Sensitive Information', description: '', coverage: 0.3,
       covered_techniques: ['T1558.003'], explanation: '',
-      apply: [{
-        technique_id: 'T1558.003', name: 'Kerberoasting', probability: 0.3, phase: 'next', platforms: [],
-        guidance: 'Prefer AES over RC4.', references: [],
-      }],
+      apply: [
+        {
+          technique_id: 'T1558.003', name: 'Kerberoasting', probability: 0.3, phase: 'next', platforms: ['Windows'],
+          guidance: 'Prefer AES over RC4.', references: ['Microsoft'],
+        },
+        { technique_id: 'T1003', name: 'OS Credential Dumping', probability: 0.2, phase: 'next', platforms: [], guidance: '', references: [] },
+      ],
     }
     render(<Results result={{ ...EMPTY_RESULT, mitigations: [mitigation] }} tactics={[]} loading={false} error={null} />)
     fireEvent.click(screen.getByRole('button', { name: 'Defence points' }))
     expect((screen.getByText('How to apply').closest('details') as HTMLDetailsElement).open).toBe(false)
-    expect(screen.getByText(/guidance: >-/).tagName).toBe('PRE')
-    fireEvent.click(screen.getByRole('button', { name: 'Copy as YAML' }))
-    expect(await screen.findByText(/Copied/)).toBeTruthy()
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('technique: T1558.003 Kerberoasting'))
+    const card = screen.getByText('How to apply').closest('details')!
+    expect(card.textContent).toContain('M1041 Encrypt Sensitive Information')
+    expect(screen.getByText('Prefer AES over RC4.').tagName).toBe('P')
+    expect(screen.getAllByText('How to')).toHaveLength(1) // a step without guidance has none
+    expect(card.textContent).not.toMatch(/Windows|Microsoft|30%|YAML/)
   })
 
   it('pages under the graph from the next steps to the defence points and around', () => {
@@ -201,7 +217,7 @@ describe('Results', () => {
     fireEvent.click(screen.getByRole('button', { name: /T1105/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Defence points' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next steps' }))
-    expect(screen.getByText('Estimated probability 30%.')).toBeTruthy()
+    expect(screen.getByText('May still be ahead.')).toBeTruthy()
   })
 
   it('marks the next-steps page when it has new candidates and another page is shown', () => {
@@ -220,5 +236,5 @@ const EMPTY_RESULT: AnalyzeResponse = { observed: [], next_steps: [], missed_ste
 
 const CANDIDATE: Candidate = {
   technique_id: 'T1105', name: 'Ingress Tool Transfer', probability: 0.3, lift: 1, phase: 'next', tactic_orders: [],
-  supporting_patterns: [], description: 'Adversaries may transfer tools.', explanation: 'Estimated probability 30%.',
+  supporting_patterns: [], description: 'Adversaries may transfer tools.', explanation: ['May still be ahead.', 'Similar attackers use it.'],
 }

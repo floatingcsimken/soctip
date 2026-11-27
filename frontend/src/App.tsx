@@ -89,6 +89,21 @@ export default function App() {
   function newIncident() {
     const work = hasInput || observed.length > 0
     if (work && !window.confirm('Start a new incident? The current input and results will be cleared.')) return
+    reset()
+  }
+
+  // Once a model has extracted from this incident, another model may not add to its results:
+  // the switch starts a new incident. Before that, the typed text simply stays.
+  function changeModel(): boolean {
+    const extracted = observed.length > 0 || suggestions.length > 0 || behaviors.length > 0
+    if (!extracted) return true
+    if (!window.confirm('Switching the model starts a new incident: the current input and results will be cleared.'))
+      return false
+    reset()
+    return true
+  }
+
+  function reset() {
     setObserved([])
     setSuggestions([])
     setBehaviors([])
@@ -119,7 +134,12 @@ export default function App() {
       {/* One column, in the order of the work: every input step comes before the
           results, so the analyst goes through all of them on the way down */}
       <main className="layout" key={session}>
-        <IncidentInput tactics={tactics} onExtracted={handleExtracted} onInputChange={setHasInput} />
+        <IncidentInput
+          tactics={tactics}
+          onExtracted={handleExtracted}
+          onModelChange={changeModel}
+          onInputChange={setHasInput}
+        />
         <ObservedList
           observed={observed}
           suggestions={suggestions}
@@ -128,7 +148,6 @@ export default function App() {
           llmUsed={llmUsed}
           notes={notes}
           onChange={setObserved}
-          updated={change !== null && !change.first && observed.length > 0}
         />
         {/* An emptied list shows no stale result from before */}
         <Results

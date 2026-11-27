@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildGraph, nextSelection } from './graph'
+import { buildGraph, nextSelection, withParents } from './graph'
 import type { AnalyzeResponse, Candidate } from './types'
 
 const candidate = (id: string, orders: number[], probability: number, phase: 'next' | 'missed'): Candidate => ({
@@ -12,7 +12,7 @@ const candidate = (id: string, orders: number[], probability: number, phase: 'ne
   tactic_orders: orders,
   supporting_patterns: [],
   description: '',
-  explanation: '',
+  explanation: [],
 })
 
 const ANALYSIS: AnalyzeResponse = {
@@ -33,7 +33,7 @@ describe('buildGraph', () => {
   const nodes = buildGraph(ANALYSIS, TACTICS, { next: 8, missed: 5 })
   const node = (id: string) => nodes.find((n) => n.id === id)!
 
-  it('creates columns only for occurring tactics, in kill-chain order', () => {
+  it('creates columns only for occurring tactics, in the order of the matrix', () => {
     expect(nodes.filter((n) => n.kind === 'tactic').map((n) => n.label)).toEqual([
       'Stealth',
       'Credential Access',
@@ -50,6 +50,32 @@ describe('buildGraph', () => {
   it('shows the steps, not the mitigations', () => {
     expect(nodes.map((n) => n.id)).not.toContain('M1')
     expect(nodes.find((n) => n.id === 'M_STEP')?.kind).toBe('missed') // missed steps stay, marked
+  })
+})
+
+describe('sub-techniques', () => {
+  const entry = (id: string, order = 1) => ({ id, order })
+
+  it('go right below their parent in the same column, in their own order', () => {
+    const entries = [entry('T1'), entry('T2'), entry('T3'), entry('T1.002'), entry('T2.001'), entry('T1.001')]
+    expect(withParents(entries).map((e) => e.id)).toEqual(['T1', 'T1.002', 'T1.001', 'T2', 'T2.001', 'T3'])
+  })
+
+  it('stay in place without a parent in their column', () => {
+    const entries = [entry('T1.001'), entry('T2'), entry('T1', 2), entry('T2.001', 3)]
+    expect(withParents(entries)).toEqual(entries)
+  })
+
+  it('a new sub-technique of an observed parent is drawn below it, not at the bottom', () => {
+    const analysis: AnalyzeResponse = {
+      ...ANALYSIS,
+      next_steps: [candidate('T9', [8], 0.7, 'next'), candidate('T1.001', [8], 0.5, 'next')],
+      missed_steps: [],
+    }
+    const nodes = buildGraph(analysis, TACTICS)
+    const y = (id: string) => nodes.find((n) => n.id === id)!.y
+    expect(y('T1')).toBeLessThan(y('T1.001'))
+    expect(y('T1.001')).toBeLessThan(y('T9'))
   })
 })
 

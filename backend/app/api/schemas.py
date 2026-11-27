@@ -39,7 +39,7 @@ class CandidateOut(BaseModel):
     tactic_orders: list[int]
     supporting_patterns: list[PatternRef]
     description: str
-    explanation: str  # English paragraph: why this probability and this phase
+    explanation: list[str]  # English points for the analyst: why this step, and why here
 
 
 class ApplyStepOut(BaseModel):
@@ -72,7 +72,7 @@ class AnalyzeResponse(BaseModel):
 
 
 class ExtractRequest(BaseModel):
-    text: str = Field(default="", max_length=20_000)
+    text: str = Field(default="", max_length=500)
     # ATT&CK tags of the alert, e.g. "attack.t1059.001, attack.execution" (Sigma) or T1059.001
     tags: str = Field(default="", max_length=2_000)
     # The chat model for the text: "local" or a cloud model's ID from /api/models

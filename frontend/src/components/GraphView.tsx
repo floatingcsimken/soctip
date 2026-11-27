@@ -128,9 +128,9 @@ export function GraphView({ analysis, tactics, fresh = NO_FRESH }: Props) {
 
   return (
     <section className="card">
-      <h2>Attack graph</h2>
+      <h2>ATT&amp;CK matrix view</h2>
       <p className="muted small">
-        Columns: tactics in kill-chain order. Click a node for details; scroll to zoom.
+        Columns: ATT&amp;CK tactics in the order of the Enterprise matrix. Click a node for details; scroll to zoom.
       </p>
       <div ref={container} className="graph" role="img" aria-label="Graph of the observed and the likely steps" />
       <ul className="legend small">
@@ -160,7 +160,7 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
           <p className="small">
             {candidate.phase === 'next' ? 'Likely next step' : 'Probably happened, not observed'} ·
             probability {formatProbability(candidate.probability)} ·{' '}
-            <span title={specificityTitle(candidate.lift)}>{specificity(candidate.lift).phrase}</span>
+            <span title={specificityTitle(candidate.lift)}>{specificity(candidate.lift)}</span>
           </p>
           {candidate.supporting_patterns.length > 0 && (
             <p className="small muted">

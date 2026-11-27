@@ -1,5 +1,5 @@
 import { formatProbability } from './format'
-import type { AnalyzeResponse, Tactic } from './types'
+import type { AnalyzeResponse } from './types'
 
 export interface SummaryItem {
   label: string
@@ -9,13 +9,10 @@ export interface SummaryItem {
 
 /**
  * The most important facts of an analysis in one line. Data only, no generated text:
- * the latest observed tactic, the top next step and the most important defence point.
+ * the top next step and the most important defence point.
  */
-export function summarize(analysis: AnalyzeResponse, tactics: Tactic[]): SummaryItem[] {
+export function summarize(analysis: AnalyzeResponse): SummaryItem[] {
   const items: SummaryItem[] = []
-  const current = Math.max(-1, ...analysis.observed.flatMap((t) => t.tactic_orders))
-  const tactic = tactics.find((t) => t.order === current)
-  if (tactic) items.push({ label: 'Current phase', value: tactic.name })
 
   const [next] = analysis.next_steps
   if (next) {
