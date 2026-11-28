@@ -118,7 +118,7 @@ természetes helye, ott vezetjük be.
 | p < 0,05 | szignifikáns | – |
 | a bemenet technikái | megfigyelt technikák | felismert (ha nem a felismerésről van szó) |
 | nyelvi modell | nyelvi modell; első említéskor nagy nyelvi modell (LLM) | AI, MI-modell |
-| a saját sorrendből tanuló modell | sorrend-modell (a „szekvencia-modell” csak az általános módszerosztály) | szekvenciamodell |
+| a saját sorrendből tanuló modell | sorrend-modell (csak a saját modell; az általános módszerek körülírással: „sorrendből tanuló módszerek, pl. Markov-lánc”; a 2.3.2 címe: Sorrend-alapú előrejelzés) | szekvencia-modell, szekvenciamodell |
 | a nem észlelt, korábbi lépés | kimaradt lépés | elmulasztott |
 | az adathalmaz | Attack Flow-korpusz | Attack Flow korpusz, gyűjtemény, Flow |
 | a mitigáció pontszáma vs. a metrika | lefedettség, coverage(m) vs. coverage@k | – |
@@ -175,7 +175,35 @@ A bevezetés nélkül használt fogalmak listája fejezetenként: `docs/dolgozat
 
 - Fejezetenként: (1) a fejezet professzionális íve (feladat, jó felépítés, mi tartozik máshova);
   (2) szerkezeti ellenőrzés (bevezető, zárás, sorrend, egyetlen alszakasz).
-- Szakaszonként egy táblázatban, sorszámokkal: tárgyi hibák; hivatkozások (forma, hiányzó és
+- Szakaszonként először a szakasz értelme és lényege a dolgozaton belül: mit kell elérnie, mire
+  épít az előzőből, és mit készít elő a következő szakaszokban.
+- Ezután bekezdésenként: mi nem kell oda (vagy máshová tartozik), mi hiányzik még, hogyan lesz
+  jobb az íve, és hogyan kötődik az előtte és az utána álló bekezdéshez, hogy a szakasz egy
+  koherens egész legyen.
+- Minden javasolt változtatáshoz magyarázat tartozik: mi a gond a mostani szöveggel, és miért
+  jobb a javaslat (melyik szabály, fogalom vagy kapcsolódás miatt), hogy a szerző értse, ne csak
+  átvegye.
+- Ha egy bekezdésben több dolgot kell változtatni (tartalom, sorrend, kötés), a bekezdés
+  mondatonként végigmegy: mondatonként mit kell átadnia (mi az állítása, hová kerül a
+  sorrendben), és miért. A mondatokat nem fogalmazom meg helyette, csak a tartalmukat és a
+  szerepüket adom meg.
+- Mondatonként mindig ugyanaz a felépítés, és a magyarázat és a kapcsolódás együtt szerepel,
+  egyik sem helyettesíti a másikat: (1) a mostani szöveg; (2) mi a gond vele, és miért gond
+  (mit ért félre az olvasó, melyik szabályt vagy fogalmat sérti); (3) mit kell átadnia, és miért
+  ez kell ide; (4) kapcsolódás, és miért így.
+- A mondatonkénti javaslatban a mondatok közti kapcsolódás is benne van: mondatonként mit vesz
+  át az előzőből (visszautaló szó vagy kulcsszó), milyen a logikai viszonya hozzá (ok,
+  következmény, ellentét, példa, kiegészítés – és melyik kötőszó fejezi ki), és mit ad tovább a
+  következőnek. A végén a teljes bekezdés váza egyben, a mondatok sorrendjében, a kapcsolódó
+  szavakkal, hogy a javaslat egy lépésben alkalmazható legyen.
+- A bekezdés egységként számít: a mondatok szabadon átírhatók, összevonhatók, szétbonthatók és
+  átrendezhetők, a szerző nem ragaszkodik a meglévő megfogalmazáshoz. A cél, hogy a mondatok
+  együtt legyenek jók, nem az, hogy egyenként minél kevesebb változzon.
+- A kapcsolódás nem lehet szomszédos mondatokban szó szerinti szóismétlés. Ahol a logikai
+  kötőszó (ezért, viszont, ehhez) elég, ott nem kell ismételni. Ahol visszautalás kell, ott
+  névmás, rövid visszautalás („az előbbi”, „ez a hiány”) vagy átszerkesztés (V. pont,
+  szinonimák) a megoldás.
+- Végül szakaszonként egy táblázatban, sorszámokkal: tárgyi hibák; hivatkozások (forma, hiányzó és
   lehetséges utalás); forráshelyek javaslattal; generált szöveg; nyelvi és formai eltérés; ív.
 - A fájlokba csak kifejezett kérésre kerül módosítás.
 - Sorrend: 1 → 6 → függelék, végül átfogó kör (fejezetek közti utalások, terminológia,

@@ -38,17 +38,17 @@
 
 	% --- Modellek és memóriabeli adatok --------------------------------------
 	\node[llm, below=1.0cm of ext] (ollama)
-		{\textbf{Lokális nyelvi modellek} {\archsub(Ollama)}\\[1pt]
-		 {\footnotesize \texttt{qwen3:4b} (felbontás, kiválasztás)\\
-		 \texttt{qwen3-embedding:0.6b} (keresési index)}};
+		{\textbf{Nyelvi modellek}\\[1pt]
+		 {\footnotesize \texttt{qwen3:4b} (felbontás, kiválasztás): alapból lokális (Ollama), választhatóan felhős\\
+		 \texttt{qwen3-embedding:0.6b} (keresés): mindig lokális}};
 	\node[store, below=1.0cm of ana] (mem)
-		{\textbf{Memóriabeli mintatár}\\[1pt]
-		 {\footnotesize csoportok és kampányok profiljai, sorrend-adat, mitigációk}\\[1pt]
+		{\textbf{Memóriabeli adatok}\\[1pt]
+		 {\footnotesize mintatár (csoport- és kampányprofilok), lépéssorrendek, mitigációk}\\[1pt]
 		 {\archsub indításkor egyszer betöltve}};
 
 	% --- Tárolás és betöltés -------------------------------------------------
 	\node[store, below=1.0cm of mem] (neo)
-		{\textbf{Neo4j tudásgráf} {\archsub(Docker)}\\[1pt]
+		{\textbf{Neo4j-adatbázis} {\archsub(Docker)}\\[1pt]
 		 {\footnotesize technikák, taktikák, támadók, szoftverek, mitigációk, incidensek}};
 	\node[src, anchor=east] (attack) at ([xshift=-3.6cm, yshift=0.65cm]neo.west)
 		{MITRE ATT\&CK\\Enterprise v20.0 (STIX)};
@@ -76,7 +76,8 @@
 	\end{tikzpicture}
 	\caption{A rendszer felépítése. A folytonos nyilak egy elemzés útját mutatják: a felismert
 		technikák (1.) bekerülnek a felület listájába, és az elemzés (2.) ezeken azonnal lefut;
-		ha az elemző a listát módosítja, az elemzés magától újrafut. A szaggatott nyilak egyszeri lépések: az adatok betöltése a Neo4j-be, és a mintatár
-		felépítése a szerver indításakor. Minden modell lokálisan fut.}
+		ha az elemző a listát módosítja, az elemzés magától újrafut. A szaggatott nyilak egyszeri lépések: az adatok betöltése a Neo4j-be, és a memóriabeli
+		adatok felépítése a szerver indításakor. A nyelvi modell alapértelmezésben lokálisan fut, az
+		elemző felhős modellt is választhat; a keresés mindig lokális.}
 	\label{fig:plan:architecture}
 \end{figure}

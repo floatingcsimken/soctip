@@ -19,12 +19,10 @@
 	% --- Csomópontok -------------------------------------------------------
 	\node[entity] (tech) at (0,0)
 		{\textbf{Technika}\\[-1pt]{\footnotesize\ttfamily Technique}\\[1pt]
-		 {\scriptsize\color{black!65} is\_subtechnique, platforms}};
+		 {\scriptsize\color{black!65} is\_subtechnique}};
 
 	\node[entity] (group)  at (-4.6, 3.4) {\textbf{Csoport}\\[-1pt]{\footnotesize\ttfamily Group}};
-	\node[entity] (soft)   at ( 0.0, 3.4)
-		{\textbf{Szoftver}\\[-1pt]{\footnotesize\ttfamily Software}\\[1pt]
-		 {\scriptsize\color{black!65} type: malware | tool}};
+	\node[entity] (soft)   at ( 0.0, 3.4) {\textbf{Szoftver}\\[-1pt]{\footnotesize\ttfamily Software}};
 	\node[entity] (camp)   at ( 4.6, 3.4) {\textbf{Kampány}\\[-1pt]{\footnotesize\ttfamily Campaign}};
 
 	\node[flowentity] (flow) at (-4.6,-3.4)
@@ -40,8 +38,6 @@
 	\draw[rel] (group) -- node[lbl, pos=0.45] {USES} (tech);
 	\draw[rel] (soft)  -- node[lbl] {USES} (tech);
 	\draw[rel] (camp)  -- node[lbl, pos=0.45] {USES} (tech);
-	\draw[rel] (camp.north) to[out=150, in=30]
-		node[lbl] {ATTRIBUTED\_TO} (group.north);
 
 	\draw[rel] (mit) -- node[lbl] {MITIGATES} (tech);
 	\draw[rel] (tech) -- node[lbl, pos=0.55] {IN\_TACTIC} (tac);
@@ -52,11 +48,6 @@
 	% --- Attack Flow-ból származó kapcsolatok -------------------------------
 	\draw[flowrel] (flow) -- node[lbl, pos=0.45, align=center]
 		{HAS\_STEP\\{\normalfont\scriptsize\color{black!65} position}} (tech);
-
-	\draw[flowrel] ([yshift=7pt]tech.east) to[out=15, in=-15, looseness=9]
-		node[lbl, right=2pt, align=center]
-		{FOLLOWED\_BY\\{\normalfont\scriptsize\color{black!65} count, flows}}
-		([yshift=-7pt]tech.east);
 
 	\end{tikzpicture}
 	\caption{A gráf-adatmodell. Szürke: az ATT\&CK-ból, kék (szaggatott): az Attack Flow

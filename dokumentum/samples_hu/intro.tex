@@ -3,45 +3,42 @@
 \label{ch:intro}
 
 2022 szeptemberében egy támadó bejutott az Uber belső hálózatába. Egy külső alvállalkozó jelszavával 
-próbált belépni, és addig küldött belépés-jóváhagyási kéréseket a annak telefonjára, amíg az egyiket 
-el nem fogadta. Ezután a hálózaton egy PowerShell-szkriptben rendszergazdai belépési adatokat talált, és ezzel 
+próbált belépni, és addig küldött belépésjóváhagyási kéréseket annak telefonjára, amíg az egyiket 
+elfogadta. Ezután a hálózaton egy PowerShell-szkriptben rendszergazdai belépési adatokat talált, és ezzel 
 számos belső rendszerhez hozzáférést szerzett~\cite{kpmg2022uber}. A betörést maga a támadó jelentette 
 be a vállalat Slack-csatornáján~\cite{uber2022security}.
 
-A támadás egymásra épülő lépésekből állt, és voltak jelek, amelyeket észre lehetett volna venni, 
-például a tömeges belépés-jóváhagyási kérések. Ezeket a jeleket a biztonsági műveleti központ (Security Operations Center, SOC) elemzői 
-kezelik. Egy iparági felmérés szerint naponta átlagosan 4484 riasztást kapnak~\cite{vectra2023detection}, 
-amelyek nagy része téves~\cite{alahmadi2022falsepositives}, és ezekből kell eldönteniük, hogy 
-melyek azok, amelyek további figyelmet érdemelnek. Ha egy riasztás valódi támadást jelez, akkor 
+A támadás egymásra épülő lépésekből állt, és voltak jelek, amelyeket észre lehetett volna venni, mint 
+például a tömeges belépésjóváhagyási kérések. Ezeket a jeleket a biztonsági műveleti központ (Security Operations Center, SOC) elemzői 
+kezelik. Egy iparági felmérés szerint naponta átlagosan 4484 riasztást kapnak~\cite{vectra2023detection} 
+(amelyek nagy része téves~\cite{alahmadi2022falsepositives}), és ezekből kell eldönteniük, hogy 
+melyek érdemelnek további figyelmet. Ha egy riasztás valódi támadást jelez, akkor 
 a korábbi riasztásokból kell megállapítaniuk, hogy mi történhetett észrevétlenül, mi 
 következhet még, és hol érdemes védekezni. 
-
 Ehhez ismerniük kell a támadók viselkedését, amelyet a MITRE ATT\&CK tudásbázis gyűjt. Az ATT\&CK ezt 
 technikákra, vagyis konkrét módszerekre bontja, illetve rögzíti, hogy mely támadói csoportok mely technikákat használnak~\cite{strom2018mitre}. 
-Például az Uber elleni támadásban a tömeges belépés-jóváhagyási kérés és a PowerShell-szkriptben talált 
+Az Uber elleni támadásban például a tömeges belépésjóváhagyási kérés és a PowerShell-szkriptben talált 
 jelszó két külön technikának számít~\cite{mitre2026t1621,mitre2026t1552001}. Az ATT\&CK azt nem tartalmazza, hogy ezek a technikák milyen sorrendben követik egymást, 
 ezt a MITRE Attack Flow-korpusz rögzíti valós incidensek lépéseivel~\cite{ctid2026attackflow}, viszont csupán
 néhány tucat incidenst tartalmaz. 
-
 Ahhoz, hogy ezt a tudást használni lehessen, meg kell határozni, mely technikák szerepelnek a 
 riasztásban. A technikák felismerését egy szöveges leírásból egy nagy nyelvi modell (LLM) is el tudja végezni~\cite{nguyen2025attacktechniques}, 
-viszont ebben nehézséget okozhat, hogy a leírások magyarul is íródhatnak, gyakran sietősek és pontatlanok. Emellett 
+viszont ebben nehézséget okozhat, hogy a leírások magyarul is íródhatnak, gyakran pontatlanok, emellett 
 érzékeny adatokat tartalmazhatnak (pl. felhasználónevek), ezért előnyös, ha a modell a szervezeten belül, lokálisan fut. 
 
-A kutatásom célja egy döntéstámogató eszköz létrehozása SOC-elemzők számára, amely alapértelmezésben lokálisan fut, de 
+A kutatásom célja egy döntéstámogató eszköz létrehozása SOC-elemzők számára, amely alapértelmezetten lokálisan fut, de 
 a felismeréshez felhős modell is választható. A riasztások és az elemző leírása alapján felismeri az ATT\&CK-technikákat, 
 ezekből egy becslést ad a következő és a kimaradt lépésekről, illetve védekezési pontokat, vagyis mitigációkat is nyújt. 
 Minden javaslatot megindokol, ezzel segítve az elemzőt a döntésben. A rendszer két adatforrást használ: 
 az ATT\&CK-ból azt használja, hogy mely technikák szoktak együtt előfordulni ugyanannál a támadói csoportnál, 
-az Attack Flow-ból pedig hogy milyen sorrendben követik egymást a lépések. A csoportok és kampányok technikaprofiljainak 
+az Attack Flow-ból pedig azt, hogy milyen sorrendben követik egymást a lépések. A csoportok és kampányok technikaprofiljainak 
 gyűjteményéből a rendszer egy mintatárt készít. 
-
 
 \label{sec:intro:goals}% a kutatási kérdések; a 6. fejezet válaszai erre hivatkoznak
 A cél eléréséhez a dolgozat négy kérdésre keres választ:
 \begin{description}
-    \item[KK1] Mennyire lehet előre jelezni a támadó következő lépéseit kis, nyilvános adathalmazból?
-    \item[KK2] Mennyit ad hozzá egy kicsi, de sorrendet is tartalmazó adathalmaz (Attack Flow) a nagy, sorrend nélküli ATT\&CK-hoz?
+    \item[KK1] Mennyire lehet előrejelezni a támadó következő lépéseit kis, nyilvános adathalmazból?
+    \item[KK2] Mennyit ad hozzá egy kicsi, de sorrendet is tartalmazó adathalmaz, az Attack Flow, a nagy, sorrend nélküli ATT\&CK-hoz?
     \item[KK3] Képes-e egy lokális, kis nyelvi modell magyar, pontatlan leírásból megbízhatóan technikafelismerésre, és mennyit veszít a felhős modellekhez képest?
     \item[KK4] Lefedik-e a javasolt mitigációk a támadás tényleges folytatását?
 \end{description}
@@ -50,10 +47,10 @@ A cél eléréséhez a dolgozat négy kérdésre keres választ:
 \Az{\ref{ch:literature}}.~fejezetben bemutatom a kiberfenyegetettségi hírszerzést, a keretrendszereket és 
 tudásbázisokat, a támadások előrejelzéséhez kapcsolódó munkákat, a nyelvi modelleket a technikafelismerésben és 
 a kutatási rést. Ezek után \az{\ref{ch:data}}.~fejezet 
-az adatok feldolgozását, a gráf-adatmodellt és a mintatárt mutatja be. Ezekből az adatokból 
+az adatok feldolgozását, a gráf-adatmodellt és a mintatárt mutatja be, ezekből az adatokból 
 készíti a rendszer a becslést. \Az{\ref{ch:plan}}.~fejezetben a tervezés menetét és megvalósítását ismertetem, 
 illetve a hozzájárulásaimat: a becslést, a valós incidensekből tanult sorrend-modellt, a mitigációk pontozását és 
 a technikafelismerést. \Az{\ref{ch:findings}}.~fejezetben bemutatom a méréseket: a becslést valós incidenseken, 
-a felismerést angol és magyar leírásokon. \Az{\ref{ch:sum}}.~fejezetben 
-pedig megválaszolom a kutatási kérdéseket, illetve kifejtem a továbbfejlesztési lehetőségeket. 
+a felismerést angol és magyar leírásokon, végül \az{\ref{ch:sum}}.~fejezetben 
+megválaszolom a kutatási kérdéseket, illetve kifejtem a továbbfejlesztési lehetőségeket. 
 \todo{függelék?}

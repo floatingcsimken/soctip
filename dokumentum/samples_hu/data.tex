@@ -2,88 +2,19 @@
 \chapter{Adatforrások és adatmodell}
 \label{ch:data}
 % =====================================================================
-% RÖVIDÍTÉSI TERV (2026-11-14): kb. 14 -> 9-10 oldal. A RÖVIDÍTÉS: kezdetű
-% todo-k mutatják, hol és miért. Az új váz:
-%
-% Bevezető (3 mondat)
-% 3.1 A MITRE ATT&CK tudásbázis            kb. 2,5 oldal
-%     - mi ez, Enterprise, v20.0, STIX; EGY táblázat (objektumok: darab a fájlban,
-%       megtartva, szerep) - a kapcsolat-táblázat és a szűrési táblázat beleolvad
-%     3.1.1 Szűrés (a mai 3.3.1 lényege: revoked/deprecated, miért; a kapcsolatok
-%           csak akkor maradnak, ha mindkét végük megmaradt)  <- sec:data:preprocessing:attack
-%     3.1.2 Az ATT&CK korlátai (jelentési torzítás; halmaz, nincs sorrend -> Attack Flow)
-% 3.2 A MITRE CTID Attack Flow korpusz     kb. 2 oldal
-%     - mi ez, rögzített commit, 38/41, táblázat, a három felhasználás röviden
-%     3.2.1 Feldolgozás (a mai 3.3.2 lényege: revoked-by lánc, topologikus rendezés)
-%           <- sec:data:preprocessing:flow
-%     3.2.2 Az Attack Flow korlátai (kicsi, ritka átmenetek, kiválasztási torzítás)
-% 3.3 A gráf-adatmodell                    kb. 2 oldal (ábra + csomópontok és élek,
-%     alszakaszok nélkül vagy két rövid alszakasszal)
-% 3.4 A mintatár kialakítása               kb. 1,75 oldal (3 alszakasz marad, rövidebben)
-% 3.5 Szöveges adatok a technikafelismeréshez   kb. 0,75 oldal
-% 3.6 Összefoglalás                        kb. 0,5 oldal (táblázat + 3 mondat)
-%
-% A mai 3.3 "Előfeldolgozás és adatbetöltés" szakasz megszűnik: a fogalmi része
-% (mit és miért szűrünk, hogyan lesz sorrend) a 3.1.1-be és a 3.2.1-be kerül, a
-% megvalósítási részletek (verzió-ellenőrzés, két menet, MERGE, formátumok,
-% naplózás, újratöltés) a megvalósítás szakaszba (4.6.2, sec:impl:ingest).
-% =====================================================================
 
-Ebben a fejezetben bemutatom a rendszerben használt adatforrásokat és az adatok
-felépítését.
-A rendszer működéséhez négyfajta adatra van szükség. Az első fajta adat az 
-ismert támadók viselkedési profiljai. Ezeket az adatokat összevetési alapnak 
-lehet használni a vizsgált esettel. Emellett szükség van a mitigációk és 
-technikák kapcsolatára, hogy valószínű következő lépések ellen a megfelelő 
-mitigációkat rangsorolva lehessen nyújtani. A szöveges leírások lehetővé teszik, hogy a 
-felhasználó szövegében felismerhetők legyenek a technikák.
-Ezeket az adatokat a MITRE ATT\&CK tudásbázisban lehet megtalálni.
-Ezeken kívül szükség van még valós incidensek lépéseinek sorrendjére is, 
-hogy a vizsgált támadás következő lépésének a becslését segítse.
-Ilyen adatok nem találhatók meg a MITRE ATT\&CK tudásbázisban, emiatt az
-Attack Flow gyűjteményre is szükség van.
-\todo[inline]{RÖVIDÍTÉS: a bevezető 3 mondatra elég: (1) mire van szüksége a rendszernek (profilok, mitigációk, szöveges leírások, valós sorrend); (2) az első hármat az ATT\&CK adja, a sorrendet az Attack Flow; (3) a fejezet sorrendje. A négyfajta adat felsorolása a 3.6 összefoglaló táblázatban úgyis visszajön.}
+A rendszerem működéséhez szükség van profilokra, mitigációkra, szöveges leírásokra, amelyeket a 
+MITRE ATT\&CK nyújt, és valós sorrendű incidensekre, amelyek az Attack Flow-korpuszból származnak. 
 
-% =====================================================================
-\section{A MITRE ATT\&CK tudásbázis}
+Ebben a fejezetben ismertetem a MITRE ATT\&CK (\ref{sec:data:attack}.~szakasz) és az Attack Flow-korpusz 
+(\ref{sec:data:flow}.~szakasz) használatát, a gráf-adatmodellt (\ref{sec:data:model}.~szakasz), a mintatárat (\ref{sec:data:patterns}.~szakasz), 
+és a technikafelismeréshez használt szövegeket (\ref{sec:data:texts}.~szakasz).
+
+\section{A MITRE ATT\&CK}
 \label{sec:data:attack}
 
-A MITRE ATT\&CK-nak több mátrixa van (vállalati, mobil, ipari vezérlőrendszerek).
-A rendszerem a vállalati környezetre szóló \emph{Enterprise} mátrix adatait 
-használja fel. Az ATT\&CK törekszik követni az újonnan megjelenő 
-támadási módszereket, ezért évente általában kétszer új 
-kiadás jelenik meg frissített adatokkal. A rendszerem a v20.0 
-kiadást használja. Ez a verzió rögzítve és ellenőrizve van, 
-hogy a mérések reprodukálhatók legyenek. 
-
-Ha egy technika megszűnik, nem tűnik el az ATT\&CK mátrix adatából, 
-csupán jelölve lesz, hogy visszavont (\emph{revoked}) vagy elavult 
-(\emph{deprecated}). A visszavontat egy másik technika váltja 
-fel, míg az elavult utód nélkül marad.
-Ezeket a rendszer szűri, hogy ne javasoljon 
-már nem létező technikát, vagy ugyanazt a technikát két külön 
-néven. 
-Például a 268 mitigációból 224 már elavult, mivel korábban 
-minden technikához külön mitigáció tartozott, amelyeket 44 
-általános mitigáció váltotta fel. Ez is mutatja, hogy miért
-elengedhetetlen a szűrés.
-\todo[inline]{RÖVIDÍTÉS: ez a bekezdés és a 3.3.1 (Az ATT\&CK betöltése) ugyanazt mondja el kétszer (revoked/deprecated, a szűrés, a 268$\rightarrow$44 mitigáció). Egy helyen maradjon: az új 3.1.1 Szűrés alszakaszban, a 3.3.1-ből átvett T1086$\rightarrow$T1059.001 példával együtt. Itt elég egy félmondat: \enquote{a megszűnt objektumokat a rendszer kiszűri (3.1.1)}.}
-
-\todo[inline]{FELÉPÍTÉS: a STIX definíciója a 2.2.3-ba tartozik (az irodalmi fejezetben már el is kezdted). Itt csak az kell, ami az adatra vonatkozik: \enquote{Az ATT\&CK v20.0 egyetlen STIX 2.1 fájl (\emph{bundle}), objektumokkal és kapcsolatokkal (2.2.3)}. Így a két fejezet nem mondja el kétszer ugyanazt.}
-A STIX 2.1 (\emph{Structured Threat Information Expression})
-egy egységes adatformátum a fenyegetési információk gépi
-feldolgozásához. Az ATT\&CK a teljes mátrixot egy STIX 2.1 
-fájlként teszi elérhetővé. 
-Két csoportba rendszerezi az adatokat: 
-objektumokra és kapcsolatokra. \Az{\ref{tab:data:attack:objects}.~táblázat} 
-mutatja az objektumok típusait és szerepüket, a \az{\ref{tab:data:attack:relations}}.~táblázat 
-pedig az objektumok közötti kapcsolatok típusait és 
-számát. Az objektumok pontokat reprezentálnak, míg a kapcsolatok 
-a pontok közötti vonalakat, így az adat egy hálózatot, gráfot 
-hoz létre. Ezért illik a rendszerhez 
-egy gráfadatbázis, a Neo4j (\az{\ref{sec:data:model}}.~szakasz).
-
-\todo{források}
+A rendszerem az ATT\&CK Enterprise mátrixának v20.0 kiadását használja (\ref{sec:lit:attack}.~szakasz)~\cite{mitre2026attackstix}. 
+A felhasznált objektumtípusait és a szerepüket \az{\ref{tab:data:attack:objects}}.~táblázat írja le. 
 
 \begin{table}[htbp]
 	\centering
@@ -107,102 +38,51 @@ egy gráfadatbázis, a Neo4j (\az{\ref{sec:data:model}}.~szakasz).
 	\end{tabular}
 \end{table}
 
-\todo[inline]{RÖVIDÍTÉS: három táblázat helyett egy. (1) A kapcsolat-táblázat (lent) kimarad: a kapcsolatokat a gráfséma ábrája (3.4) és a 3.4 szövege úgyis bemutatja; a darabszámokból legfeljebb az összes (21\,838) maradjon a szövegben. (2) A szűrési táblázat (3.3.1) oszlopai (a fájlban / megtartva) ebbe, az objektum-táblázatba kerülnek egy plusz oszlopként. Kb. fél oldal.}
-\begin{table}[htbp]
-	\centering
-	\caption{Az objektumok közötti kapcsolatok típusai és száma}
-	\label{tab:data:attack:relations}
-	\begin{tabular}{|l|l|r|}
-		\hline
-		\textbf{Kapcsolat} & \textbf{Forrás $\rightarrow$ cél} & \textbf{Darab} \\
-		\hline
-		\multirow{5}{*}{\texttt{uses}} & szoftver $\rightarrow$ technika & 11\,608 \\
-		 & csoport $\rightarrow$ technika & 4\,815 \\
-		 & kampány $\rightarrow$ technika & 1\,213 \\
-		 & csoport $\rightarrow$ szoftver & 1\,166 \\
-		 & kampány $\rightarrow$ szoftver & 173 \\
-		\hline
-		\texttt{mitigates} & mitigáció $\rightarrow$ technika & 1\,477 \\
-		technika--taktika & technika $\rightarrow$ taktika & 881 \\
-		\texttt{subtechnique-of} & altechnika $\rightarrow$ technika & 479 \\
-		\texttt{attributed-to} & kampány $\rightarrow$ csoport & 26 \\
-		\hline
-		\multicolumn{2}{|r|}{\textbf{Összesen}} & \textbf{21\,838} \\
-		\hline
-	\end{tabular}
-\end{table}
+Ha egy technika megszűnik, nem tűnik el az ATT\&CK-mátrix adatából, 
+csupán kap egy jelölést, hogy visszavont (\emph{revoked}) vagy elavult 
+(\emph{deprecated}). A visszavontat egy másik technika váltja 
+fel, míg az elavult utód nélkül marad.
+Ezeket a rendszer szűri, hogy ne javasoljon 
+már nem létező technikát, vagy ugyanazt a technikát két külön 
+néven. 
+A 268 mitigációból 224 már elavult, mivel korábban 
+minden technikához külön mitigáció tartozott, amelyeket 44 
+általános mitigáció váltott fel. 
 
+A szűrés során a rendszerem az elavult és visszavont azonosítóval rendelkező objektumokat 
+eldobja, a többiből csomópont lesz. Ezután a kapcsolatokból csak azok maradnak meg, amelyeknek 
+mindkét vége megmaradt az előző lépés után, különben az élnek nem létező csomópont lenne a vége.
 
-
-\subsection{Az ATT\&CK korlátai}
-\label{sec:data:attack:limits}
-
-Az ATT\&CK-t terheli a jelentési torzítás 
-(\emph{reporting bias}) \todo{forrás}, vagyis csak az kerül bele, 
-amiről nyilvános jelentés szól. Emiatt a profilok hiányosak 
+A szűrés a megszűnt elemeket kezeli, viszont a hiányzó elemeket nem tudja pótolni.
+Az ATT\&CK adatait terheli a jelentési torzítás 
+(\emph{reporting bias}), vagyis csak az kerül bele, 
+amiről nyilvános jelentés szól~\cite{turner2025tie}. Emiatt a profilok hiányosak 
 lehetnek: például hétköznapi, említésre érdemtelennek tartott, de gyakori 
 technikák kimaradhatnak. 
 
-\todo[inline]{RÖVIDÍTÉS: a profilméret (1--130, medián 19) a 3.5.3-ban, ábrával együtt, még egyszer szerepel. Itt csak a gondolat maradjon egy mondatban: a technikaszám a jelentések számát tükrözi, nem a csoport aktivitását; a számokért utalj a 3.5.3-ra.}
-Egy csoporthoz 1 és 130 technika is tartozhat, a medián 19.
-Ez azonban nem azt jelenti, hogy a legnagyobb technikaszámmal 
-rendelkező 
-csoportok többet csinálnak, csak annyit, hogy több jelentés készült az 
-aktivitásaikról. Emellett a fel nem fedezett csoportok és támadások 
-adatai sem kerülnek be az adatbázisba, ha nincs róluk jelentés. 
-
-A fel nem fedezett támadásokat nem lehet pótolni, 
-viszont a hiányos profilokat részben mérsékelem (\az{\ref{sec:data:patterns:enrich}}.~alszakasz), 
-a népszerű technikák hatását pedig külön méri a kiértékelés (\az{\ref{sec:res:baselines}}.~alszakasz).
-
-
-Az ATT\&CK a technikákat halmazként adja meg, időbeli sorrend nélkül. 
-Ebből azt meg lehet jósolni, hogy mely technikák fordulnak elő együtt, 
-de abban nem segít, hogy mi következik ezután. 
-Az ATT\&CK ugyan sorrendbe rendezi a taktikákat egy általános támadási 
-lánc menete szerint, viszont ennek a sorrendnek a bekövetkezése 
-nem garantált, felcserélődhetnek. 
-
-Ezért egészítettem ki az adatbázisomat az Attack Flow-val, amely a valós 
-incidensek lépéseinek a sorrendját tartalmazza (\az{\ref{sec:data:flow}}.~szakasz)
-
-
-
-\section{A MITRE CTID Attack Flow korpusz}
+\section{A MITRE CTID Attack Flow-korpusz}
 \label{sec:data:flow}
 
-\todo[inline]{RÖVIDÍTÉS: ez a bekezdés szó szerint megismétli a 3.1.1 utolsó két bekezdését (halmaz, nincs sorrend, ezért Attack Flow). Elég a szakasz első mondata: mi az Attack Flow (a CTID nyilvános gyűjteménye valós incidensek lépéseiről, sorrenddel), forrással.}
-Ahogy \az{\ref{sec:data:attack:limits}}.~alszakaszban is kifejtettem,
-a rendszerhez szükséges egy második adatforrás is, mivel az
-ATT\&CK csupán a technikák halmazait adja meg, időbeli sorrendjét
-nem. Emiatt használtam az Attack Flow-korpuszt.
-
-A korpuszt egy konkrét commit szerint rögzítettem, hogy a rendszer 
+Az Attack Flow-korpuszt (\ref{sec:lit:attackflow}.~szakasz) egy konkrét commit szerint rögzítettem, hogy a rendszerem 
 mindig ugyanazokat a flow-kat használja, a mérések reprodukálhatósága 
-érdekében. A korpusz 41 flow-fájlt tartalmaz, ebből 38-at 
-használtam fel, a maradék három flow közül kettő az MI-rendszerek elleni mátrix technikáit használja, ezért nem 
-értelmezhető az Enterprise technikakészletében, egy pedig csak bemutató diagram. 
-
+érdekében. Összesen 41 flow-ból áll, a rendszerem ebből 38-at használ, a maradék három nem hozzá tartozik. 
 A korpusz főbb jellemzőit \az{\ref{tab:data:flow:corpus}}.~táblázat foglalja össze.
+
 
 \begin{table}[htbp]
 	\centering
-	\caption{A felhasznált Attack Flow korpusz számokban}
+	\caption{A felhasznált Attack Flow-korpusz számokban}
 	\label{tab:data:flow:corpus}
 	\begin{tabular}{|l|r|}
 		\hline
 		\textbf{Jellemző} & \textbf{Érték} \\
-		\hline
-		Flow-fájlok a korpuszban & 41 \\
-		Felhasznált flow-k (Enterprise ATT\&CK) & 38 \\
-		Kizárt flow-k (2 ATLAS, 1 bemutató) & 3 \\
 		\hline
 		Lépések összesen & 787 \\
 		Lépések incidensenként (min.\,--\,max.) & 5\,--\,77 \\
 		Lépések incidensenként (medián) & 18 \\
 		Különböző technikák incidensenként (medián) & 15 \\
 		Különböző technikák összesen & 229 \\
-		\quad az ATT\&CK technikáinak arányában & 32\,\% \\
+		\quad az ATT\&CK technikáinak arányában & 32\% \\
 		\hline 
 		Átmenetek (a $\rightarrow$ b) & 848 \\
 		\quad ebből különböző technikapár & 791 \\
@@ -210,284 +90,52 @@ A korpusz főbb jellemzőit \az{\ref{tab:data:flow:corpus}}.~táblázat foglalja
 		\hline
 	\end{tabular}
 \end{table}
-\todo{táblázat hivatkozás}
-
-\todo[inline]{RÖVIDÍTÉS: a lépések gráfja és a topologikus rendezés a 3.3.2-ben részletesen is szerepel. Mindkettő az új 3.2.1 Feldolgozás alszakaszba kerüljön, egyszer. A három felhasználás (lent) lehet egy rövid felsorolás (itemize) három sorban: a hivatkozások maradjanak, a magyarázat a 4. és 5. fejezetben van.}
-Egy flow-ban a lépések gráfot alkotnak, a technikák
-közötti sorrend részleges (\az{\ref{sec:data:preprocessing:flow}}.~alszakasz). Néhány pár 
-között létezik, míg másoknál nincs sorrend, ezért topologikus rendezéssel 
-lehet készíteni belőlük olyan lineáris sort, amely minden nyilat 
-figyelembe vesz. 
-
-A korpusz három különböző ponton jelenik meg a rendszeremben. 
-Először is ez a sorrend-modell tanítóadata. Ebből tanulja meg, 
-hogy ahol egy adott technika előfordul az incidensben, milyen arányban 
-következik egy másik technika később a láncban.
-
-Másodszor is a rangsor teszteléséhez is felhasználom. Minden 
-incidens első 30\%-át látja a rendszer, majd rangsort ad a 
-potenciális következő lépésekre, és mérem, hogy hány 
-következő lépést talált el. A tesztelt incidenst 
-és a rokonait pedig kihagyom a tanításból.
-
-A flow-k minden lépéséhez tartozik egy rövid szöveges leírás 
-és hozzá egy technika. Harmadikként ezeket a párokat is 
-felhasználom a technikafelismerés teszteléséhez (\az{\ref{sec:res:method:extraction}}.~alszakasz).
-
-\subsection{Az Attack Flow korlátai}
-\label{sec:data:flow:limits}
-
-A 229 technikából kb. 52\,000 rendezett pár képezhető, a 
-korpuszban pedig csak 848 átmenet van, így ez nem elegendő 
-ahhoz, hogy a közvetlen átmeneteket megbízhatóan becsülhessem. 
-Ezek az adatok nem segítenek abban, hogy milyen technika jön 
-közvetlenül egy másik után, viszont arra hasznosak, hogy 
-becsüljem, hogy valamikor utána mi következhet (\az{\ref{sec:plan:sequence}}.~alszakasz). 
-
-
-Az Attack Flow-ra is jellemző a jelentési és kiválasztási torzítás, a 
-híresebb, jól dokumentált esetek kerülnek be, ez nem kezelhető. 
-
-\todo[inline]{RÖVIDÍTÉS: a következő három bekezdés (konfidencia-intervallum, rokon flow-k és a szivárgás, a lépésszám és az incidensenkénti számolás + a két todo) nem az adat leírása, hanem a módszertan része. Helyük: konfidencia-intervallum és rokon flow-k $\rightarrow$ 5. fejezet, módszertan (sec:res:method:leakage, sec:res:method:stats); incidensenkénti számolás és a 32\%-os lefedettség $\rightarrow$ 4. fejezet, sorrend-modell (sec:plan:sequence). Itt egyetlen mondat maradjon: a korpusz kicsi, ezért a különbségek bizonytalanok, és vannak azonos támadást leíró flow-k -- mindkettőt a kiértékelés kezeli (5.1). Ezzel a két nyitott todo is megszűnik.}
-A korpusz mérete kicsi, ezért a rangsoroló módszerek közt
-mért különbségek bizonytalanok, és a megbízhatóságukat konfidencia-intervallummal becsülöm.
-
-Léteznek olyan flow-k, amelyek ugyanazt a támadást vagy csoportot 
-írják le, csak más forrásból, a Conti csoportról például 
-három külön jelentés van. Emiatt a tesztelés során ezeket a rokon 
-adatokat is ki kell hagyni a tanításból, mivel ugyanúgy 
-megadnák előre a választ. Így összesen 31 független támadás van.
-
-A flow lépésszámai közti különbség nem feltétlenül jelenti azt, 
-hogy egy támadás bonyolultabb volt, mint a másik, inkább magát a 
-jelentés részletességét jellemzi: az egyik a lényeget foglalta össze, 
-míg a másik részletesebben ismertette a történéseket. 
-Ezt úgy kezelem, hogy a sorrend-modell incidenseket számol, 
-nem lépéseket, \todo{ezt kifejteni}
-
-\todo{32\%os lefedettség vissza}
-
-
-
-\section{Előfeldolgozás és adatbetöltés}
-\label{sec:data:preprocessing}
-\todo[inline]{RÖVIDÍTÉS: ez a szakasz megszűnik (kb. 2 oldal $\rightarrow$ kb. 0,75 oldal két helyen). A három követelmény (lent) jó gondolat, de a megvalósítás szakaszba (4.6.2) való. Mi hova kerül: lásd a lenti todo-kat. A két címke (sec:data:preprocessing:attack és :flow) átkerül az új 3.1.1 és 3.2.1 alszakaszra, így a hivatkozások nem törnek el.}
-
-A betöltésnek három követelménynek kell megfelelnie: hogy 
-ne kerüljön be megszűnt technika vagy 
-ugyanaz a technika két különböző azonosítóval, 
-hogy egyetlen adat se maradjon ki észrevétlenül, 
-illetve hogy megismételhető legyen a folyamat, minden 
-futás során ugyanaz az adatbázis jöjjön létre. 
-
-
-\subsection{Az ATT\&CK betöltése}
-\label{sec:data:preprocessing:attack}
-
-\begin{table}[htbp] 
-	\centering
-	\caption{Az ATT\&CK objektumai a szűrés előtt és után}
-	\label{tab:data:attack:filtering}
-	\begin{tabular}{|l|r|r|r|}
-		\hline
-		\textbf{Objektumtípus} & \textbf{A fájlban} & \textbf{Megtartva} & \textbf{Kiszűrve} \\
-		\hline
-		Technika   & 867 & 706 & 161 \\
-		Csoport    & 193 & 178 &  15 \\
-		Mitigáció  & 268 &  44 & 224 \\
-		Szoftver   & 845 & 842 &   3 \\
-		\hline
-	\end{tabular}
-\end{table}
-
-\todo[inline]{RÖVIDÍTÉS: ebből az alszakaszból az új 3.1.1 Szűrés-be kerül: a szűrés két menete egy mondatban (objektumok, majd csak azok a kapcsolatok, amelyeknek mindkét vége megmaradt) és a T1086 példa a \enquote{miért}-hez. A megvalósítás szakaszba (4.6.2, sec:impl:ingest) kerül: a verzió-ellenőrzés, a \texttt{tactic\_refs} (\enquote{nincs beégetve a kódba}) és a MERGE / idempotens betöltés. A táblázat beleolvad az objektum-táblázatba (3.1).}
-A rendszer ellenőrzi az ATT\&CK verziószámát és csak akkor tölti
-be, ha az megegyezik a rögzített 20.0-s kiadással, így más kiadású fájl 
-nem kerülhet be észrevétlenül. 
-
-A szűrés két menetben történik: először az objektumokon megy végig, 
-a visszavont és elavultakat kiszűröm, a többiből pedig 
-csomópont lesz. A második menetben pedig a kapcsolatokat szűröm, 
-csak azok maradhatnak meg, amelyeknek mindkét vége megmaradt az első 
-szűrés után. 
-
-Ha például egy csoport profiljában a visszavont T1086 szerepelne, egy 
-másikéban pedig az azt felváltó T1059.001, a rendszer a két csoportot 
-ebben a technikában eltérőnek tekintené, holott ugyanazt a viselkedést írják le.
-\todo{ai mondat mehet a nyilatkozatba} Ez torzítaná a hasonlóság-alapú rangsort.
-
-A szűrés hatását a \ref{tab:data:attack:filtering}. táblázat mutatja.
-
-A taktikák közötti sorrend a támadások tipikus menetét írja le, 
-bár ahogy \az{\ref{sec:data:attack:limits}}. alszakaszban ismertettem, 
-a valós támadásokban ez felcserélődhet. A sorrend az ATT\&CK mátrix-objektum 
-\texttt{tactic\_refs} listájában van, nincs beégetve a kódba, így 
-újonnan bevezetett taktikák kódmódosítás nélkül, helyes sorrendben 
-kerülhetnek be az adatbázisba. Ezt a sorrendet a 
-\todo[inline]{JAVÍTANDÓ (2026-11-20): a Cyber Kill Chain kikerült a dolgozatból, ezért a \enquote{kill-chain nézet} kifejezést itt (és a 4.1.1-ben) érdemes lecserélni arra, ami valóban történik: a gráf oszlopai az ATT\&CK taktikái, az ATT\&CK mátrixának sorrendjében. Hogy ez a sorrend nem idővonal, azt a 2.2.4 ábrája és a 4.3.3 mutatja meg.}
-rendszer két helyen használja fel: egyrészt a felület kill-chain
-nézetében, ahol a fázisok ábrázolják a támadás menetét, másrészt 
-a rangsorban a lépések szétválasztásánál. 
-
-A rendszer betöltéskor a már meglévő elemeket frissíti, nem 
-hoz létre újat. Ezt a MERGE használatával érem el, amely csak 
-akkor hoz létre új objektumot, ha nem talált, más esetben frissíti 
-a meglévőt. Ezzel biztosítom, hogy a betöltés indempotens legyen, vagyis 
-többszöri végrehajtás után is ugyanaz legyen az eredmény.
-
-\subsection{Az Attack Flow feldolgozása}
-\label{sec:data:preprocessing:flow}
-
-\todo[inline]{RÖVIDÍTÉS: ebből az alszakaszból az új 3.2.1 Feldolgozás-ba kerül: a flow mint dobozok és nyilak gráfja, az eszközök és operátorok átlépése, a topologikus rendezés (egy mondat, a \enquote{kell-e részletes magyarázat} todo így megoldódik: nem kell) és a visszavont azonosítók leképezése a revoked-by láncon. A megvalósítás szakaszba (4.6.2) kerül: a két fájlformátum (\texttt{technique\_id} / \texttt{ttp}) a naplózás tanulságával, a körfigyelés, a \texttt{FOLLOWED\_BY} élek előállítása és az újratöltés előtti törlés.}
-Az Attack Flow régebbi fájljai \texttt{technique\_id} mezőben tárolják a
-technikákat, míg az újabbak már \texttt{ttp} néven. A rendszer mindkét 
-formátumot betölti és naplózza a betöltött flow-k, átmenetek és lépések 
-számát, illetve a kihagyott flow-kat a kihagyás okával. Az első verzióban 
-csak az egyik formátumot vettem figyelembe és így 4 incidens észrevétlenül 
-kimaradt, ez is mutatja a naplózás hasznát.
 
 A flow-kban olyan technikaazonosítók is előfordulhatnak, 
-amelyeket azóta már visszavontak. Míg az 
-ATT\&CK mátrix beolvasásánál az elavult objektumokat eldobtam, 
+amelyeket már visszavontak. Míg az 
+ATT\&CK-mátrix beolvasásánál az elavult objektumokat eldobtam, 
 addig a flow-k beolvasásánál ezeket frissíteni kell az új 
-azonosítóra, amelyek a revoked-by láncban találhatóak meg. 
+azonosítókra, amelyek a revoked-by láncban találhatóak meg. 
 Ha egy technikát már többször is felváltottak (pl. A-t B, majd B-t C), 
 a betöltő a lánc végéig követi, így A-ból C lesz. \todo{ai mondat}
-Az algoritmus figyel a körre is, megjegyzi hol járt már korábban. 
 Ezek a visszavont azonosítójú technikák megtörtént incidensek 
-lépései, ezért fontosak a gráfban, viszont csak frissítve azonosítóval 
+lépései, ezért fontosak a gráfban, viszont csak frissített azonosítóval 
 értelmezhetőek. 
 
-Ahogy \az{\ref{sec:data:flow}}. szakaszban említettem, a 
-korpusz \enquote{ez előbb, mint az} szabályokat ad, teljes sorrendet nem.
-\todo[inline]{FELÉPÍTÉS: az Attack Flow adatmodelljét (akció, operátor, eszköz, nyilak) a 2.2.4 mutatja be. Ha ott leírod, itt elég rá hivatkozni, és csak a feldolgozás marad: az eszközök és operátorok átlépése, majd a topologikus rendezés. A topologikus rendezést egy mondatban érdemes megmagyarázni: olyan sorrend, amelyben minden nyíl előre mutat; ha két lépés között nincs nyíl, a diagramon elfoglalt helyük dönt.}
-Egy flow fájl egy diagramot tartalmaz dobozokkal és nyilakkal,
-amelyben a dobozok háromféle 
-adatot reprezentálhatnak: akciót (egy technikát), operátort (AND/OR) 
-vagy egy eszközt (pl. egy fájl vagy malware). 
-
-A flow-k adataiból a technikák közötti sorrendre van szükség. 
-A betöltő minden akcióból elindul a nyilak mentén és csak a további akciókat veszi 
+A betöltő minden akcióból elindul a nyilak mentén, és csak a további akciókat veszi 
 figyelembe, kihagyja a közöttük lévő eszközöket és operátorokat.
 Ezáltal létrejön egy irányított gráf a technikákból. Ebből a 
 betöltő topologikus rendezéssel (Kahn-algoritmus) állít elő lineáris 
-sorrendet. \todo{kell e részletes magyarázat ide}
+sorrendet~\cite{kahn1962topological}. 
 
 Az eredmény egy lépéssorrend lesz, a flow-ban szereplő incidensben 
 használt technikák végrehajtási sorrendben. Ez a sorrend szükséges a kiértékeléshez és 
-a sorrend-modell tanításához. A különböző átmenetpárok \texttt{FOLLOWED\_BY} élként 
-kerülnek be a gráfba.
+a sorrend-modell tanításához. 
+Az így betöltött adatok szerkezetét \az{\ref{sec:data:model}}.~szakasz mutatja be.
 
-Újratöltés előtt a rendszer törli az előzőleg betöltött flow-kat, 
-majd újra beolvassa őket. Erre azért van szükség, mert a gráf élein 
-az összes flow-ból összesített adat van, így egy flow frissítése után 
-minden ilyen adatot újra kellene számolni. Ennél biztonságosabb megoldás 
-új beolvasásnál törölni és újraszámolni az adatokat.
-
-Az így betöltött adatok szerkezetét \az{\ref{sec:data:model}}. szakasz mutatja be.
-
-
+A korpusz korlátai, hogy kicsi, kevés incidensből áll, illetve hogy kiválasztási-torzításban szenved, 
+azaz \todo{korlátok helppp}
 
 \section{A gráf-adatmodell}
 \label{sec:data:model}
-
-A Neo4j egy tulajdonsággráf-modellt\todo{forrás} (\emph{property graph}) használó adatbázis,
-az adatok csomópontokból és irányított 
-élekből állnak, mindkettőnek lehet címkéje (típusa, pl. \texttt{Technique}) és tulajdonsága 
-(kulcs-érték pár, pl. \texttt{name}: \enquote{Kerberoasting}). A gráf sémáját \az{\ref{fig:data:model}}. ábra mutatja.
+\todo{mitől tulajdonsággráf}
+A Neo4j egy tulajdonsággráf-modellt (\emph{property graph}) használó adatbázis, az adatok csomópontokból és 
+irányított élekből állnak~\cite{neo4j2026}. Mindkettőnek lehet címkéje (típusa, pl. \texttt{Technique}) és tulajdonsága 
+(kulcs-érték pár, pl. \texttt{name}: \enquote{Kerberoasting})~\cite{angles2018propertygraph}.  
+A gráf sémáját \az{\ref{fig:data:model}}. ábra mutatja.
 
 \input{images/grafsema.tex}
-
-\todo[inline]{RÖVIDÍTÉS: a gráfséma ábrája már megmutatja a csomópontokat és az éleket a tulajdonságaikkal, ezért a két alszakasz összevonható egy, alcímek nélküli szövegbe (kb. 1 oldal), amely csak a modellezési DÖNTÉSEKET indokolja: (1) az ATT\&CK-azonosító a kulcs; (2) az altechnika technika + él; (3) malware és tool egy címke; (4) a lépés él, nem csomópont; (5) a platform és a taktikasorrend mire kell. A \enquote{Kapcsolatok} alszakasz felsorolása az ábrán már látszik: elég egy mondat a négy STIX-ből és a három származtatott élből.}
-\subsection{Csomópontok}
-\label{sec:data:model:nodes}
-
-Az ATT\&CK-ból származó csomópontoknak két 
-azonosítója van: a STIX-belső azonosító, illetve az ATT\&CK azonosító. 
-A STIX-azonosító szükséges a betöltésnél a kapcsolatok feloldásához és a taktikák sorrendjének meghatározásához. 
-A gráf viszont az ATT\&CK azonosítót használja kulcsként, mivel ez olvashatóbb és az elemzők is ezt használják.
-A riasztások tagjei is ezt tartalmazzák, illetve a flow fájlok is erre hivatkoznak.
-
-Az altechnikák is technikaként vannak elmentve egy kiegészítő jelzéssel, \texttt{is\_subtechnique}, 
-illetve egy \texttt{SUBTECHNIQUE\_OF} éllel a szülő 
-technikába. A források eltérő részletességgel írhatnak ugyanarról a viselkedésről, 
-megnevezhetik a konkrét altechnikát vagy csak a technikát. Fontos, hogy azok a csoportok is, 
-amelyek profiljában a szülő vagy egy testvér-altechnika szerepel, hasonlónak számítsanak a 
-megfigyelt incidenshez (\az{\ref{sec:plan:knn}}. alszakasz). 
-\todo[inline]{RÖVIDÍTÉS: a fél súlyos példa (T1558.003 $\rightarrow$ T1558) a hasonlóság-számítás része, a 4. fejezetben (sec:plan:knn) a képlettel együtt jobb helyen van. Itt elég: \enquote{így a hasonlóság-számítás a családon belüli egyezést is figyelembe veheti (4.3.2)}.}
-Ha például egy riasztás T1558.003-at (Kerberoasting) jelez, a T1558 is fél súllyal bekerül a megfigyelések közé.
-Így azok a profilok is egyeznek, amelyekben csak a T1558 vagy egy testvér-altechnika (pl. T1558.001, Golden Ticket) szerepel.
-\todo{ai mondat}
-
-Míg a STIX megkülönbözteti a \texttt{malware}-t és a \texttt{tool}-t, a gráfban 
-mindkettő \texttt{Software}-ként van tárolva, a \texttt{type} tulajdonság jelzi a 
-kettő közötti különbséget. Ezeket az adatokat a csoportprofilok dúsításához 
-használtam, a rendszerben ugyanaz a szerepük, így nem volt szükség külön 
-csomópontokként tárolni őket (\az{\ref{sec:data:patterns:enrich}}. alszakasz). 
-
-A flow-k lépéseit nem tárolom külön csomópontként, mivel egy technika 
-egy incidensben többször is előfordulhat, így a lépések élek a technikákhoz, 
-az élen pedig ott a lépés sorszáma. Így például ha egy támadó két különböző lépésben 
-is használja ugyanazt a technikát egy támadásban, akkor az incidensből két él mutat a 
-technika felé különböző pozícióval.  
-
-Minden csomópont rendelkezik névvel és leírással. A technikák leírásaiból készül a 
-technikafelismerés keresési indexe (\az{\ref{sec:data:texts:descriptions}}. szakasz).
-\todo[inline]{FRISSÍTÉS (a kód változott): a platformot ma a technikafelismerés jelöltjei is használják, és az elemző nem platformot, hanem terméket választ (pl. Microsoft Entra ID, Linux-szerverek), amelyet a rendszer platformokra képez le. Javaslat: \enquote{A technika csomópont \texttt{platforms} tulajdonsága alapján szűri a rendszer a javaslatokat és a technikafelismerés jelöltjeit: az elemző által megadott környezet ATT\&CK-platformokra képeződik le (4.3.4).}}
-A technika csomópont \texttt{platforms} tulajdonsága lehetővé teszi, hogy csak azokból a
-technikákból készüljön a rangsor, amelyek legalább egy megadott platformon futnak (\az{\ref{sec:plan:platform}}. szakasz).
-A taktika \texttt{order} tulajdonsága a mátrix taktikasorrendjéből jön, a rendszer ezáltal dönti 
-el, hogy a javasolt technika \emph{következő} vagy \emph{elmulasztott} lépés-e (\az{\ref{sec:plan:nextmissed}}. szakasz).
-
-
-
-\subsection{Kapcsolatok}
-\label{sec:data:model:edges}
-
-A kapcsolatok közül négy a STIX-kapcsolatokból jön: a \texttt{USES}, amely a csoportokat és kampányokat köti 
-össze az általuk használt szoftverekkel és technikákkal, illetve a szoftvereket az általuk használt technikákkal, 
-a \texttt{MITIGATES}, 
-amely egy mitigációt rendel egy technikához, a \texttt{SUBTECHNIQUE\_OF} az altechnikát 
-köti a szülő technikájához és az \texttt{ATTRIBUTED\_TO}, amely egy 
-kampányt egy csoporthoz rendel.
-
-A további három kapcsolat nem a STIX-kapcsolatokból jön, ezeket a betöltő állítja elő. 
-Az \texttt{IN\_TACTIC} él köti össze a technikákat a taktikákkal, mivel egy technika több taktikához is tartozhat. 
-Ez a STIX-ben nem külön kapcsolat, hanem a technika egyik 
-mezője. 
-
-A \texttt{HAS\_STEP} egy incidenst köt össze egy technikával, a \texttt{position} tulajdonság pedig eltárolja, 
-hogy az incidens hányadik lépésében szerepel a technika. 
-
-A \texttt{FOLLOWED\_BY} olyan technikákat köt össze, amelyeknél az Attack Flow-korpusz incidensei közül legalább egy esetben 
-él vezetett az egyikből a másikba (\az{\ref{sec:data:preprocessing:flow}}. szakasz). 
-Az él tartalmazza, hogy hány incidensben fordult elő ez az átmenet (\texttt{count}), 
-és hogy melyek voltak azok (\texttt{flows}). A szekvenciamodell nem ezekből, hanem 
-a lépések sorrendjéből tanul (\az{\ref{sec:plan:sequence}}. szakasz). 
-
-
+A gráf létrehozása során a csomópontok azonosítójának az ATT\&CK azonosítót 
+választottam a STIX-azonosító helyett, mivel a riasztások is erre hivatkoznak. Továbbá az altechnikákat 
+is technika-csomópontként tároltam el, egy tulajdonsággal jelezve típusukat, és egy \emph{SUBTECHNIQUE\_OF} 
+éllel hozzákötve a szülő technikájához. 
 
 \section{A mintatár kialakítása}
 \label{sec:data:patterns}
 
-A rendszer az elemző által beírt incidens következő lépéseit jósolja meg. Ehhez szükség van arra, 
-hogy más csoportok, amelyek használták az aktuális incidensben felismert technikákat, 
-milyen további technikákat használtak még. Emiatt létrehoztam egy mintatárat, ami tartalmazza 
-ismert csoportok és kampányok technikaprofiljait. 
-
-Míg \az{\ref{sec:data:model}}. szakaszban leírt gráf az összes adatot tartalmazza, addig a mintatár 
-a gráfból származtatott nézet, csak a rangsoroláshoz szükséges adatokat tartalmazza. 
-A mintatár létrehozásához két döntést kellett 
-meghoznom: mely objektumok lehetnek minták (\az{\ref{sec:data:patterns:profiles}}.~alszakasz), 
-és milyen technikák, milyen súllyal kerüljenek egy profilba (\az{\ref{sec:data:patterns:enrich}}.~alszakasz). 
-\todo{ai mondat}
-
-\subsection{Csoport- és kampányprofilok}
-\label{sec:data:patterns:profiles}
-
-Olyan adatokra van szükség a mintatárban, amelyek valódi támadói viselkedéseket írnak le, 
-és incidens méretűek. Mivel az elemző az incidens eddigi megfigyelt lépéseit adja meg, 
-így olyan mintákra van szükség, amelyek hasonló léptékűek. 
+\Az{\ref{sec:data:model}}. szakaszban leírt gráf az összes adatot tartalmazza, a mintatár pedig 
+a gráfból egy származtatott nézet, és csak a rangsoroláshoz szükséges adatokat, a csoportok és a 
+kampányok technikahalmazait tartalmazza. 
 
 A csoport valódi viselkedéseket ír le, tartalmazza az összes megfigyelt technikáját, de túl tág. 
 Ezért szükséges a kampányokat is használni, amelyek egyetlen műveletet tartalmaznak, 
@@ -495,129 +143,45 @@ jobban hasonlítanak egy incidensre, viszont ezekből kevés van.
 Mindkét típus bekerül a mintatárba, egymástól független mintaként, a csoportok 
 adják a mennyiséget, a kampányok a pontosságot.
 
-A szoftvereket nem vontam be a mintatárba, mert nem egy támadó tényleges viselkedését, hanem egy 
-eszköz képességeit írják le. Így a javaslatok azt mutatnák, mire képes még az eszköz, 
-nem a hasonló csoportok további technikáit. 
-Az ATT\&CK v20.0 842 szoftvert tartalmaz, míg csoportot és kampányt összesen csak 235-öt. Ha azok is szerepelnének 
-a mintatárban, felhígítanák azt és elvennék a fókuszt a támadói csoportokról. 
-A csoportok és kampányok profiljához kis súllyal így is hozzáadom az általuk használt szoftverek 
-technikáit (\az{\ref{sec:data:patterns:enrich}}.~alszakasz).
-
-
-\subsection{Dúsítás a használt szoftverekkel}
-\label{sec:data:patterns:enrich}
-
-A csoportprofilokba csak olyan adatok kerülnek bele, amelyekről nyilvános jelentések készülnek. \todo{forrás}
-Ezek a jelentések gyakran hiányosak, a feltűnő részekről szólnak inkább, 
-általánosan írják körül a cselekvést, a rutinlépéseket gyakran nem részletezik. 
 Ha egy támadás során egy csoport egy szoftvert használt, pl. a Mimikatzot, akkor 
-a jelentések nem feltétlen fejtik ki, hogy 
-milyen technikákat hajtott végre vele. Emiatt szükség van a szoftverek technikáira is. 
-
-Ha egy csoport vagy kampány használ egy eszközt, akkor a szoftver technikái 
-0,25-ös súllyal bekerülnek a profiljába, míg a saját technikái 1-es súllyal (a súlyt mérés alapján választottam, \az{\ref{sec:res:hybrid}}.~alszakasz).
-Ha egy technika saját technikaként szerepel egy profilban, annak a súlya 1 marad, a dúsítás nem ronthat ezen az értéken. 
-
-\todo[inline]{RÖVIDÍTÉS: ez a bekezdés a 3.5.1 utolsó bekezdését ismétli (\enquote{ahogy kifejtettem\ldots}). Maradjon a két új érv két mondatban: (1) a dúsítás nagy (medián 19 saját mellé 34,5), ezért teljes súllyal elnyomná a valódi profilt; (2) a népszerű eszközök (Cobalt Strike, Mimikatz) miatt a profilok összemosódnának. A 3.5 bevezetője is rövidíthető 2 mondatra: mi a mintatár, és hogy a gráfból származtatott nézet.}
+a jelentések nem mindig tartalmazzák, hogy 
+milyen technikákat hajtott végre vele. Ezért ha egy csoport vagy kampány használ egy szoftvert, 
+akkor annak a technikái 0,25-ös súllyal bekerülnek a profiljába, míg a saját technikái 1-es súllyal 
+(a súlyt mérés alapján választottam, \az{\ref{sec:res:hybrid}}.~szakasz).
 A szoftveres dúsítás után egy minta medián 19 technikája mellé medián 34,5 technika
 kerül be, és a 230 mintából 208 mintát érint. 
-Ahogy \az{\ref{sec:data:patterns:profiles}}. alszakaszban is kifejtettem, nem használhattam fel az összes szoftvert teljes súllyal, mivel az túlságosan is 
-elvitte volna a hangsúlyt eszközök képességei felé, viszont szükséges volt valamekkora súlyozással venni 
-az általuk használt technikákat is. 
-Emellett vannak népszerű szoftverek, pl. Cobalt Strike és Mimikatz, amelyeket sok csoport használ. 
-Ha ezen szoftverek technikái is teljes súllyal bekerülnének, sok profil 
-túlságosan hasonlítana egymáshoz, és a rendszer nem tudna különbséget tenni közöttük. 
 
-
-\subsection{A mintatár jellemzői}
-\label{sec:data:patterns:stats}
-
-\input{images/mintatar.tex}
-
-A mintatár felépítését \az{\ref{fig:data:patterns}}. ábra mutatja, 230 mintából áll, azon belül 174 csoport és 56 kampány.
+A mintatár felépítését \az{\ref{fig:data:patterns}}. ábra mutatja, 230 mintából áll, ebből 174 csoport és 56 kampány. 
+Az ábrán több csoport és kampány van, viszont azok nem rendelkeznek technikákkal, és így nem lesz belőlük minta. 
 A profilok mérete erősen eltér, a medián 19 technika, de a minták negyedének 10-nél kevesebb technikája van, 
-míg van néhány minta, amely 100-nál is több technikát is tartalmaz.
-Mint \az{\ref{fig:data:patterns}}. ábra alsó részén is látható, néhány technika a minták jelentős részében szerepel: 
-az Ingress Tool Transfer a minták 52\%-ában, a PowerShell 45\%-ában. Emiatt a popularitás-alapvonal, azaz a leggyakoribb 
-technikák javaslata is sokszor talál. Ezért a kiértékelés olyan metrikákat is használ, amelyek a 
-leggyakoribb technikák nélkül számolnak (\az{\ref{sec:res:baselines}}.~alszakasz). 
-
-
+míg van néhány minta, amely 100-nál is több technikát tartalmaz.
+\input{images/mintatar.tex}
 
 
 \section{Szöveges adatok a technikafelismeréshez}
 \label{sec:data:texts}
 
-Az elemző által megadott leírásból a technikák felismeréséhez szöveges adatokra van szükség. 
-Először is a rendszer megkeresi azt a 15 technikát, amelyek leírása leginkább hasonlít a megadott szövegre, 
-ezek után a nyelvi modell kiválasztja közülük a ténylegesen illeszkedőket. A keresés egy előre elkészített 
-keresési indexen történik, amelyet az embeddingmodell állít elő a technikákhoz
-tartozó leírásokból és eljárás-példákból.
-\todo[inline]{HIÁNYZÓ FOGALOM: az \enquote{embeddingmodell} és a szemantikus keresés itt jelenik meg először, magyarázat nélkül. A 2.4-ben vezesd be (egy szöveghez egy számvektort rendel úgy, hogy a hasonló jelentésű szövegek vektorai közel legyenek; a keresés a legközelebbi vektorokat adja, a többnyelvű modell a nyelvek között is), itt pedig hivatkozz rá. Az eljárás-példa fogalmát a 2.2.2 (ATT\&CK) vezeti be (a TTP-ből a P).}
-
-\subsection{Technika-leírások és eljárás-példák}
-\label{sec:data:texts:descriptions}
-
 A technikák felismerésében nehézséget okoz, hogy az elemző leírása más stílusú, mint egy ATT\&CK-leírás. 
 Az elemző a konkrét történéseket, tapasztalatokat írja le, míg az ATT\&CK egy absztrakt definíciót ad meg. 
-Emiatt néha gondot jelent megtalálni a párját csak a szöveg alapján. 
-Megoldásképp egy technikához tartozik egy leírás, illetve eljárás-példák (\emph{procedure examples}) is. 
-A leírás a technika nevét tartalmazza, és az ATT\&CK-beli leírásának az első 600 karakterét. 
-A betöltő eltávolítja a hivatkozásokat, linkeket és HTML-jelöléseket, hogy azok ne adjanak több zajt a kereséshez. 
+Emiatt néha gondot jelent megtalálni a párját csak a szöveg alapján. A technikafelismerés egy 
+keresési-indexben keres, 
+ahol egy technikához tartozik egy leírás, illetve eljárás-példák (\emph{procedure examples}) is. 
 
-Egy eljárás-példa pedig egy rövid leírás arról, hogy hogyan használta egy csoport, kampány vagy szoftver 
-az adott technikát. Például: \enquote{APT29 has used PowerShell to download and execute payloads…}. \todo{ai mondat}
-Ezek azért segítenek, mert hasonlítanak egy incidensjelentésre, közelebb állnak az elemző által megadott szöveghez, mint 
-az absztrakt definíció.
+Az eljárás-példák (\ref{sec:lit:attack}.~szakasz) azért segítenek, mert hasonlítanak egy incidensjelentésre, 
+és közelebb állnak az elemző által megadott szöveghez, mint az absztrakt definíció.
 Technikánként legfeljebb 5 példa kerül be, és elsőbbséget élveznek a csoportok és kampányok példái a szoftverekéhez képest, 
-mivel ezek tényleges támadói viselkedést írnak le, nem egy eszköz képességét (\az{\ref{sec:data:patterns:profiles}}.~alszakasz).
+mivel ezek tényleges támadói viselkedést írnak le, nem egy eszköz képességét.
 Az ATT\&CK-ban kb. 17\,000 ilyen leírás van, ebből 2465 kerül az indexbe, ezek 618 technikához tartoznak. 
-Az index kb. 3200 dokumentumot tartalmaz (706 leírás és 2465 példa). 
+Az index 3171 dokumentumot tartalmaz (706 leírás és 2465 példa). 
 
-
-\subsection{Riasztások ATT\&CK-tagjei}
-\label{sec:data:texts:tags}
-A SIEM- és EDR-rendszerek gyakran megjelölik, melyik ATT\&CK-technikát észlelik. Ezt az 
-elemző kiválaszthatja a szöveg mellett. Ez a technika teljes bizonyossággal kerül be a megfigyelt 
-technikák közé. 
- 
-
-\section{Összefoglalás}
-\label{sec:data:summary}
-
-\todo[inline]{RÖVIDÍTÉS: a táblázat mellett a szöveg 3 mondatra elég: (1) két forrás, egy gráf, belőle a mintatár, a lépéssorrendek és a keresési index; (2) a három korlát egy mondatban a következményeikkel (hiányos profil $\rightarrow$ dúsítás; nincs sorrend $\rightarrow$ Attack Flow és sorrend-modell; gyakori technikák $\rightarrow$ erős alapvonal); (3) átvezetés a 4. fejezetre.}
 A rendszer két nyilvános forrásra épül, az ATT\&CK-ra és az Attack Flow-korpuszra.
-Ezeket egy közös gráfba töltöttem (\az{\ref{tab:data:summary}}.~táblázat), amelyből 
-ezek után készül mintatár a rangsoroláshoz, lépéssorrendek a szekvenciamodellhez és a kiértékeléshez 
-és keresési index a technikafelismeréshez. 
+Ezeket egy közös gráfba töltöttem, majd elkészítettem a mintatárat a rangsoroláshoz, 
+lépéssorrendeket a sorrend-modellhez és a kiértékeléshez 
+és keresési indexet a technikafelismeréshez. 
 
-Ahogy \az{\ref{tab:data:summary}}. táblázatban is látható, a csoportprofilok hiányosak, ezért dúsítottam őket a 
+A csoportprofilok hiányosak, ezért dúsítottam őket a 
 szoftverekkel. A profilok ráadásul sorrend nélküli halmazok, emiatt szükség volt az 
-Attack Flow-ra, amelyben valós incidensek szerepelnek, 
+Attack Flow-korpuszra, amelyben valós incidensek szerepelnek, 
 a lépéseik pedig sorrendben vannak. A rangsor ebből a két forrásból áll össze. 
-Néhány technika szinte minden profilban szerepel, emiatt a popularitás erős alapvonal. 
-
 A következő fejezetben ezekre az adatokra és korlátaikra építve mutatom be a rendszer tervét. 
 
-\begin{table}[htbp]
-	\centering
-	\caption{Az adatforrások összefoglalása}
-	\label{tab:data:summary}
-	\small
-	\setlength{\tabcolsep}{4pt}
-	\begin{tabular}{|>{\raggedright\arraybackslash}p{2.1cm}|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{3.9cm}|>{\raggedright\arraybackslash}p{3.9cm}|}
-		\hline
-		\textbf{Forrás} & \textbf{Mit ad?} & \textbf{Mire használja a rendszer?} & \textbf{Fő korlát} \\
-		\hline
-		MITRE ATT\&CK v20.0
-		& taktikák, technikák, csoportok, kampányok, szoftverek, mitigációk és kapcsolataik; leírások és eljárás-példák
-		& a gráf alapja; a mintatár (230 profil); a technikafelismerés keresési indexe; mitigációk, platformszűrés, taktikasorrend
-		& a profilok csak a publikált viselkedést tartalmazzák (hiányosak), sorrend nélküli halmazok; néhány technika szinte minden profilban szerepel \\
-		\hline
-		MITRE CTID Attack Flow (38 incidens)
-		& valós incidensek technikái a végrehajtás sorrendjében (787 lépés); a lépések szöveges leírásai
-		& a szekvenciamodell tanítása; a rangsor kiértékelése valós incidenseken; a technikafelismerés mérőkészlete
-		& kis korpusz, ritka átmenetek (791 párból 742 egyetlen incidensben); a sorrend a flow-gráf rendezéséből adódik, nem időbélyegből \\
-		\hline
-	\end{tabular}
-\end{table}
