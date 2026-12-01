@@ -7,6 +7,7 @@ import type { AnalyzeResponse, Tactic } from '../types'
 import { CollapsedAttackText } from './AttackText'
 import { CandidateDetails } from './CandidateDetails'
 import { KnownUsers } from './KnownUsers'
+import { Hint } from './Hint'
 
 interface Props {
   analysis: AnalyzeResponse
@@ -168,7 +169,7 @@ function Details({ id, analysis }: { id: string; analysis: AnalyzeResponse }) {
           <p className="small">
             {candidate.phase === 'next' ? 'Likely next step' : 'Probably happened, not observed'} ·
             probability {formatProbability(candidate.probability)} ·{' '}
-            <span title={specificityTitle(candidate.lift)}>{specificity(candidate.lift)}</span>
+            {specificity(candidate.lift)} <Hint text={specificityTitle(candidate.lift)} />
           </p>
           {candidate.supporting_patterns.length > 0 && (
             <p className="small muted">

@@ -5,6 +5,7 @@ import type { MitigationScore } from '../types'
 import { ApplyCard } from './ApplyCard'
 import { CollapsedAttackText } from './AttackText'
 import { Explanation } from './Explanation'
+import { Hint } from './Hint'
 import { IndicatorList } from './Indicators'
 
 /** The top mitigations, highlighted as the critical defence points. */
@@ -31,11 +32,9 @@ export function DefencePoints({ mitigations }: { mitigations: MitigationScore[] 
                 </span>
                 <span className="tid">{m.id}</span> <strong>{m.name}</strong>
                 {index < CRITICAL_POINTS && <span className="badge badge-critical">critical</span>}
-                <span
-                  className="coverage small"
-                  title="How many of the likely steps (next and probably missed) it is expected to stop: the sum of their probabilities"
-                >
-                  expected to stop {formatCoverage(m.coverage)} likely steps
+                <span className="coverage small">
+                  expected to stop {formatCoverage(m.coverage)} likely steps{' '}
+                  <Hint text="How many of the likely steps (next and probably missed) it is expected to stop: the sum of their probabilities. A score for comparing mitigations, not a calibrated count." align="end" />
                 </span>
               </div>
               <Explanation lines={m.explanation} />

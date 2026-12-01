@@ -32,6 +32,7 @@ vi.mock('./api', async (importOriginal) => {
       techniqueCatalog: vi.fn(async () => CATALOG),
       extractWithProgress: vi.fn(async () => EXTRACTED),
       analyze: vi.fn(() => new Promise(() => {})), // the result is not needed here
+      health: vi.fn(async () => ({ status: 'ok' })),
     },
   }
 })

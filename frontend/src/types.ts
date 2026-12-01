@@ -128,3 +128,13 @@ export interface Observed {
   source: 'llm' | 'search' | 'tag'
   explanation?: string[]
 }
+
+/** /api/health: "ok" once the backend is ready; while it loads, the index build's progress. */
+export interface Health {
+  status: 'ok' | 'loading' | 'error'
+  stage?: 'data' | 'index'
+  done?: number
+  total?: number
+  eta_seconds?: number | null
+  error?: string
+}

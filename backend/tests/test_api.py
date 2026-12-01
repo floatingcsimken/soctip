@@ -1,3 +1,6 @@
+import threading
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,14 +10,14 @@ from app.api.main import create_app
 from app.ingest.attack_import import Source
 from app.model_catalog import ModelCatalog
 from app.service import AnalysisService, Tactic
+from app.startup import STARTUP
 from tests.helpers import extract
 
 LOCAL = "http://127.0.0.1:8000"
 
 
-@pytest.fixture
-def client(store):
-    service = AnalysisService(
+def make_service(store) -> AnalysisService:
+    return AnalysisService(
         store=store,
         flows=[Flow("f1", "F1", ("T1", "T2", "T3")), Flow("f2", "F2", ("T1", "T3"))],
         mitigations=[
@@ -27,12 +30,54 @@ def client(store):
         descriptions={"T1": "Technique one.\n\nSecond paragraph.", "T3": "Technique three."},
         sources={("G1", "T3"): Source("Vendor Report 2024", "https://example.org/report")},
     )
+
+
+@pytest.fixture
+def client(store):
+    service = make_service(store)
     with TestClient(create_app(lambda: service), base_url=LOCAL) as test_client:
         yield test_client
 
 
 def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def wait_for(condition, seconds=5.0):
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)
+
+
+def test_service_loads_in_the_background(store):
+    gate = threading.Event()
+
+    def load():
+        STARTUP.embedded(64, 3200)  # as the index build reports it
+        gate.wait(5)
+        return make_service(store)
+
+    with TestClient(create_app(load, background_load=True), base_url=LOCAL) as client:
+        wait_for(lambda: client.get("/api/health").json().get("stage") == "index")
+        health = client.get("/api/health").json()
+        assert health["status"] == "loading" and (health["done"], health["total"]) == (64, 3200)
+        assert health["eta_seconds"] >= 0
+        response = client.get("/api/tactics")
+        assert response.status_code == 503 and "still loading" in response.json()["detail"]
+        gate.set()
+        wait_for(lambda: client.get("/api/health").json() == {"status": "ok"})
+        assert client.get("/api/tactics").status_code == 200
+
+
+def test_failed_background_load_is_reported(store):
+    def load():
+        raise RuntimeError("Neo4j is not reachable")
+
+    with TestClient(create_app(load, background_load=True), base_url=LOCAL) as client:
+        wait_for(lambda: client.get("/api/health").json()["status"] == "error")
+        assert client.get("/api/health").json() == {"status": "error", "error": "Neo4j is not reachable"}
+        assert client.get("/api/tactics").status_code == 503
 
 
 def test_tactics(client):

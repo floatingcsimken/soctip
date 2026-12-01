@@ -3,6 +3,7 @@ import type {
   ExtractEvent,
   ExtractResponse,
   ExtractStage,
+  Health,
   ModelOption,
   Tactic,
   Technique,
@@ -117,4 +118,6 @@ export const api = {
   tactics: () => request<Tactic[]>('/api/tactics'),
 
   models: () => request<ModelOption[]>('/api/models'),
+
+  health: () => request<Health>('/api/health'),
 }

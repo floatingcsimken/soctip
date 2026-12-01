@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     extraction_max_chars: int = 8000
     ollama_keep_alive: str = "30m"  # keep the model loaded between requests
     embedding_cache_dir: Path = Path("data/cache")  # one file per embedding model
+    # Precomputed index shipped in the repository: seeds a missing cache, so the first start
+    # does not have to embed every document (about an hour on a CPU)
+    embedding_bundle_dir: Path = Path("data/bundled")
     # ATT&CK procedure examples added to the search index per technique (0 = off);
     # docs/experiments.md, F3: needed by the plain-language decomposition
     procedure_examples_per_technique: int = 5

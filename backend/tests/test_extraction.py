@@ -1,3 +1,4 @@
+import gzip
 import re
 
 import pytest
@@ -5,6 +6,7 @@ import pytest
 from app.extraction.extractor import TechniqueExtractor
 from app.extraction.index import (
     TechniqueIndex,
+    bundle_file,
     cache_file,
     clean_description,
     display_description,
@@ -140,6 +142,54 @@ def test_index_cache_reuses_unchanged_vectors(tmp_path):
     other_model = FakeEmbedding()
     TechniqueIndex.build(TEXTS, other_model, cache, model="other")
     assert len(other_model.calls[0]) == len(TEXTS)  # cache of another model is not used
+
+
+def bundled(tmp_path, model="m"):
+    """A bundled index (gzip) built from TEXTS, as shipped in the repository."""
+    cache = tmp_path / "built.json"
+    TechniqueIndex.build(TEXTS, FakeEmbedding(), cache, model=model)
+    bundle = bundle_file(tmp_path / "bundled", model)
+    bundle.parent.mkdir()
+    bundle.write_bytes(gzip.compress(cache.read_bytes()))
+    return bundle
+
+
+def test_bundled_index_seeds_a_missing_cache(tmp_path):
+    bundle = bundled(tmp_path)
+    assert bundle.name == "embeddings-m.json.gz"
+    cache = tmp_path / "cache" / "embeddings-m.json"
+    client = FakeEmbedding()
+    index = TechniqueIndex.build(TEXTS, client, cache, model="m", bundle_path=bundle)
+    assert client.calls == []  # nothing to embed
+    assert cache.exists()  # later starts read the plain cache
+    assert index.search("request service tickets", k=1)[0][0] == "T1558.003"
+
+
+def test_bundled_index_embeds_only_what_changed(tmp_path):
+    bundle = bundled(tmp_path)
+    client = FakeEmbedding()
+    texts = {**TEXTS, "T1059.001": "PowerShell. Changed text"}
+    TechniqueIndex.build(texts, client, tmp_path / "cache.json", model="m", bundle_path=bundle)
+    assert [len(call) for call in client.calls] == [1]
+
+
+def test_bundled_index_of_another_model_is_not_used(tmp_path):
+    bundle = bundled(tmp_path, model="other")
+    client = FakeEmbedding()
+    TechniqueIndex.build(TEXTS, client, tmp_path / "cache.json", model="m",
+                         bundle_path=bundle.with_name("embeddings-m.json.gz"))
+    assert len(client.calls[0]) == len(TEXTS)  # no bundle for this model
+    renamed = bundle.rename(bundle.with_name("embeddings-m.json.gz"))  # right name, wrong model inside
+    client = FakeEmbedding()
+    TechniqueIndex.build(TEXTS, client, tmp_path / "cache2.json", model="m", bundle_path=renamed)
+    assert len(client.calls[0]) == len(TEXTS)
+
+
+def test_index_build_reports_progress(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.extraction.index.EMBED_BATCH", 3)
+    reported: list[tuple[int, int]] = []
+    TechniqueIndex.build(TEXTS, FakeEmbedding(), progress=lambda done, total: reported.append((done, total)))
+    assert reported == [(0, 4), (3, 4), (4, 4)]
 
 
 def test_llm_selection_is_validated(index):

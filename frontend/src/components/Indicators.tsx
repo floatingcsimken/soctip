@@ -8,7 +8,7 @@ export function IndicatorList({ label, indicators }: { label: string; indicators
     <p className="indicators small">
       <strong>{label}</strong>{' '}
       {indicators.map((i) => (
-        <span key={`${i.kind} ${i.value}`} className="indicator" title={KIND_LABELS[i.kind]}>
+        <span key={`${i.kind} ${i.value}`} className="indicator">
           <span className="indicator-kind">{KIND_LABELS[i.kind]}</span> {i.value}
         </span>
       ))}

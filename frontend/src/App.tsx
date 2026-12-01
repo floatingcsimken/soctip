@@ -2,17 +2,22 @@ import { useEffect, useState } from 'react'
 
 import { api } from './api'
 import { Incident } from './components/Incident'
+import { StartupScreen } from './components/StartupScreen'
 import type { Tactic } from './types'
+import { useBackendHealth } from './useBackendHealth'
 
 export default function App() {
   const [tactics, setTactics] = useState<Tactic[]>([])
   // A new incident is a new mount of <Incident>: its whole state starts over
   const [session, setSession] = useState(0)
   const [work, setWork] = useState(false)
+  // The backend may still be loading (the first start builds the search index)
+  const health = useBackendHealth()
+  const ready = health?.status === 'ok'
 
   useEffect(() => {
-    api.tactics().then(setTactics).catch(() => setTactics([]))
-  }, [])
+    if (ready) api.tactics().then(setTactics).catch(() => setTactics([]))
+  }, [ready])
 
   function newIncident() {
     if (work && !window.confirm('Start a new incident? The current input and results will be cleared.')) return
@@ -39,7 +44,15 @@ export default function App() {
           New incident
         </button>
       </header>
-      <Incident key={session} tactics={tactics} onWorkChange={setWork} onRestart={() => setSession((s) => s + 1)} />
+      {ready ? (
+        <Incident key={session} tactics={tactics} onWorkChange={setWork} onRestart={() => setSession((s) => s + 1)} />
+      ) : (
+        health !== undefined && (
+          <div className="layout">
+            <StartupScreen health={health} />
+          </div>
+        )
+      )}
     </div>
   )
 }

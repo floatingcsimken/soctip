@@ -7,6 +7,18 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 
+class HealthOut(BaseModel):
+    """"ok" once the service is ready; while it loads, the stage and the index build's
+    progress (the first build embeds every document, about an hour on a CPU)."""
+
+    status: Literal["ok", "loading", "error"]
+    stage: Literal["data", "index"] | None = None
+    done: int | None = None
+    total: int | None = None
+    eta_seconds: float | None = None
+    error: str | None = None
+
+
 class ObservedTechnique(BaseModel):
     technique_id: str = Field(description="ATT&CK technique ID, e.g. T1558.003")
     confidence: float = Field(default=1.0, gt=0, le=1, description="How sure the observation is")

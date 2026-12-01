@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { diffAnalysis, type Shown } from '../changes'
 import type { AnalyzeResponse, Candidate, MitigationScore, ModelOption } from '../types'
 import { IncidentInput } from './IncidentInput'
+import { Hint } from './Hint'
 import { KnownUsers } from './KnownUsers'
 import { ModelPicker } from './ModelPicker'
 import { Results } from './Results'
@@ -247,20 +248,50 @@ const CANDIDATE: Candidate = {
 }
 
 describe('KnownUsers', () => {
-  it('links each name to its source and counts the rest', () => {
-    const patterns = [
-      { id: 'G0119', name: 'Indrik Spider', url: 'https://example.org/report', source: 'Symantec WastedLocker June 2020' },
-      { id: 'C0032', name: 'C0032', url: 'https://attack.mitre.org/campaigns/C0032/', source: '' },
-      { id: 'G1', name: 'Group 1', url: '', source: '' },
-      { id: 'G2', name: 'Group 2', url: '', source: '' },
-    ]
+  const patterns = [
+    { id: 'G0119', name: 'Indrik Spider', url: 'https://example.org/report', source: 'Symantec WastedLocker June 2020' },
+    { id: 'C0032', name: 'C0032', url: 'https://attack.mitre.org/campaigns/C0032/', source: '' },
+    { id: 'G1', name: 'Group 1', url: '', source: '' },
+    { id: 'G2', name: 'Group 2', url: '', source: '' },
+  ]
+
+  it('shows the first names and how many more, collapsed', () => {
     const { container } = render(<KnownUsers patterns={patterns} />)
-    const report = screen.getByRole('link', { name: 'Indrik Spider' })
+    expect(container.querySelector('.known-users-summary')?.textContent).toBe('Indrik Spider, C0032, Group 1 +1 more ▾')
+  })
+
+  it('lists every attacker with its source, each linked where there is a URL', () => {
+    render(<KnownUsers patterns={patterns} />)
+    const list = screen.getByRole('list', { name: 'Known attackers', hidden: true })
+    expect(list.querySelectorAll('li')).toHaveLength(4)
+    const report = screen.getByRole('link', { name: 'Indrik Spider', hidden: true })
     expect(report.getAttribute('href')).toBe('https://example.org/report')
-    expect(report.getAttribute('title')).toBe('Source: Symantec WastedLocker June 2020')
     expect(report.getAttribute('rel')).toBe('noopener noreferrer')
-    expect(screen.getByRole('link', { name: 'C0032' }).getAttribute('title')).toBe('C0032 on MITRE ATT&CK')
-    expect(screen.queryByRole('link', { name: 'Group 1' })).toBeNull() // no URL: plain text
-    expect(container.textContent).toBe('Indrik Spider, C0032, Group 1 +1 more')
+    expect(list.textContent).toContain('Indrik Spider · Symantec WastedLocker June 2020')
+    expect(list.textContent).toContain('C0032 · MITRE ATT&CK')
+    expect(list.textContent).toContain('Group 1 · no source')
+    expect(screen.queryByRole('link', { name: 'Group 1', hidden: true })).toBeNull() // no URL: plain text
+  })
+
+  it('can be opened with the keyboard and renders nothing without attackers', () => {
+    const { container } = render(<KnownUsers patterns={patterns} />)
+    expect(container.querySelector('.known-users')?.getAttribute('tabindex')).toBe('0')
+    cleanup()
+    expect(render(<KnownUsers patterns={[]} />).container.textContent).toBe('')
+  })
+})
+
+describe('Hint', () => {
+  it('is a focusable "?" whose explanation is its accessible name and tooltip', () => {
+    render(<Hint text="The sum of the scores." />)
+    const hint = screen.getByRole('button', { name: 'Help: The sum of the scores.' })
+    expect(hint.getAttribute('tabindex')).toBe('0')
+    expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('The sum of the scores.')
+    expect(hint.className).toBe('hint')
+  })
+
+  it('opens leftwards at the right edge', () => {
+    render(<Hint text="x" align="end" />)
+    expect(screen.getByRole('button', { name: 'Help: x' }).className).toBe('hint hint-end')
   })
 })

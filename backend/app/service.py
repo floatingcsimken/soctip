@@ -6,7 +6,7 @@ from typing import Any
 
 import logging
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from neo4j import Driver
@@ -41,6 +41,7 @@ from app.extraction.extractor import (
 )
 from app.extraction.index import (
     TechniqueIndex,
+    bundle_file,
     cache_file,
     load_technique_descriptions,
     procedure_examples,
@@ -52,6 +53,7 @@ from app.extraction.tags import parse_tags
 from app.ingest.attack_import import Source, attack_page, load_attack_bundle, usage_sources
 from app.llm import LLMError, OllamaEmbeddingClient, Provider, chat_client
 from app.model_catalog import LOCAL_MODEL, ExtractionUnavailableError, ModelCatalog
+from app.startup import STARTUP
 
 log = logging.getLogger(__name__)
 
@@ -134,7 +136,7 @@ class AnalysisService:
             flows=flows,
             mitigations=mitigations,
             tactics=[Tactic(r["id"], r["name"], r["order"]) for r in rows],
-            models=ModelCatalog(build_extractor(driver, store, bundle=bundle), settings.cloud_models),
+            models=ModelCatalog(build_extractor(driver, store, bundle=bundle, progress=STARTUP.embedded), settings.cloud_models),
             descriptions=load_technique_descriptions(driver, display=True),
             sources=usage_sources(bundle),
         )
@@ -288,6 +290,7 @@ def build_extractor(
     decompose: bool = settings.extraction_decompose,
     chat_provider: Provider = "ollama",
     bundle: dict[str, Any] | None = None,
+    progress: Callable[[int, int], None] | None = None,
 ) -> TechniqueExtractor | None:
     """Embed technique descriptions and procedure examples (cached); None if Ollama is down.
 
@@ -307,6 +310,8 @@ def build_extractor(
             OllamaEmbeddingClient(model=embedding_model),
             cache_file(settings.embedding_cache_dir, embedding_model),
             model=embedding_model,
+            bundle_path=bundle_file(settings.embedding_bundle_dir, embedding_model),
+            progress=progress,
         )
     except LLMError as error:
         log.warning("Technique extraction disabled (the analysis still works): %s", error)

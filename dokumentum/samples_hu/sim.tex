@@ -141,7 +141,7 @@ Ezért minden incidens tesztelésekor kiveszem a mintatárból a hozzá tartozó
 (\ref{tab:app:leakage}.~táblázat), a sorrend-modell tanításából pedig az ugyanazt az incidenst vagy támadót
 leíró rokon flow-kat (\ref{tab:app:related}.~táblázat). Három incidenshez nem tartozik egyértelmű ATT\&CK-csoport,
 ezeknél nincs mit kizárni. A technikafelismerés keresőindexénél a forrásjelentések URL-jeit is összevetettem
-az eljárás-példákkal, és az átfedő példák kizárása nem változtatott a recall@15 értékén
+az eljáráspéldákkal, és az átfedő példák kizárása nem változtatott a recall@15 értékén
 (\ref{sec:res:method:extraction}.~szakasz). \todo{ai mondat}
 
 \begin{table}[htbp]
@@ -211,13 +211,13 @@ az eljárás-példákkal, és az átfedő példák kizárása nem változtatott 
 		F1: egy összefoglaló $\rightarrow$ keresés $\rightarrow$ kiválasztás & 3/30 & 0,20 & 0,30 \\
 		F2: lépésenkénti felbontás és keresés (ATT\&CK-kifejezésekkel) & 10/30 & 0,40 & 0,43 \\
 		F3a: egyszerű szavas felbontás & 4/30 & 0,20 & 0,33 \\
-		F3b: egyszerű szavas felbontás + eljárás-példák & 11/30 & 0,40 & 0,43 \\
+		F3b: egyszerű szavas felbontás + eljáráspéldák & 11/30 & 0,40 & 0,43 \\
 		\hline
 	\end{tabular}
 \end{table}
 \Az{\ref{tab:app:pipeline}}.~táblázat a felismerési folyamat első változatait mutatja a rögzített angol mintán.
 A nagy javulást a lépésenkénti felbontás hozta (F1 $\rightarrow$ F2, McNemar $p = 0{,}016$). Az egyszerű szavas
-felbontás önmagában rontott (F3a), az eljárás-példákkal viszont visszakerült az F2 szintjére (F3b).
+felbontás önmagában rontott (F3a), az eljáráspéldákkal viszont visszakerült az F2 szintjére (F3b).
 A \enquote{család} a technikacsalád szintjén vett találat aránya, a \enquote{látható} pedig azt jelzi, hogy
 a helyes technika a kiválasztottak vagy a javaslatok között van. \todo{ai mondat}
 
@@ -304,7 +304,7 @@ Bonferroni-korrekcióval egyik esetben sem szignifikáns (\ref{sec:res:ext:cloud
 		\hline
 		F1 & Kiinduló állapot: összefoglalás, keresés, kiválasztás & recall@15 0,518; a keresés a szűk keresztmetszet & \ref{sec:res:ext:retrieval} \\
 		F2 & Viselkedésenkénti felbontás és keresés & az alapértelmezett folyamat & \ref{sec:res:ext:retrieval} \\
-		F3 & Egyszerű szavas felbontás, eljárás-példák az indexben & az eljárás-példák bekerülnek & \ref{sec:res:ext:retrieval} \\
+		F3 & Egyszerű szavas felbontás, eljáráspéldák az indexben & az eljáráspéldák bekerülnek & \ref{sec:res:ext:retrieval} \\
 		F4 & Magyar mérőkészlet, embedding-modellek & többnyelvű embedding szükséges & \ref{sec:res:ext:retrieval} \\
 		F5 & Teljes folyamat a többnyelvű embeddinggel & \texttt{qwen3-embedding:0.6b} az alapértelmezett & \ref{sec:res:ext:retrieval} \\
 		F6 & Lokális nyelvi modellek összevetése & a \texttt{qwen3} család & \ref{sec:res:ext:models} \\
@@ -339,7 +339,9 @@ Bonferroni-korrekcióval egyik esetben sem szignifikáns (\ref{sec:res:ext:cloud
 A kísérleteket \az{\ref{tab:app:experiments}}.~táblázat foglalja össze: a rangsor kísérletei számozva (1--13),
 a technikafelismerésé F-előtaggal (F1--F13) szerepelnek, a dolgozat szövege is így hivatkozik rájuk. Minden
 kísérlethez rögzítettem, hogy melyik kódállapoton (git commit), melyik paranccsal futott, és melyik fájlba írta
-a kimenetét, így a mérések megismételhetők. A mérési környezetet \az{\ref{tab:app:env}}.~táblázat foglalja össze. A rangsor mérései teljesen determinisztikusak, ugyanazon a
+a kimenetét, így a mérések megismételhetők. A forráskód, a részletes kísérleti napló (\texttt{docs/experiments.md})
+és a mérések futtatási parancsai (\texttt{docs/meresek.md}) a projekt nyilvános tárolójában érhetők el:
+\url{https://github.com/floatingcsimken/soctip}. \todo{ai mondat} A mérési környezetet \az{\ref{tab:app:env}}.~táblázat foglalja össze. A rangsor mérései teljesen determinisztikusak, ugyanazon a
 kódállapoton bárki ugyanazokat a számokat kapja. A nyelvi modelles mérések CPU-n 0-s hőmérséklet mellett sem
 bitre pontosak, a \texttt{qwen3:4b} két futása 27/60, illetve 26/60 pontos találatot adott. A felhős futások
 sem teljesen determinisztikusak, mert a Claude-modellek nem fogadják el a hőmérséklet és a \emph{seed} paramétert,

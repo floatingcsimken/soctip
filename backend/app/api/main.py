@@ -26,6 +26,7 @@ from app.api.schemas import (
     AnalyzeResponse,
     ExtractEvent,
     ExtractRequest,
+    HealthOut,
     ModelOut,
     TacticOut,
     TechniqueOut,
@@ -36,6 +37,7 @@ from app.db import get_driver
 from app.logging_config import new_request_id, request_id, setup_logging
 from app.model_catalog import ExtractionUnavailableError, UnknownModelError
 from app.service import AnalysisService, UnknownTechniquesError
+from app.startup import STARTUP
 
 log = logging.getLogger(__name__)
 
@@ -53,15 +55,36 @@ def create_app(
     allowed_hosts: Sequence[str] = tuple(settings.allowed_hosts),
     log_dir: Path | None = None,  # None: console only (tests)
     log_level: str = settings.log_level,
+    background_load: bool = False,
 ) -> FastAPI:
+    """background_load: the server answers at once and the service loads in a thread;
+    until it is ready, /api/health reports the progress and the other endpoints answer
+    503 (the application uses it: the first build of the search index takes long)."""
+
+    def load(app: FastAPI) -> None:
+        started = time.perf_counter()
+        log.info("Starting: loading data and models")
+        try:
+            app.state.service = load_service()
+        except Exception as error:
+            log.exception("Loading the service failed")
+            STARTUP.failed(str(error) or type(error).__name__)
+            if not background_load:
+                raise
+            return
+        STARTUP.ready()
+        log.info("Ready in %.1f s", time.perf_counter() - started)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         # Here, not at import: importing the module (tests) must not create a log file
         setup_logging(log_level, log_dir)
-        started = time.perf_counter()
-        log.info("Starting: loading data and models")
-        app.state.service = load_service()
-        log.info("Ready in %.1f s", time.perf_counter() - started)
+        STARTUP.reset()
+        app.state.service = None
+        if background_load:
+            threading.Thread(target=load, args=(app,), daemon=True).start()
+        else:
+            load(app)
         yield
         log.info("Shutting down")
 
@@ -95,11 +118,27 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
 
     def service(request: Request) -> AnalysisService:
-        return request.app.state.service
+        svc = request.app.state.service
+        if svc is None:
+            raise HTTPException(503, "The service is still loading, see /api/health")
+        return svc
 
-    @app.get("/api/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
+    @app.get("/api/health", response_model_exclude_none=True)
+    def health(request: Request) -> HealthOut:
+        if request.app.state.service is not None:
+            return HealthOut(status="ok")
+        progress = STARTUP.snapshot()
+        if progress.stage == "error":
+            return HealthOut(status="error", error=progress.error)
+        if progress.stage == "index":
+            return HealthOut(
+                status="loading",
+                stage="index",
+                done=progress.done,
+                total=progress.total,
+                eta_seconds=round(progress.eta_seconds) if progress.eta_seconds is not None else None,
+            )
+        return HealthOut(status="loading", stage="data")
 
     @app.get("/api/tactics")
     def tactics(request: Request) -> list[TacticOut]:
@@ -133,7 +172,7 @@ def create_app(
     @app.post("/api/extract/stream")
     def extract_stream(request: Request, body: ExtractRequest) -> StreamingResponse:
         """Techniques of the text and the tags, as newline-delimited JSON: one {"stage": ...} line
-        when each step starts (30-70 s with the local model), then {"result": ...}
+        when each step starts (about a minute with the local model), then {"result": ...}
         or {"error": ...}."""
         svc = service(request)
         check_model(svc, body)
@@ -207,4 +246,4 @@ def create_app(
     return app
 
 
-app = create_app(log_dir=settings.log_dir)
+app = create_app(log_dir=settings.log_dir, background_load=True)

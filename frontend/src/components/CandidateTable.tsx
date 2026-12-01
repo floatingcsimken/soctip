@@ -4,6 +4,7 @@ import { formatProbability } from '../format'
 import type { Candidate } from '../types'
 import { CandidateDetails } from './CandidateDetails'
 import { KnownUsers } from './KnownUsers'
+import { Hint } from './Hint'
 
 interface Props {
   hint: string
@@ -28,8 +29,9 @@ export function CandidateTable({ hint, candidates, fresh }: Props) {
               <tr>
                 <th>Technique</th>
                 <th>Probability</th>
-                <th title="Known attackers (groups, campaigns) that used this technique; each name links to the report MITRE ATT&CK cites">
-                  Known users
+                <th>
+                  Known users{' '}
+                  <Hint text="Known attackers (groups, campaigns) that used this technique. Hover the names for the whole list; each name links to the report MITRE ATT&CK cites." align="end" />
                 </th>
               </tr>
             </thead>

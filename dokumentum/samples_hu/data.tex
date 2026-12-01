@@ -3,8 +3,8 @@
 \label{ch:data}
 % =====================================================================
 
-A rendszerem működéséhez szükség van profilokra, mitigációkra, szöveges leírásokra, amelyeket a 
-MITRE ATT\&CK nyújt, és valós sorrendű incidensekre, amelyek az Attack Flow-korpuszból származnak. 
+A rendszerem működéséhez szükség van profilokra, mitigációkra és szöveges leírásokra, amelyeket a 
+MITRE ATT\&CK nyújt, illetve valós sorrendű incidensekre, amelyek az Attack Flow-korpuszból származnak. 
 
 Ebben a fejezetben ismertetem a MITRE ATT\&CK (\ref{sec:data:attack}.~szakasz) és az Attack Flow-korpusz 
 (\ref{sec:data:flow}.~szakasz) használatát, a gráf-adatmodellt (\ref{sec:data:model}.~szakasz), a mintatárat (\ref{sec:data:patterns}.~szakasz), 
@@ -13,12 +13,12 @@ Ebben a fejezetben ismertetem a MITRE ATT\&CK (\ref{sec:data:attack}.~szakasz) �
 \section{A MITRE ATT\&CK}
 \label{sec:data:attack}
 
-A rendszerem az ATT\&CK Enterprise mátrixának v20.0 kiadását használja (\ref{sec:lit:attack}.~szakasz)~\cite{mitre2026attackstix}. 
+A rendszerem az ATT\&CK vállalati (\emph{Enterprise}) mátrixának v20.0 kiadását használja (\ref{sec:lit:attack}.~szakasz)~\cite{mitre2026attackstix}. 
 A felhasznált objektumtípusokat és a szerepüket \az{\ref{tab:data:attack:objects}}.~táblázat írja le. 
 
 \begin{table}[htbp]
 	\centering
-	\caption{Az ATT\&CK v20.0 felhasznált objektumtípusok és szerepük a rendszerben (a visszavont és elavult objektumok kiszűrése után)}
+	\caption{Az ATT\&CK v20.0 felhasznált objektumtípusai és szerepük a rendszerben (a visszavont és elavult objektumok kiszűrése után)}
 	\label{tab:data:attack:objects}
 	\small
 	\begin{tabular}{|>{\raggedright\arraybackslash}p{2.1cm}|r|>{\raggedright\arraybackslash}p{4.1cm}|>{\raggedright\arraybackslash}p{3.7cm}|}
@@ -38,20 +38,16 @@ A felhasznált objektumtípusokat és a szerepüket \az{\ref{tab:data:attack:obj
 	\end{tabular}
 \end{table}
 
-Ha egy technika megszűnik, nem tűnik el az ATT\&CK-mátrix adatából, 
-csupán kap egy jelölést, hogy visszavont (\emph{revoked}) vagy elavult 
-(\emph{deprecated}). A visszavontat egy másik technika váltja 
-fel, míg az elavult utód nélkül marad.
-Ezeket a rendszer szűri, hogy ne javasoljon 
-már nem létező technikát, vagy ugyanazt a technikát két külön 
-néven. 
-A 268 mitigációból 224 már elavult, mivel korábban 
-minden technikához külön mitigáció tartozott, amelyeket 44 
-általános mitigáció váltott fel. 
+Ha egy objektum, például egy technika vagy egy mitigáció megszűnik, nem tűnik el az ATT\&CK-mátrix adatából,
+csupán kap egy jelölést, hogy visszavont (\emph{revoked}) vagy elavult
+(\emph{deprecated}). A visszavontat egy másik objektum váltja
+fel, míg az elavult utód nélkül marad. A mitigációknál ez gyakori, a 268 mitigációból 224 már elavult,
+mivel korábban minden technikához külön mitigáció tartozott, amelyeket 44 általános mitigáció váltott fel.
 
-A szűrés során a rendszerem az elavult és visszavont azonosítóval rendelkező objektumokat 
-eldobja, a többiből csomópont lesz. Ezután a kapcsolatokból csak azok maradnak meg, amelyeknek 
-mindkét vége megmaradt az előző lépés után, különben az élnek nem létező csomópont lenne a vége.
+A rendszerem ezeket szűri, hogy ne javasoljon már nem létező technikát, vagy ugyanazt a technikát két
+külön néven. A szűrés során az elavult és visszavont objektumokat eldobja, a többiből csomópont lesz.
+Ezután a kapcsolatokból csak azok maradnak meg, amelyeknek mindkét vége megmaradt, különben az élnek
+nem létező csomópont lenne a vége. \todo{ai mondat}
 
 A szűrés a megszűnt elemeket kezeli, viszont a hiányzó elemeket nem tudja pótolni.
 Az ATT\&CK adatait terheli a jelentési torzítás 
@@ -63,13 +59,12 @@ technikák kimaradhatnak.
 \section{A MITRE CTID Attack Flow-korpusz}
 \label{sec:data:flow}
 
-Az Attack Flow-korpuszt (\ref{sec:lit:attackflow}.~szakasz) egy konkrét commit szerint rögzítettem, hogy 
+Az Attack Flow-korpuszt (\ref{sec:lit:attackflow}.~szakasz) egy rögzített változatát (\emph{commit}) használom, hogy 
 a mérések reprodukálhatósága érdekében a rendszerem 
-mindig ugyanazokat a flow-kat használja. Összesen 41 flow-ból áll, a rendszerem ebből 38-at használ, 
+mindig ugyanazokat a \emph{flow}-kat használja. Összesen 41 \emph{flow}-ból áll, a rendszerem ebből 38-at használ, 
 a maradék háromból az egyik flow csak egy bemutató diagram, kettő pedig a MITRE ATLAS technikáit használja, 
 amelyek MI-rendszerek elleni támadások, és nem ATT\&CK-technikák. 
 A korpusz főbb jellemzőit \az{\ref{tab:data:flow:corpus}}.~táblázat foglalja össze.
-
 
 \begin{table}[htbp]
 	\centering
@@ -93,26 +88,24 @@ A korpusz főbb jellemzőit \az{\ref{tab:data:flow:corpus}}.~táblázat foglalja
 	\end{tabular}
 \end{table}
 
-A flow-kban olyan technikaazonosítók is előfordulhatnak, 
-amelyeket már visszavontak. Míg az 
-ATT\&CK-mátrix beolvasásánál az elavult objektumokat eldobtam, 
-addig a flow-k beolvasásánál ezeket frissíteni kell az új 
-azonosítókra, amelyek a revoked-by láncban találhatóak meg. 
-Ha egy technikát már többször is felváltottak (pl. A-t B, majd B-t C), 
-a betöltő a lánc végéig követi, így A-ból C lesz. \todo{ai mondat}
-Ezek a visszavont azonosítójú technikák megtörtént incidensek 
-lépései, ezért fontosak a gráfban, viszont csak frissített azonosítóval 
-értelmezhetőek. 
+A \emph{flow}-kban olyan technikaazonosítók is előfordulhatnak,
+amelyeket már visszavontak. Ezek megtörtént incidensek lépései, ezért fontosak a gráfban,
+viszont csak frissített azonosítóval értelmezhetőek. Míg az ATT\&CK-mátrix beolvasásánál a visszavont
+objektumokat eldobtam, addig a \emph{flow}-k beolvasásánál a visszavont azonosítókat a betöltő az utódjukra
+cseréli, amelyet a \texttt{revoked-by} kapcsolatok láncából olvas ki.
+Ha egy technikát már többször is felváltottak (pl.\ A-t B, majd B-t C),
+a betöltő a lánc végéig követi, így A-ból C lesz. \todo{ai mondat} 
 
-A betöltő minden akcióból elindul a nyilak mentén, és csak a további akciókat veszi 
-figyelembe, kihagyja a közöttük lévő eszközöket és operátorokat.
+Egy \emph{flow} csomópontjai akciók (technikák), eszközök és operátorok (pl.\ ÉS, VAGY). Az importáló program,
+a betöltő minden akcióból elindul a nyilak mentén, és csak a további akciókat veszi
+figyelembe, kihagyja a közöttük lévő eszközöket és operátorokat. \todo{ai mondat}
 Ezáltal létrejön egy irányított gráf a technikákból, amiből a 
 betöltő topologikus rendezéssel (Kahn-algoritmus) lineáris 
 sorrendet állít elő~\cite{kahn1962topological}. Egy elágazó gráf esetén több helyes sorrend is létezhet, 
-ekkor a betöltő a diagram elrendezése alapján dönt, a legfelső, azonos magasság esetén pedig a baloldalivel folytatja, 
-mivel a flow diagramokat fentről lefelé szokás olvasni, illetve végső esetben az azonosító dönt. Egy kör 
-esetén a legkevesebb bejövő nyilú akció következik. 
-Az eredmény egy lépéssorrend lesz: a flow-ban szereplő incidensben 
+ekkor a betöltő a diagram elrendezése alapján dönt, a legfelső, azonos magasság esetén pedig a bal oldalival folytatja, 
+mivel a \emph{flow}-diagramokat fentről lefelé szokás olvasni, illetve végső esetben az azonosító dönt. Ha a gráfban kör van,
+a legkevesebb bejövő nyilú akció következik.  
+Az eredmény egy lépéssorrend lesz: a \emph{flow}-ban szereplő incidensben 
 használt technikák végrehajtási sorrendben. Ez a sorrend szükséges a kiértékeléshez és 
 a sorrend-modell tanításához. 
 Az így betöltött adatok szerkezetét \az{\ref{sec:data:model}}.~szakasz mutatja be.
@@ -121,25 +114,26 @@ Az így betöltött adatok szerkezetét \az{\ref{sec:data:model}}.~szakasz mutat
 \label{sec:data:model}
 
 A Neo4j egy tulajdonsággráf-modellt (\emph{property graph}) használó adatbázis, az adatok csomópontokból és 
-irányított élekből állnak~\cite{neo4j2026}. Mindkettőnek lehet címkéje (típusa, pl. \texttt{Technique}) és tulajdonsága 
-(kulcs-érték pár, pl. \texttt{name}: \enquote{Kerberoasting})~\cite{angles2018propertygraph}.  
-A gráf sémáját \az{\ref{fig:data:model}}. ábra mutatja.
+irányított élekből állnak~\cite{neo4j2026}. Mindkettőnek lehet címkéje (típusa, pl.\ \texttt{Technique}) és tulajdonsága 
+(kulcs--érték pár, pl.\ \texttt{name}: \enquote{Kerberoasting})~\cite{angles2018propertygraph}.  
+A gráf sémáját \az{\ref{fig:data:model}}.~ábra mutatja.
 
 \input{images/grafsema.tex}
-A gráf létrehozása során a csomópontok azonosítójának az ATT\&CK azonosítót 
-választottam a STIX-azonosító helyett, mivel a riasztások is erre hivatkoznak, továbbá az altechnikákat 
-is technika-csomópontként tároltam el, egy tulajdonsággal jelezve típusukat, és egy \emph{SUBTECHNIQUE\_OF} 
-éllel hozzákötve a szülő technikájához. 
+A gráf létrehozása során a csomópontok azonosítójának az ATT\&CK-azonosítót
+választottam a STIX-azonosító helyett, mivel a riasztások is erre hivatkoznak. Az altechnikákat
+is technika-csomópontként tároltam el, egy tulajdonsággal jelezve típusukat, és egy \texttt{SUBTECHNIQUE\_OF}
+éllel hozzákötve a szülő technikájához.  
 
 \section{A mintatár kialakítása}
 \label{sec:data:patterns}
 
 \Az{\ref{sec:data:model}}.~szakaszban leírt gráf az összes adatot tartalmazza, a mintatár pedig 
-a gráfból egy származtatott nézet, és csak a rangsoroláshoz szükséges adatokat, a csoportok és a 
+a gráfból származtatott nézet, és csak a rangsoroláshoz szükséges adatokat, a csoportok és a 
 kampányok technikahalmazait tartalmazza. 
 
-A csoport valódi viselkedéseket ír le, tartalmazza az összes megfigyelt technikáját, de túl tág. 
-Ezért szükséges a kampányokat is használni, amelyek egyetlen műveletet tartalmaznak, 
+A csoport valódi viselkedéseket ír le, tartalmazza az összes megfigyelt technikáját, de több év és több művelet
+technikáit gyűjti egy halmazba, ezért egy incidensnél tágabb. \todo{ai mondat}
+Ezért szükséges a kampányokat is használni, amelyek egyetlen műveletet írnak le,  
 jobban hasonlítanak egy incidensre, viszont ezekből kevés van. 
 Mindkét típus bekerül a mintatárba, egymástól független mintaként, a csoportok 
 adják a mennyiséget, a kampányok a pontosságot.
@@ -148,13 +142,14 @@ Ha egy támadás során egy csoport egy szoftver módosított verzióját haszn�
 egyértelmű, hogy miként módosította, és hogy milyen technikákat hajtott végre vele. Ezért ha egy 
 csoport vagy kampány használ egy szoftvert, 
 akkor annak a technikái 0,25-ös súllyal bekerülnek a profiljába, míg a saját technikái 1-es súllyal 
-(a súlyt mérés alapján választottam, ld. \az{\ref{sec:res:hybrid}}.~szakasz).
-A szoftveres dúsítás után egy minta medián 19 technikája mellé medián 34,5 technika
-kerül be, és a 230 mintából 208 mintát érint. 
+(a súlyt mérés alapján választottam, \ref{sec:res:baselines}.~szakasz).
+A szoftveres dúsítás mintánként mediánban 34,5 technikát ad hozzá a saját 19 technika mellé,
+és a 230 mintából 208 mintát érint. \todo{ai mondat}
 
-A mintatár felépítését \az{\ref{fig:data:patterns}}. ábra mutatja, 230 mintából áll, ebből 174 csoport és 56 kampány. 
-Az ábrán több csoport és kampány van, viszont azok nem rendelkeznek technikákkal, és így nem lesz belőlük minta. 
-A profilok mérete erősen eltér, a medián 19 technika, de a minták negyedének 10-nél kevesebb technikája van, 
+A mintatár felépítését \az{\ref{fig:data:patterns}}.~ábra mutatja, 230 mintából áll, ebből 174 csoport és 56 kampány.
+Az ATT\&CK-ban 178 csoport és 57 kampány van (\ref{tab:data:attack:objects}.~táblázat), közülük 4 csoportnak
+és 1 kampánynak nincs technikája, ezekből nem lesz minta. \todo{ai mondat} 
+A profilok mérete erősen eltér, a minták negyedének 10-nél kevesebb technikája van, 
 míg van néhány minta, amely 100-nál is több technikát tartalmaz.
 \input{images/mintatar.tex}
 
@@ -164,7 +159,7 @@ míg van néhány minta, amely 100-nál is több technikát tartalmaz.
 
 A technikák felismerésében nehézséget okoz, hogy az elemző leírása más stílusú, mint egy ATT\&CK-leírás. 
 Az elemző a konkrét történéseket, tapasztalatokat írja le, míg az ATT\&CK egy absztrakt definíciót ad meg. 
-Emiatt néha gondot jelent megtalálni a párját csak a szöveg alapján. A technikafelismerés egy 
+Emiatt a leírás és a technika szövegének közvetlen egyezése gyakran nem elég. \todo{ai mondat} A technikafelismerés egy 
 keresési indexben keres, 
 ahol egy technikához tartozik egy leírás, illetve eljáráspéldák (\emph{procedure examples}) is. 
 
@@ -172,17 +167,8 @@ Az eljáráspéldák (\ref{sec:lit:attack}.~szakasz) azért segítenek, mert has
 és közelebb állnak az elemző által megadott szöveghez, mint az absztrakt definíció.
 Technikánként legfeljebb öt példa kerül be, és elsőbbséget élveznek a csoportok és kampányok példái a szoftverekéhez képest, 
 mivel ezek tényleges támadói viselkedést írnak le, nem egy eszköz képességét.
-Az ATT\&CK-ban kb. 17\,000 ilyen leírás van, ebből 2465 kerül az indexbe, ezek 618 technikához tartoznak. 
-Az index 3171 dokumentumot tartalmaz (706 leírás és 2465 példa). 
+Az ATT\&CK-ban kb. 17\,000 eljáráspélda van, ebből 2465 kerül az indexbe, ezek 618 technikához tartoznak. 
+Az index 3171 dokumentumot tartalmaz (706 leírás és 2465 példa). A kiértékelés során a tesztelt incidens elkövetőjének eljáráspéldái kimaradnak az indexből (\ref{sec:res:method:extraction}.~szakasz). \todo{ai mondat}
 
-A rendszer két nyilvános forrásra épül, az ATT\&CK-ra és az Attack Flow-korpuszra.
-Ezeket egy közös gráfba töltöttem, majd elkészítettem a mintatárat a rangsoroláshoz, 
-lépéssorrendeket a sorrend-modellhez és a kiértékeléshez 
-és keresési indexet a technikafelismeréshez. 
-
-A csoportprofilok hiányosak, ezért dúsítottam őket a 
-szoftverekkel. A profilok ráadásul sorrend nélküli halmazok, emiatt szükség volt az 
-Attack Flow-korpuszra, amelyben valós incidensek szerepelnek, 
-a lépéseik pedig sorrendben vannak. A rangsor ebből a két forrásból áll össze. 
 A következő fejezetben ezekre az adatokra és korlátaikra építve mutatom be a rendszer tervét. 
 

@@ -5,7 +5,7 @@
 Ebben a fejezetben bemutatom a rangsor és a technikafelismerés méréseit, amelyek vezették a döntéseimet a
 fejlesztés során, illetve kiértékelem az eredményeket. 
 A rangsort szimulált felosztáson és valós incidenseken mértem, a felismerést pedig angol és magyar leírásokon. 
-Az eredményeket az alapvonallal (popularitás, \ref{sec:data:patterns}.~szakasz) vagy egy előző változattal hasonlítottam össze, 
+Az eredményeket az alapvonallal (popularitás, \ref{sec:lit:pred:sim}.~szakasz) vagy egy előző változattal hasonlítottam össze, 
 majd ahol a mérés lehetővé tette, ott a különbség szignifikanciáját statisztikai tesztekkel ellenőriztem. 
 
 % =====================================================================
@@ -14,7 +14,8 @@ majd ahol a mérés lehetővé tette, ott a különbség szignifikanciáját sta
 \label{sec:res:method}
 % kb. 4 oldal: módszer 1, szimulált 0,75, valós + sorrend 1,5, méret + mitigáció 0,75
 
-A rangsor pontosságát szimulált adatokon és valódi incidenseken vizsgáltam, a kísérletek 1-13-ig vannak számozva, 
+A rangsor pontosságát szimulált adatokon és valódi incidenseken vizsgáltam, a kísérletek 1--13-ig vannak számozva 
+(\ref{tab:app:experiments}.~táblázat).
 
 
 
@@ -27,32 +28,32 @@ A rangsor pontosságát szimulált adatokon és valódi incidenseken vizsgáltam
 
 
 A rendszer megkapja egy incidens technikáinak a 30\%-át, és meg kell becsülnie a rejtetteket.
-A pontosság tesztelését szimulált adatokon illetve valódi incidenseken három módon (random, early és flow) végeztem el. 
-Ahogy az \az{\ref{fig:res:modes}}.~ábrán is látszik, abban különböznek egymástól, 
+A pontosság tesztelését szimulált adatokon, illetve valódi incidenseken három módon (\emph{random}, \emph{early} és \emph{flow}) végeztem el. 
+Ahogy \az{\ref{fig:res:modes}}.~ábrán is látszik, abban különböznek egymástól, 
 hogy mely technikák tartoznak a megfigyelt 30\%-ba.
 
 A szimulált eseteknél az adatokat a mintatár csoport- és kampányprofiljaiból állítottam össze. 
 A legalább 10 technikás profilokat használtam (összesen 169 teszteset), mivel ennél kevesebb technikánál túl 
 kevés lenne a bemenet, és a rejtett jóslandó technikák is. A tesztelt mintát kivettem a 
-mintatárból (leave-one-out), hogy a modell ne találhassa meg a vizsgált esetet legközelebbi szomszédként. 
+mintatárból (\emph{leave-one-out}), hogy a modell ne találhassa meg a vizsgált esetet legközelebbi szomszédként. 
 Az \emph{early} módban a megfigyelt technikák közé a legkorábbi taktikák technikái tartoznak, 
 ez közelíti a \enquote{mi jön ezután} kérdést, de a profilokban nincs valódi időrend. A \emph{random} módban a 30\%-ot 
-véletlenszerűen választom meg. 
+véletlenszerűen választottam meg. 
 
 A valós incidenseknél, a \emph{flow} módban, az Attack Flow 38 incidensét vizsgáltam külön tesztesetekként. 
 Itt a lépések valódi sorrendben vannak, így a megfigyelt technikák közé az incidensben megtörtént első 30\% technika 
 tartozik, a rejtettek pedig a ténylegesen utána történt technikák. Mivel csak ennél a módnál van 
 valódi időrend, ez méri a rendszer tényleges feladatát. A szivárgás elkerülése érdekében a sorrend-modell tanításából 
 kivettem a tesztelt incidenst és a rokon incidenseket, illetve a mintatárból 
-azokat a profilokat, amelyek ugyanazt az incidenst vagy elkövetőt írják le. Amennyiben egy technika az 
+azokat a profilokat, amelyek ugyanazt az incidenst vagy elkövetőt írják le (\ref{sec:app:leakage}.~szakasz). Amennyiben egy technika az 
 első 30\%-ban, majd később is szerepel egy incidensben, az is megfigyeltnek számít, és kikerül a 
 rejtett technikák közül, mivel a rendszer nem javasol már látott technikát, illetve a megfigyelt 
-technikák szülői is kikerülnek (\ref{sec:app:leakage}.~függelék).
+technikák szülői is kikerülnek.
 
 \input{images/kiertekeles_modok.tex}
 
-A mérések során három metrikát használok: P@10, amely megadja a helyes tippek arányát a rangsor első 10 elemében, 
-MRR, amely megadja az első helyes technika rangsorának a reciprokát, illetve R@10, amely azt méri, hogy a rangsor 
+A mérések során három metrikát használtam: P@10, amely megadja a helyes tippek arányát a rangsor első 10 elemében, 
+MRR, amely megadja az első helyes technika rangjának a reciprokát, illetve R@10, amely azt méri, hogy a rangsor 
 első tíz eleme a rejtett technikák hányad részét hozza. A három metrika együtt adja meg a 
 rangsor pontosságát. Ezek képletei az alábbiak:
 \[
@@ -69,13 +70,13 @@ Egy további metrika az nP@10, amely azon helyes találatok arányát adja meg a
 nem tartoznak a 20 leggyakoribb technika közé. Az nP@10 a speciális technikákat méri, 
 a popularitás eredménye erre definíció szerint 0.
 
-A \emph{seed} határozza meg a véletlen felosztást. Szimulált módban a futásokat különböző \emph{seed}ekkel végeztem el, 
-az eredmények átlagát és a futások szórását vizsgáltam. A paramétereket 0-2. \emph{seed}en hangoltam, az eredményeket 
+A \emph{seed} határozza meg a véletlen felosztást. A szimulált módokban a futásokat különböző \emph{seed}ekkel végeztem el, 
+az eredmények átlagát és a futások szórását vizsgáltam. A paramétereket 0--2. \emph{seed}en hangoltam, az eredményeket 
 pedig más \emph{seed}eken közöltem, hogy az eredmény ne a hangolás szerencséjét mérje. 
 
 A \emph{flow} mód determinisztikus, minden futás ugyanazt adja eredményül, ezért a bootstrap módszerrel szimuláltam, hogy milyen 
 eredmény jönne másik 38 incidens használata esetén. Páros bootstrapet alkalmaztam, ahol incidensenként kivontam 
-a vizsgált modell és a dúsított popularitás eredményét, 10\,000 visszatevéses újramintavételt csináltam a különbségekből 
+a vizsgált modell és a dúsított popularitás eredményét, 10\,000 visszatevéses újramintavételt végeztem a különbségekből 
 és a középső 95\% adja a konfidencia-intervallumot. Ha az intervallum tartalmazza a 0-t, nem dönthető el, 
 hogy van-e különbség, ha 0 alatt van, akkor kimutatható a romlás, illetve ha 0 fölött van, akkor kimutatható a javulás. 
 
@@ -86,11 +87,10 @@ hogy van-e különbség, ha 0 alatt van, akkor kimutatható a romlás, illetve h
 
 A következő sorrend nélküli modelleket teszteltem a szimulált felosztáson: popularitás, kNN, együttes előfordulás és hibrid. 
 \Az{\ref{tab:res:baselines}}.~táblázatban találhatók meg a végső változatok. 
-A popularitás-alapvonal az incidenstől függetlenül a leggyakoribb 10 technikát javasolja, a már megfigyelteket 
-kihagyja (\ref{sec:data:patterns}.~szakasz). Az \emph{early} módban a P@10 értéke 0,321, vagyis 10-ből kb. 3 
-technikát eltalál úgy, hogy nem veszi figyelembe, mi jellemző rá (1. kísérlet). 
+A popularitás-alapvonal (\ref{sec:lit:pred:sim}.~szakasz) \emph{early} módban 0,321-es P@10-et ért el, vagyis 10-ből kb. 3 
+technikát eltalál úgy, hogy nem veszi figyelembe, mi jellemző az incidensre (1. kísérlet). 
 
-A kNN modell három paraméterét (k, $\beta$, szülő-súly) 48 kombinációban próbáltam ki. Azt tapasztaltam, hogy csak a 
+A kNN modell három paraméterét ($k$, $\beta$, szülő-súly) 48 kombinációban próbáltam ki. Azt tapasztaltam, hogy csak a 
 $k$ érték okozott érdemi változást, és a $k = 40$ lett a legjobb (2. kísérlet). A hasonlósági mértékeknél a Jaccard és az IDF-koszinusz 
 között nem volt érdemi különbség, tehát a hasonlóság pontosabb mérése nem hoz új információt (3. kísérlet). A lift szerinti rendezéssel a 
 P@10 értéke 0,016, ami a vak tippelés szintjén van. A kNN nP@10 értéke \emph{random} módban 0,065 (\ref{tab:res:baselines}.~táblázat, 3. kísérlet),
@@ -100,11 +100,11 @@ egyet sem talált.
 Szoftverekkel dúsítva javult a kNN (0,342 $\rightarrow$ 0,383) és a popularitás (0,321 $\rightarrow$ 0,358) is 
 az \emph{early} módban (a hangolási futásokon, 0--2. \emph{seed}, ezért térnek el kissé \az{\ref{tab:res:baselines}}.~táblázat
 számaitól), viszont a kNN előnye a popularitáshoz képest kb. ugyanannyi maradt. Ennek ellenére megtartottam a 
-dúsítást, mivel jobb jóslatokat ad így a rendszer, és a súlya 0,25 lett, mivel ez \emph{early} módban segít, \emph{random} módban 
+dúsítást, mivel jobb jóslatokat ad így a rendszer. A súlya 0,25 lett, mivel ez \emph{early} módban segít, \emph{random} módban 
 pedig semleges, nagyobb súly pedig \emph{random} módban ront az eredményen (4. kísérlet). 
 
 Ahogy \az{\ref{tab:res:baselines}}.~táblázatban is látható, \emph{random} módban P@10-ben és MRR-ben is a kNN a legjobb, 
-míg \emph{early} módban P@10-ben az együttes előfordulás, MRR-ben pedig a hibrid. A hibrid modellt választottam, mivel early 
+míg \emph{early} módban P@10-ben az együttes előfordulás, MRR-ben pedig a hibrid. A hibrid modellt választottam, mivel \emph{early} 
 módban MRR-ben megelőzi a popularitást, és P@10-ben is közel van a legjobbhoz (5. kísérlet). 
 
 A mérésekből látható, hogy a sorrend nélküli modellek finomítása csak kis javulást hoz, mivel minden modell időrend nélküli 
@@ -152,12 +152,12 @@ rejtett technikáinak csak a 17\%-a tartozik a 20 leggyakoribb közé, amely a p
 A hibrid modell eredménye így is 10-szerese a vak tippelésnek, amely az összes technikából javasol 10-et véletlenszerűen. 
 Ahogy \az{\ref{tab:res:sequence}}.~táblázaton is látszik, a dúsított popularitás 0,108-at ért el, 
 míg a hibrid 0,129-et. A különbség bizonytalanságát bootstrap konfidencia-intervallummal mértem. 
-A sorrend nélküli modellek konfidencia intervalluma a P@10 esetén \emph{flow} módban \az{\ref{fig:res:sequence:ci}}.~ábrán is 
+A sorrend nélküli modellek konfidencia-intervalluma a P@10 esetén \emph{flow} módban \az{\ref{fig:res:sequence:ci}}.~ábrán is 
 látható. Mivel a 0 része mindhárom intervallumnak, nem kimutatható a javulás a popularitáshoz képest.
 
 Mivel a sorrend nélküli modellekkel nincs kimutatható előny, a sorrend-modell (\ref{sec:plan:sequence}.~szakasz) és 
 a hibrid keverésével folytattam a mérést (8. kísérlet), ahol a különböző keverési arányokat a $\gamma$ érték 
-adja meg. \Az{\ref{fig:res:sequence:ci}}.~ábrán látható, hogy P@10 konfidencia-intervalluma nem tartalmazza a 
+adja meg. \Az{\ref{fig:res:sequence:ci}}.~ábrán látható, hogy a P@10 konfidencia-intervalluma nem tartalmazza a 
 0-t, tehát kimutatható javulást mutat az alapvonalhoz képest. Az eredmények a következők voltak 
 $\gamma = 0{,}5$ esetén (\ref{tab:res:sequence}.~táblázat): a $\Delta$P@10[95\% CI] +0,053 [+0,029; +0,076], míg a 
 $\Delta$MRR[95\% CI] +0,063 [+0,037; +0,093]. Mindkét intervallum 0 fölött van, P@10 esetén +49\% és 
@@ -169,39 +169,39 @@ emiatt beágyazott leave-one-out mérést végeztem el, ahol a $\gamma$ érték�
 választottam meg, és a kihagyott incidensen mértem. A választás mérésenként mind a 38 esetben ugyanaz lett, 
 a P@10 szerint 0,9, az MRR szerint 0,75, és az így mért különbség $\Delta$P@10 +0,076 [+0,037; +0,116], 
 $\Delta$MRR +0,092 [+0,034; +0,161]. A javulás tehát akkor is kimutatható, ha a $\gamma$ értékét 
-nem a vizsgált incidensen választom. A P@10-ben minden $\gamma \in [0{,}25;1]$ érték intervalluma 
+nem a vizsgált incidensen választottam. A P@10-ben minden $\gamma \in [0{,}25;1]$ érték intervalluma 
 0 fölött van, tehát nem egy szerencsésen eltalált $\gamma$-n múlik (\ref{tab:app:sequence}.~táblázat, 8. kísérlet). 
 A legjobb $\gamma$ érték a 38 incidensen nem határozható meg megbízhatóan, mert a P@10 és az MRR mást választ. 
-Mindkét mértékben csak a 0,5 és a 0,75 ad kimutatható javulást. A kettő érték közül a \emph{random} mód miatt választottam a 
+Mindkét mértékben csak a 0,5 és a 0,75 ad kimutatható javulást. A két érték közül a \emph{random} mód miatt választottam a 
 $\gamma$ értékét, mert ez a mód nem a taktikák sorrendjére épül, a kimaradt lépések feladatát közelíti meg. 
 A \emph{random} módban a P@10-nél a popularitás értéke 0,376, a hibrid 0,425, $\gamma = 0{,}5$-nél 0,396, míg 
-$\gamma = 0{,}75$ esetén 0,329 (\ref{tab:app:sequence:sim}, 8. kísérlet).
+$\gamma = 0{,}75$ esetén 0,329 (\ref{tab:app:sequence:sim}.~táblázat, 8. kísérlet).
 
-Az eredmények azt is mutatták, hogy a nagy mintatár nem javít rajta, P@10 szerint $\gamma = 1$ esetén 0,168, 
+Az eredmények azt is mutatták, hogy P@10-ben a nagy mintatár nem javít, $\gamma = 1$ esetén 0,168, 
 míg $\gamma = 0{,}5$ esetén 0,161, a különbség kicsi. A mintatár fontossága az MRR-ben látszik, $\gamma = 1$
 esetén 0,428, $\gamma = 0{,}5$ esetén pedig 0,472, tehát az első helyes találat előrébb van.   
 A mérések alapján arra jutottam, hogy egy kisebb, de időrenddel rendelkező adathalmaz (38 incidens) kimutathatóan 
 többet segít a rangsor létrehozásában, mint egy nagyobb, de sorrend nélküli mintatár (230 profil). 
 
-A hibrid és a sorrend-modell Markov-változatának a keverését is mértem, csak a flow-gráf közvetlen nyilait számolva 
-($b$ technika csak akkor követi $a$-t, ha közvetlenül utána következik, 12. kísérlet). \Az{\ref{tab:res:sequence}}.~táblázatban 
+A hibrid és a sorrend-modell Markov-változatának (\ref{sec:lit:pred:seq}.~szakasz) a keverését is mértem, amely csak 
+a \emph{flow}-gráf közvetlen átmeneteit számolja (12. kísérlet). \Az{\ref{tab:res:sequence}}.~táblázatban 
 is látható, hogy a Markov P@10 értéke nem kimutathatóan jobb a popularitásnál, viszont a rendszerem és a 
 Markov mérés eredményének a közvetlen különbsége P@10-ben (+0,034 [+0,011; +0,058]) kimutatható javulást mutat. Mivel a Markov-lánc 
 csak a közvetlen következő előfordulást vizsgálja, így kevesebb párt lát, míg a valamikor későbbi előfordulásból 
 több van (\ref{sec:lit:pred:seq}.~szakasz). 
 
-A TIE-modellt nem tudtam összevetni a rendszeremme, mivel a tanítóadata a tesztelt incidenseket is tartalmazza, 
-ezért a  módszerét (WMF, \cite{hu2008implicit}) mértem ugyanazon a 230 profilon, ugyanazzal a szivárgásszűréssel (13. kísérlet). 
+A TIE-modellt nem tudtam összevetni a rendszeremmel, mivel a tanítóadata a tesztelt incidenseket is tartalmazza, 
+ezért a módszerét (WMF, \ref{sec:lit:pred:sim}.~szakasz) mértem ugyanazon a 230 profilon, ugyanazzal a szivárgásszűréssel (13. kísérlet). 
 \Az{\ref{tab:res:sequence}}.~táblázatban látható, hogy a módszer eredménye P@10-ben a popularitáséval egyezik, 
 MRR esetén pedig alacsonyabb, a hibrid és sorrend-modell kevert verziója kimutathatóan jobb, mint a WMF-módszer 
 használata, a kettő közvetlen különbsége P@10-nél +0,053 [+0,021; +0,084], MRR-nél pedig +0,240 [+0,116; +0,365].
 Ez az eredmény nem a TIE értékelése, hanem a módszerek összevetése kis adaton. 
 
-A javasolt jelöltek következő és kimaradt lépésekre való szétválasztásának pontosságát úgy mértem, 
+A javasolt jelöltek következő és kimaradt lépésekre való szétválasztásának (\ref{sec:plan:nextmissed}.~szakasz) pontosságát úgy mértem, 
 hogy egy incidens középső 30\%-át adtam meg a modellnek, így ami előtte volt, az ténylegesen kimaradt lépés, és 
 ami utána, az ténylegesen következő lépés (12. kísérlet). Ennek az eredménye azt mutatta, hogy a kategorizálás 
 60\%-ban helyes, a következő lépésnek megállapított technikák 81\%-a volt tényleg következő, viszont 
-a valódi következő lépések háromnegyede kimaradt lépésként lett kategorizálva. Ez amiatt van, mivel a megfigyelt 
+a valódi következő lépések háromnegyede kimaradt lépésként lett kategorizálva. Ennek az az oka, hogy a megfigyelt 
 rész már későbbi taktikákat is tartalmaz, de a támadó később korábbi taktikák technikáit is alkalmazhatja, 
 például egy újabb felderítést. Tehát a taktikasorrend csak tájékoztató jellegű, időbeli döntésre nem alkalmas. 
 
@@ -240,7 +240,7 @@ például egy újabb felderítést. Tehát a taktikasorrend csak tájékoztató 
 \label{sec:res:size}
 \label{sec:res:mitigation}
 
-\Az{\ref{sec:res:tactic}}.~szakaszban bemutattam, hogy egy kis, időrenddel rendelkező adathalmaz kimutathatóan 
+\Az{\ref{sec:res:sequence}}.~szakaszban bemutattam, hogy egy kis, időrenddel rendelkező adathalmaz kimutathatóan 
 javít a nagy, sorrend nélküli mellett. Ebből felmerül a kérdés, hogy mennyit számít a nagy adathalmaz mérete. 
 Ehhez a mintatár profiljait véletlenszerűen ritkítottam, csak 10, 25, 50 vagy 100\%-át tartottam meg, és 
 így futtattam \emph{flow} és \emph{early} módban. A ritkítások szórásai \az{\ref{fig:res:size}}.~ábrán láthatóak. 
@@ -249,30 +249,28 @@ A \emph{flow} módnál pedig látható, hogy a mintatár mérete kevésbé befol
 10\%-os mintatárral is a teljes mintatárral futó hibrid modell fölött teljesít (11. kísérlet). 
 Ezek is mutatják, hogy valós incidensek esetén a kevés sorrendes adat többet ér, mint a profilok 90\%-a. 
 
+\input{images/meret.tex}
+
 A rangsor pontossága mellett a mitigációk hasznosságát is vizsgáltam. A kérdés az volt, hogy az incidens első 30\%-a 
 alapján ajánlott $k$ mitigáció mennyire fedi le az ezután bekövetkezett technikákat, ezt a coverage@$k$ metrikával mértem (10. kísérlet). 
 Egy fontos adat az eredmény kiértékeléséhez, hogy a rejtett technikák 19,6\%-ához nincs ATT\&CK-mitigáció, így 
-a maximum coverage@$k$ érték 0,804. A rendszerem a plafonhoz mérve a technikák 72\%-át fedi le, a statikus az 57\%-át, 
+a maximum coverage@$k$ érték 0,804. A rendszerem a plafonhoz mérve a lefedhető technikák 72\%-át fedi le, a statikus az 57\%-át, 
 míg a popularitás a 68\%-át. 
 A statikus alapvonal minden incidenshez ugyanazt a listát ajánlja, 
 a legtöbb lefedettséggel rendelkező mitigációkat. \Az{\ref{tab:res:mitigation}}.~táblázatban láthatóak a 
 különböző verziók és eredményeik. 
-Az első változatban a mitigációk pontszámát egy szűkebb listából számoltam ki, csak azokból a technikákból, amelyeket 
-következő lépésnek kategorizáltam. Ez kimutathatóan rosszabb volt az alapvonalnál (-0,085 [-0,157; -0,010]), ezért javítottam, 
+Az első változat, amely csak a következő lépésnek kategorizált technikákból számolt (\ref{sec:plan:mitigation}.~szakasz), 
+kimutathatóan rosszabb volt az alapvonalnál ($-$0,085 [$-$0,157; $-$0,010]), ezért javítottam: 
 a mitigációk pontszámát az összes jelölt listájából számoltam. Az új verzió kimutathatóan javított a statikushoz képest, 
 cov@5-nél 0,577 a 0,456-tal szemben, a kettő különbsége +0,121 [+0,073; +0,168].
 A popularitás-rangsorral számolt mitigációk ugyanennyit fednek le (cov@5-nél +0,029 [+0,000; +0,065] a különbség), 
-tehát a javulás nem a rangsor pontosságából jön, hanem abból, hogy minden fázis jelöltjét pontozom (12. kísérlet).  
-A top 10 jelölt átlagos pontszáma 0,355, viszont  a valódi találat arány 0,161, tehát túlbecsül, 
-a pontszám nem valószínűség, csak összehasonlításra alkalmas. 
-A mitigációk a sorrendjüket a pontszámuk alapján 
-kapják, viszont a pontszám felülbecsüli a ténylegesen megállított technikák számát, ezért csak 
-összehasonlításra alkalmazható.
+tehát a javulás nem a rangsor pontosságából jön, hanem abból, hogy a rendszer minden fázis jelöltjét pontozza (10. kísérlet).  
+A top 10 jelölt átlagos pontszáma 0,355, a valódi találati arány viszont 0,161, tehát a pontszám túlbecsül, 
+nem valószínűség, ezért a mitigációk pontszáma is csak összehasonlításra alkalmas (12. kísérlet).
 
 
-\input{images/meret.tex}
 
-\begin{table}[htbp]
+\begin{table}[H]
 	\centering
 	\caption{A javasolt top-$k$ mitigáció a valóban ezután bekövetkezett technikák hányad részét
 		fedi le (coverage@$k$, \emph{flow} mód, 10. kísérlet); a jobb oldali oszlop a statikus listához mért
@@ -299,11 +297,10 @@ kapják, viszont a pontszám felülbecsüli a ténylegesen megállított technik
 \label{sec:res:extraction}
 % kb. 2,25 oldal: mérőkészletek 0,5, keresés 0,75, modellek 1
 
-A technikafelismerés három lépésből áll: felbontás, amely viselkedésekre bontja a leírást, keresés, amely a viselkedésekből
-megkeresi a 15 leghasonlóbb technikát és kiválasztás, amely a 15 jelöltből kiválasztja a helyeseket. A felismerés pontossága 
+A technikafelismerés három lépésből áll: felbontás, keresés és kiválasztás (\ref{sec:plan:extraction}.~szakasz). A felismerés pontossága 
 fontos, mivel ha nem a megfelelő technikákat ismeri fel a rendszer a leírásból, akkor 
 a következő lépések és a mitigációk se lesznek megfelelőek. Vizsgáltam, hogy a rendszer angol és magyar leírást mennyire tud 
-pontosan feldolgozni, illetve a lokális modell mennyit veszít a felhős modellekhez képest. A mérések F1-től F13-ig vannak számozva. 
+pontosan feldolgozni, illetve a lokális modell mennyit veszít a felhős modellekhez képest. A mérések F1-től F13-ig vannak számozva (\ref{tab:app:experiments}.~táblázat). 
 
 \subsection{Mérőkészletek és metrikák}
 \label{sec:res:method:extraction}
@@ -311,7 +308,7 @@ pontosan feldolgozni, illetve a lokális modell mennyit veszít a felhős modell
 Az angol mérőkészletet az Attack Flow-incidensek lépéseihez tartozó leírásaiból és a hozzájuk rendelt 
 technikából állítottam össze. Összesen 745 leírás--technika pár van. Ezek közül a Claude nyelvi modellel lefordíttattam 60 esetet magyarra, majd lektoráltam őket, 
 közülük 32-nek pedig van pontatlan változata, amelyben jegyzetszerű, sietős szövegek vannak, ezek adják a magyar mérőkészletet.
-A szivárgás elkerülése érdekében a tesztelt incidens szereplőjének az eljáráspéldáit kihagyom az indexből, 
+A szivárgás elkerülése érdekében a tesztelt incidens elkövetőjének az eljáráspéldáit kihagytam az indexből, 
 illetve a forrásjelentések URL-jét is összevetettem az indexben lévő példákkal, és az átfedő példák kizárása 
 nem változtatott az eredményen. 
 
@@ -322,10 +319,10 @@ folyamatot is mértem, mindhárom lépést, hogy a kiválasztott technikák köz
 Ez lassabb volt, CPU-n esetenként kb. 1--2 percbe is telt, emiatt egy rögzített, véletlenszerű mintán 
 futtattam a méréseket (30 angol eset, 60 magyar eset). 
 A teljes folyamat méréséhez három fontos metrika van: a pontos találat, amely megválaszolja, hogy a kiválasztott 
-technikák része--e a helyes technika, az első választás, amely megadja, hogy a modell legbiztosabb választása helyes--e, 
-illetve a láthatóság, amely megadja, hogy a helyes technika a kiválasztottak vagy a javaslatok között van--e. 
+technikák része-e a helyes technika, az első választás, amely megadja, hogy a modell legbiztosabb választása helyes-e, 
+illetve a láthatóság, amely megadja, hogy a helyes technika a kiválasztottak vagy a javaslatok között van-e. 
 
-A fejlesztés során két változtatott futtattam ugyanazon a mintán, és azt vizsgáltam hogy melyik 
+A fejlesztés során két változatot futtattam ugyanazon a mintán, és azt vizsgáltam, hogy melyik 
 talál el több esetet. A változatok eredményei közti különbség szignifikanciáját a McNemar-teszttel állapítottam meg. 
 A tesztet csak az eltérő eseteken futtattam, ha mindkettő vagy egyik sem találta el, akkor nem derül ki, 
 hogy melyik a jobb. A teszt ad egy $p$ értéket, amely megadja, hogy mennyire valószínű ilyen eredmény, 
@@ -337,27 +334,25 @@ ahány teszt tartozik hozzá.
 \subsection{A keresés és a magyar bemenet}
 \label{sec:res:ext:retrieval}
 \label{sec:res:ext:hungarian}
-Az embedding-modell egy szöveget egy számsorrá (vektorrá) alakít úgy, hogy a hasonló jelentésű szövegek közel 
-kerüljenek egymáshoz. A fejlesztés elején az elemző leírását a nyelvi modell egy 1--2 mondatos leírássá foglalta össze, 
+A keresés beágyazás (\emph{embedding}) alapján működik (\ref{sec:lit:nlp}.~szakasz). A fejlesztés elején az elemző leírását a nyelvi modell egy 1--2 mondatos leírássá foglalta össze, 
 és ezen futott a keresés. Ahogy \az{\ref{tab:res:retrieval}}.~táblázatban is látható, az angol 
 mérőkészlettel a recall@15 0,518 volt, azaz az esetek kb. 48\%-ában nem került be a helyes technika a 15 jelölt közé. 
-Ezek után összefoglalás helyett viselkedésekre bontattam a leírást a nyelvi modellel, és minden viselkedésnél futtattam a keresés. 
-A pontos találatok aránya 10\%-ról 33\%-ra ugrott (30 angol eset, teljes folyamat), 7 eset javult, egy sem romlott. 
-A McNemar-teszt $p$-értéke itt 0,016, azaz ez a változás szignifikáns. A keresési indexet kiegészítettem technikánként 
-legfeljebb 5 eljárás-példával, amelyek konkrét példák arra, hogy egy csoport vagy szoftver hogyan használja 
-az adott technikát. Mivel ezek hasonlítanak az elemzői leírásokhoz, a keresés könnyebben párosítja őket. 
-Ez a recall@15 értékét 0,518-ról 0,561-re emelte. 
+Ezek után összefoglalás helyett viselkedésekre bontattam a leírást a nyelvi modellel, és minden viselkedésnél futtattam a keresést. 
+A pontos találatok aránya 10\%-ról 33\%-ra ugrott (30 angol eset, teljes folyamat, F2), 7 eset javult, egy sem romlott. 
+A McNemar-teszt $p$-értéke itt 0,016, azaz ez a változás szignifikáns. A keresési indexet kiegészítettem az eljáráspéldákkal (\ref{sec:data:texts}.~szakasz), amelyek hasonlítanak 
+az elemzői leírásokhoz, így a keresés könnyebben párosítja őket. 
+Ez a recall@15 értékét 0,518-ról 0,561-re emelte (F3). 
 
 Mivel az elején használt embedding-modell, a nomic-embed-text~\cite{nussbaum2025nomic}, nagyrészt angol leírásokon tanult, 
 a magyar szöveggel a recall@15 értéke csak 0,25 volt, míg angol szövegnél 0,56. Emiatt két másik többnyelvű 
-modellt is kipróbáltam, a \texttt{bge-m3}-at~\cite{chen2024bgem3} és a \texttt{qwen3-embedding:0.6b}-t~\cite{zhang2025qwen3embedding}. Mindkettő kb. megduplázta a magyar eredményt. 
+modellt is kipróbáltam, a \texttt{bge-m3}-at~\cite{chen2024bgem3} és a \texttt{qwen3-embedding:0.6b}-t~\cite{zhang2025qwen3embedding}. Mindkettő kb. megduplázta a magyar eredményt (F4). 
 Végül a \texttt{qwen3-embedding:0.6b} mellett döntöttem, mivel magyarul és angolul is ennek a legjobb a recall@15 értéke, és 
 fele akkora a mérete a \texttt{bge-m3}-nál, ami lokális futásnál számít. 
 
 A többnyelvű modell használata miatt felmerült a kérdés, hogy továbbra is szükséges-e felbontani a magyar bemenetet. 
-A felbontás lefordítja a magyar szöveget, és viselkedésekre bontja. A \texttt{qwen3:8b} modellel a felbontással a medián 118 s 
+A felbontás lefordítja a magyar szöveget, és viselkedésekre bontja (\ref{sec:plan:extraction}.~szakasz). A \texttt{qwen3:8b} modellel a felbontással a medián 118 s 
 egy eset, felbontás nélkül pedig 92 s. A pontos találatok száma 33-ról 23-ra csökkent a 60 magyar esetből, 
-a McNemar-teszt $p$-értéke itt 0,006. Bár a futási időt csökkentené a felbontás elhagyása, a 
+a McNemar-teszt $p$-értéke itt 0,006 (F7). Bár a futási időt csökkentené a felbontás elhagyása, a 
 találatok pontosságán szignifikánsan rontana, ezért megtartottam.
 
 
@@ -374,7 +369,7 @@ találatok pontosságán szignifikánsan rontana, ezért megtartottam.
 		\textbf{Embedding-modell (index)} & \textbf{Angol (745)} & \textbf{Magyar (60)} & \textbf{Pontatlan (32)} \\
 		\hline
 		\texttt{nomic-embed-text}, csak leírások (F1) & 0,518 & -- & -- \\
-		\texttt{nomic-embed-text}, eljárás-példákkal (F3, F4) & 0,561 & 0,250 & 0,312 \\
+		\texttt{nomic-embed-text}, eljáráspéldákkal (F3, F4) & 0,561 & 0,250 & 0,312 \\
 		\texttt{bge-m3} (F4) & 0,572 & 0,517 & 0,500 \\
 		\texttt{qwen3-embedding:0.6b} (F4) & \textbf{0,666} & \textbf{0,517} & \textbf{0,625} \\
 		\hline
@@ -386,29 +381,29 @@ találatok pontosságán szignifikánsan rontana, ezért megtartottam.
 \label{sec:res:ext:blind}
 \label{sec:res:ext:cloud}
 Több lokális nyelvi modellt is teszteltem a rendszeremen, mindegyiket 60 esetes magyar készleten futtattam 
-felbontással, \texttt{qwen3-embedding:0.6b}-gel, eljárás-példákkal, egyedül 
-a nyelvi modell volt a változó tényező. Az első lokális modell, amelyet választottam, a \texttt{qwen2.5:7b}~\cite{qwen2024qwen25} volt,
+felbontással, \texttt{qwen3-embedding:0.6b}-gel, eljáráspéldákkal, egyedül 
+a nyelvi modell volt a változó tényező (F6). Az első lokális modell, amelyet választottam, a \texttt{qwen2.5:7b}~\cite{qwen2024qwen25} volt,
 ezek után kipróbáltam a \texttt{qwen3:8b}~\cite{yang2025qwen3} és a \texttt{Foundation-Sec-8B}~\cite{kassianik2025foundationsec} modellt is.
 A különböző modellek eredményei \az{\ref{tab:res:models}}.~táblázatban láthatóak. 
 A \texttt{qwen3:8b} és a \texttt{Foundation-Sec-8B} modellek is szignifikánsan pontosabbak, mint a \texttt{qwen2.5:7b}, viszont 
 a futások ideje is növekedett. A \texttt{Foundation-Sec-8B} modell biztonsági szövegeken van továbbtanítva, 
 viszont az eredmények azt mutatták, hogy nem szignifikáns a különbség közte és a \texttt{qwen3:8b} között, 
-amely nincs továbbtanítva. A 8B-s modellek lassúsága miatt kisebb modelleket kerestem, a \texttt{gemma3:4b}-t~\cite{gemma2025gemma3}
-és a \texttt{qwen3:4b}-t. Ezek közül a \texttt{qwen3:4b}-t választottam, mivel a különbség 60 esetből nem mutatható ki, 
-de az intervallumok szélesek: qwen3:4b 27/60 [0,33; 0,58], qwen3:8b 33/60 [0,42; 0,67]. Bár a \texttt{gemma3:4b} modell több technikát talált 
-el, viszont a lokális modellek közül \texttt{qwen3:4b} modell első választása a legjobb, illetve 
+amely nincs továbbtanítva. A 8B-s modellek lassúsága miatt kisebb modelleket kerestem, a \texttt{gemma3:4b}-t~\cite{gemma2025gemma3} (F9)
+és a \texttt{qwen3:4b}-t (F7). Ezek közül a \texttt{qwen3:4b}-t választottam, mivel a különbség 60 esetből nem mutatható ki, 
+de az intervallumok szélesek: \texttt{qwen3:4b} 27/60 [0,33; 0,58], \texttt{qwen3:8b} 33/60 [0,42; 0,67]. Bár a \texttt{gemma3:4b} modell több technikát talált 
+el, a lokális modellek közül a \texttt{qwen3:4b} modell első választása a legjobb, illetve 
 a futási időben ez a leggyorsabb, emiatt ezt a modellt választottam. 
 
-Öt felhős modellt is teszteltem a rendszeremen: \texttt{Qwen3 30B-A3B}, \texttt{Qwen3 235B-A22B}~\cite{yang2025qwen3}, \texttt{Claude Haiku 5.5}~\cite{anthropic2026haiku55},
+Öt felhős modellel is teszteltem a rendszeremet: \texttt{Qwen3 30B-A3B}, \texttt{Qwen3 235B-A22B}~\cite{yang2025qwen3}, \texttt{Claude Haiku 5.5}~\cite{anthropic2026haiku55},
 \texttt{Claude Sonnet 5.5}~\cite{anthropic2026sonnet55} és \texttt{Gemini 3.8 Flash}~\cite{google2026gemini38flash},
-az OpenRouteren~\cite{openrouter2026} keresztül. Ezeket a modelleket ugyanazon a 60 magyar eseten futtattam ugyanazzal 
+az OpenRouteren~\cite{openrouter2026} keresztül (F10). Ezeket a modelleket ugyanazon a 60 magyar eseten futtattam ugyanazzal 
 a folyamattal, a keresés lokális maradt az embedding és az index miatt. \Az{\ref{tab:res:models}}.~táblázatban 
 láthatóak a futtatások eredményei, a felhős modellek 3--9 esettel többször választották ki a helyes technikát a 
 lokális modell 27/60 eredményéhez képest, 
-és 4--8-szor gyorsabbak voltak. Az öt felhős modell pontosságát összevetettem a lokális \texttt{qwen3:4b} modellel 
+és kb. 3,5--7-szer gyorsabbak voltak. Az öt felhős modell pontosságát összevetettem a lokális \texttt{qwen3:4b} modellel 
 McNemar-teszttel, és megvizsgáltam a $p$-értékeket. Mivel ez öt teszt, a küszöböt Bonferroni-korrekcióval 
 0,01-re szigorítottam ($0{,}05 / 5$). Bár mindegyik felhős modell jobb eredményt ért el a vizsgált esetekben, 
-és valószínűleg pontosabbak, de ez a 60 esetből nem mutatható ki.  
+és valószínűleg pontosabbak, ez a 60 esetből nem mutatható ki.  
 A lokális modell maradt az alapértelmezés, mert a lokális modell rögzített verziójú és 
 nem függ szolgáltatótól, ezért a mérés megismételhető, a futások közti eltérés 1 eset volt.
 
@@ -445,7 +440,7 @@ nem függ szolgáltatótól, ezért a mérés megismételhető, a futások közt
 \end{table}
 
 A keresés folyamatára azért volt szükség, mert a nyelvi modell nem feltétlenül tudja fejből az ATT\&CK-azonosítókat, ezért
-mértem, hogy ez tényleg így van-e. A mérés során az elemző leírása közvetlen kérdezésként került a nyelvi modellhez, 
+mértem, hogy ez tényleg így van-e (F12). A mérés során az elemző leírása közvetlen kérdezésként került a nyelvi modellhez, 
 felbontás és keresés nélkül, és az azonosítókat fejből kellett visszaadnia. A közvetlen kérdezés eredményei 
 \az{\ref{tab:res:direct}}.~táblázatban láthatók. A lokális modell egyetlen esetet sem talált el, sem angolul, sem magyarul. 
 A különbség a rendszer folyamatához képest szignifikáns, tehát a kis modellek működéséhez szükséges a keresés. 
@@ -453,13 +448,13 @@ A \texttt{Claude Sonnet 5.5} és a \texttt{Gemini 3.8 Flash} modellek közvetlen
 többet találtak el, mint a folyamattal. A különbség mind a négy esetben egy irányba mutat, viszont mivel 
 négy teszt van ugyanahhoz a kérdéshez, így a Bonferroni-korrekcióval a küszöb 0,0125, és ehhez képest 
 csak a \texttt{Claude Sonnet 5.5} modell magyar közvetlen kérdezése marad szignifikáns. 
-A közvetlen kérdezés a felhős modelleknél jobbnak tűnik, de a javulás csak részben bizonyított, egy különbség szignifikáns 
+A közvetlen kérdezés a felhős modelleknél jobbnak tűnik, de a javulás csak részben kimutatott, egy különbség szignifikáns 
 a négyből. Mivel a folyamatban a modell csak a keresés 15 jelöltjéből választhat, ezért a 
 felhős modellek látható aránya kb. 0,67-nél megáll, a közvetlen kérdezésnél nincs keresés, ezért ezt a korlátot kikerüli. 
-A közvetlen kérdezést előnyét az is okozhatja, hogy a felhős modellek láthatták a tanításuk során 
-az Attack Flow leírásait és az ATT\&CK eljárás-példáit, így előre tudhatták a választ a kérdésre, míg egy valódi 
-incidens nem feltétlen lesz benne a tanító adatokban. 
-A rendszer a felhős módban továbbra is a teljes folyamatot használja, mivel az előnye a közvetlen kérdezésnek a szivárgás 
+A közvetlen kérdezés előnyét az is okozhatja, hogy a felhős modellek láthatták a tanításuk során 
+az Attack Flow leírásait és az ATT\&CK eljáráspéldáit, így előre tudhatták a választ a kérdésre, míg egy valódi 
+incidens nem feltétlenül lesz benne a tanító adatokban. 
+A rendszer a felhős módban továbbra is a teljes folyamatot használja, mivel a közvetlen kérdezés előnye a szivárgás 
 miatt nem biztos, illetve a folyamat mindig egy érvényes azonosítót ad vissza. 
 
 \input{images/kozvetlen.tex}
@@ -483,7 +478,9 @@ A rangsor méréseinél felmerült korlátok:
 	(+0,076 a +0,053 helyett), tehát a közölt eredmény óvatos becslés. A két érték közül a \emph{random} mód alapján döntöttem,
 	amely a valós incidensektől független adat.
 	\item \textbf{Az \emph{early} mód taktikasorrenden alapul.} A taktikasorrend csak irányadó, nem időrend, ezért az \emph{early} mód
-	nem mutatja meg, mi történik ténylegesen ezután. Emiatt a döntéseket a \emph{flow} mód eredményeire alapoztam, az early
+	nem mutatja meg, mi történik ténylegesen ezután. Ez felülbecsüli a pontosságot, mert a rejtett technikák itt
+	mindig a megfigyeltnél későbbi taktikákhoz tartoznak, míg egy valós incidensben a támadó korábbi taktikák technikáit is
+	újra használhatja: a hibrid P@10-e \emph{early} módban 0,386, \emph{flow} módban 0,129. \todo{ai mondat} Emiatt a döntéseket a \emph{flow} mód eredményeire alapoztam, az \emph{early}
 	módot csak a modellek összehasonlítására használtam.
 	\item \textbf{A szimulált mérések közelítések.} Egy szimulált eset nem egy incidens, hanem egy technikaprofil,
 	amelyben sok a rejtett technika, és nincs időrend. Ez felülbecsüli a pontosságot, a szimulált P@10 kb. 0,4, míg a
@@ -494,7 +491,7 @@ A rangsor méréseinél felmerült korlátok:
 	alkalmas, valószínűségként nem.
 	\item \textbf{A következő és kimaradt lépések szétválasztása.} A szétválasztás a taktikasorrenden alapul, nem
 	időrenden. A \enquote{következő} címke 81\%-ban helyes, de a valódi következő lépések háromnegyede \enquote{kimaradt}
-	címkét kap, a top 10-ben pedig nem jobb a többségi tippnél. Ezért a szétválasztás csak tájékoztató jellegű.
+	címkét kap, a top 10-ben pedig nem jobb a többségi tippnél. Ez a következő lépések listáját szűkíti: a valódi következő lépések egy része csak a gráfon, kimaradtként jelenik meg. A rangsor pontosságát (P@10, MRR) nem érinti, mert az a szétválasztás előtt számolódik. \todo{ai mondat} Ezért a szétválasztás csak tájékoztató jellegű.
 \end{itemize}
 
 A technikafelismerésnél felmerült korlátok:
@@ -510,16 +507,16 @@ A technikafelismerésnél felmerült korlátok:
 	hogy a keresést mind a 745 eseten mértem, és változtatást csak szignifikáns különbség esetén tartottam meg.
 	\item \textbf{Felhős modellek.} A felhős modellek láthatták a tanításuk során az ATT\&CK-t és az Attack Flow
 	leírásait, ami felülbecsülheti az eredményüket, főleg a közvetlen kérdezésnél, ahol semmit nem lehet kizárni.
-	Emellett nem determinisztikusak, és a leírás harmadik félhez kerül. Ezért a felhős mód is a folyamatot használja,
+	Emellett nem determinisztikusak, ami irány nélküli eltérést okoz, és a leírás harmadik félhez kerül. \todo{ai mondat} Ezért a felhős mód is a folyamatot használja,
 	és a rendszer alapértelmezésben lokális.
 	\item \textbf{A lokális modell sem determinisztikus.} CPU-n 0-s hőmérséklet mellett sem ad bitre azonos kimenetet,
-	a \texttt{qwen3:4b} két futása 27/60, illetve 26/60 pontos találatot adott. Az eltérés egy eset, ezért a
-	következtetéseket nem változtatja meg.
-	\item \textbf{Szivárgás.} A tesztelt incidens elkövetőinek eljárás-példáit kizártam, és a forrásjelentések URL-jeit
+	a \texttt{qwen3:4b} két futása 27/60, illetve 26/60 pontos találatot adott. Az eltérés egy eset, és nincs iránya: 
+	egy újabb futás felfelé és lefelé is térhet el, ezért a következtetéseket nem változtatja meg. \todo{ai mondat}
+	\item \textbf{Szivárgás.} A tesztelt incidens elkövetőinek eljáráspéldáit kizártam, és a forrásjelentések URL-jeit
 	is összevetettem az indexszel, ami nem változtatott az eredményen. Az URL-alapú ellenőrzés viszont csak az azonos
 	címeket ismeri fel, ha maradt szivárgás, az felülbecsüli az eredményt.
 	\item \textbf{Válaszidő.} CPU-n egy eset mediánja 67 s, ami gyors elemzéshez lassú, a felhős modellekkel 9--19 s.
-	A futás a felületen követhető és leállítható, GPU-n a válaszidőt nem mértem.
+	A pontosságot nem torzítja, a használhatóságot viszont korlátozza. \todo{ai mondat} A futás a felületen követhető és leállítható, GPU-n a válaszidőt nem mértem.
 \end{itemize}
 
 A korlátok egy része, a kevés incidens, a fordított szöveg és a kalibráció, egyben a továbbfejlesztési

@@ -4,8 +4,9 @@
 
 2022 szeptemberében egy támadó bejutott az Uber belső hálózatába. Egy külső alvállalkozó jelszavával 
 próbált belépni, és addig küldött belépésjóváhagyási kéréseket annak telefonjára, amíg az egyiket 
-elfogadta. Ezután a hálózaton egy PowerShell-szkriptben rendszergazdai belépési adatokat talált, és ezzel 
-számos belső rendszerhez hozzáférést szerzett~\cite{kpmg2022uber}. A betörést maga a támadó jelentette 
+elfogadta. Ezután a támadó állítása szerint a hálózaton egy PowerShell-szkriptben rendszergazdai belépési 
+adatokat talált, és ezzel 
+számos belső rendszerhez hozzáférést szerzett~\cite{csa2022uber}. A betörést maga a támadó jelentette 
 be a vállalat Slack-csatornáján~\cite{uber2022security}.
 
 A támadás egymásra épülő lépésekből állt, és voltak jelek, amelyeket észre lehetett volna venni, mint 
@@ -15,7 +16,7 @@ kezelik. A Vectra gyártói felmérése szerint naponta átlagosan 4484 riasztá
 melyek érdemelnek további figyelmet. Ha egy riasztás valódi támadást jelez, akkor 
 a korábbi riasztásokból kell megállapítaniuk, hogy mi történhetett észrevétlenül, mi 
 következhet még, és hol érdemes védekezni. 
-Ehhez ismerniük kell a támadók viselkedését, amelyet a MITRE ATT\&CK tudásbázis gyűjt. Az ATT\&CK ezt 
+Ehhez ismerniük kell a támadók viselkedéseit, amelyeket a MITRE ATT\&CK tudásbázis gyűjt. Az ATT\&CK ezt 
 technikákra, vagyis konkrét módszerekre bontja, illetve rögzíti, hogy mely támadói csoportok mely technikákat használnak~\cite{strom2018mitre}. 
 Az Uber elleni támadásban például a tömeges belépésjóváhagyási kérés és a PowerShell-szkriptben talált 
 jelszó két külön technikának számít~\cite{mitre2026t1621,mitre2026t1552001}. Az ATT\&CK azt nem tartalmazza, hogy ezek a technikák milyen sorrendben követik egymást, 

@@ -3,9 +3,9 @@
 \label{ch:sum}
 
 A rendszer egy döntéstámogató eszköz SOC-elemzőknek, amely egy elemzői leírásból ATT\&CK-technikákat ismer fel, 
-megbecsüli a támadás következő és kimaradt lépéseit és mitigációkat javasol. 
+megbecsüli a támadás következő és kimaradt lépéseit, és indoklással mitigációkat javasol. 
 A rendszert nyilvános adatokon értékeltem, az ATT\&CK-profilokon szimulált felosztással, illetve az Attack Flow 38 valós, 
-sorrendes incidensén, angol és magyar leírással, és mitigációkat javasol, indoklással. 
+sorrendes incidensén, angol és magyar leírással. 
 
 
 % =====================================================================
@@ -14,13 +14,13 @@ sorrendes incidensén, angol és magyar leírással, és mitigációkat javasol,
 \label{sec:sum:lessons}
 \label{sec:res:answers}
 
-A mérésekből tanulságok adják a kutatási kérdésekre a választ. 
+A mérések tanulságai adják a választ a kutatási kérdésekre. 
 A 38 sorrendes incidens kimutathatóan javít (P@10 +0,053 [+0,029; +0,076]), a 230 sorrend 
-nélküli profilból épülő modellek nem bizonyíthatóan jobbak a popularitásnál, és a sorrend-modell 10\%-os 
+nélküli profilból épülő modellek nem kimutathatóan jobbak a popularitásnál, és a sorrend-modell 10\%-os 
 mintatárral is a hibrid felett marad. Az erős alapvonal nélkülözhetetlen, csak a popularitáshoz mérve 
 derült ki, hogy a sorrend nélküli modellek a valós incidenseken nem segítenek. A szűk keresztmetszet 
 a keresés volt, és ezt is a komponensenkénti mérés mutatta meg, az angol-központú embedding magyarul 
-recall@15 0,25-öt ért el, a többnyelvű 0,52-t. A lokális nyelvi modell fejből 0 technikát talált meg, 
+recall@15 0,25-öt ért el, a többnyelvű 0,52-t. A lokális nyelvi modell fejből egyetlen esetet sem talált el, 
 kereséssel viszont 27/60-at, illetve a generált magyarázatok minősége nem volt elfogadható, így 
 a nyelvi modell csak a felismerésben vesz részt, a rangsort az algoritmus adja. 
 \Az{\ref{tab:sum:answers}}.~táblázatban láthatóak a válaszok a kutatási kérdésekre szakaszhivatkozásokkal.
@@ -36,17 +36,20 @@ a nyelvi modell csak a felismerésben vesz részt, a rangsort az algoritmus adja
 		\hline
 		KK1 & Valós incidenseken csak a sorrend-modellel mutatható ki javulás a popularitáshoz képest (P@10 0,161, relatív +49\%, +0,053 [+0,029; +0,076]), az abszolút érték a feladat nehézsége miatt alacsony & \ref{sec:res:sequence} \\
 		KK2 & A 38 sorrendes incidens többet ad, mint a mintatár bővítése: a sorrend-modell a pontbecslések szerint 10\%-os mintatárral is a teljes mintatárral futó hibrid modell felett marad & \ref{sec:res:size}, \ref{sec:res:sequence} \\
-		KK3 & A lokális modell önmagában nem megbízható: a helyes technikát az esetek kb. 45\%-ában ([33–58\%]) választja ki, ezért a rendszer szerkeszthető listát ad, és a végső döntés az elemzőé; a keresés a pontatlan szövegen is működik (recall@15 0,625, ez nem rosszabb a pontos magyarnál); a felhős modellek előnye 60 eseten nem szignifikáns, de nem is zárható ki & \ref{sec:res:extraction} \\
+		KK3 & A lokális modell önmagában nem megbízható: a helyes technikát az esetek kb. 45\%-ában [33--58\%] választja ki, ezért a rendszer szerkeszthető listát ad, és a végső döntés az elemzőé; a keresés a pontatlan szövegen is működik (recall@15 0,625, ez nem rosszabb a pontos magyarnál); a felhős modellek előnye 60 eseten nem szignifikáns, de nem is zárható ki & \ref{sec:res:extraction} \\
 		KK4 & Részben: a javasolt top 5 mitigáció a folytatás 58\%-át fedi le, a statikus lista 46\%-át, kimutathatóan (+0,121 [+0,073; +0,168]); a popularitás-rangsorral pontozott változattól viszont nem különbözik kimutathatóan, a nyereség a teljes eloszláson számolt pontozásból jön & \ref{sec:res:mitigation}  \\
 		\hline
 	\end{tabular}
 \end{table}
 
+A munka hozzájárulásai: a sorrend nélküli ATT\&CK és a sorrendes Attack Flow együttes használata előrejelzésre, 
+ennek szivárgásmentes, popularitáshoz mért értékelése valós incidenseken, lokális, magyar nyelvű technikafelismerés, 
+és incidenshez igazított mitigációk. \todo{ai mondat}
 A rendszerem döntéstámogatásra alkalmas, önálló döntésre viszont nem. A rangsorom kimutathatóan jobb a 
 popularitásnál (+0,053 [+0,029; +0,076]), a top öt mitigáció a későbbi technikák 58\%-át fedi le, 
-a statikus lista a 46\%-t (+0,121 [+0,073; +0,168]), a 0,804-es plafonhoz mérve ez 72\%, illetve 57\%. 
-A mérésekhez 38 nyilvános incidenst, illetve 60 mintát használtam fel, amelyeket a Claude fordított magyarra, 
-ezért a rendszert valós SOC környezetben még mérni kell.
+a statikus lista a 46\%-át (+0,121 [+0,073; +0,168]), a 0,804-es plafonhoz mérve ez 72\%, illetve 57\%. 
+A mérésekhez 38 nyilvános incidenst, illetve 60 magyar esetet használtam fel, amelyeket Claude fordított magyarra, 
+ezért a rendszert valós SOC-környezetben még mérni kell.
 
 % =====================================================================
 \section{Továbbfejlesztési lehetőségek}
@@ -60,12 +63,16 @@ A rendszer továbbfejlesztési lehetőségei a következők:
 	használatával kiderülne, hogy a rendszer tudja-e kezelni a sietős, pontatlan magyar leírásokat.
 	\item \textbf{Doménspecifikus vagy finomhangolt embedding:} a helyes technika a magyar esetek kb. felében nem kerül a 15 jelölt közé, egy biztonsági szövegeken finomhangolt embedding ezt a felső korlátot emelné.
 	\item \textbf{Fordított irányú sorrend-modell a kimaradt lépésekhez:} a következő és kimaradt lépések a
-	taktika-sorrend alapján vannak szétválasztva, amely nem idővonal, így a kimaradt lépéseket tényleges adatból döntené el.
+	taktika-sorrend alapján vannak szétválasztva, amely nem időrend, egy fordított irányú modell a kimaradt lépéseket 
+tényleges sorrendadatból döntené el.
 	\item \textbf{Futtatás GPU-n:} a CPU-n mért 67 másodperces medián futási idő lassú.
-	\item \textbf{Felhasználói vizsgálat SOC-elemzőkkel:} a mérések csak a pontosságot mérik, azt nem hogy a lista gyorsítja-e az elemzőt.
-	\item \textbf{Összevetés a TIE-vel:} jelenleg csak a TIE módszerével vetettem össze, a WMF-fel. A szivárgás miatt lehet összevetni a modellemmel, ehhez a tanítóadattól független incidensek kellenének.
+	\item \textbf{Felhasználói vizsgálat SOC-elemzőkkel:} a mérések csak a pontosságot mérik, azt nem, hogy a lista gyorsítja-e az elemzőt, és hogy az elemzők megértik-e az indoklást.
+	\item \textbf{Összevetés a TIE-vel:} jelenleg csak a TIE módszerével, a WMF-fel vetettem össze. A kész TIE-modellt a szivárgás miatt nem lehetett 
+összevetni a modellemmel, ehhez a tanítóadatától független incidensek kellenének.
+	\item \textbf{Kalibrált pontszám:} a $\Pr(t \mid O)$ a sorrendet helyesen adja meg, de 2--3-szorosan túlbecsül, 
+	utólagos kalibrációval valószínűségként is olvasható lenne (\ref{sec:res:threats}.~szakasz). \todo{ai mondat}
 \end{itemize}
 
 A munka megmutatta, hogy egy kis, időrendes adathalmaz és egy lokális modell együtt használható 
-döntéstámogatást ad. A fenti fejlesztések elsősorban két dolgot javítanának: a mérés megbízhatóságát, és a 
+döntéstámogatást ad. A fenti fejlesztések elsősorban két dolgot javítanának: a mérés megbízhatóságát és a 
 felismerés pontosságát. 

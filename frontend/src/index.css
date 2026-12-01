@@ -1057,3 +1057,112 @@ tr.expanded td {
 .known-users a {
   color: var(--accent);
 }
+
+/* Known attackers: the first names; the whole list opens in place on hover or focus, so
+   the links can be clicked (in place, not floating: the table wrapper would clip it) */
+.known-users {
+  display: inline-block;
+  cursor: default;
+  border-radius: 4px;
+}
+
+.known-users:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.known-users-caret {
+  color: var(--muted);
+  font-size: 0.75em;
+}
+
+.known-users-list {
+  display: none;
+  margin: 0.3rem 0 0;
+  padding: 0.35rem 0.6rem;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.known-users-list li + li {
+  margin-top: 0.15rem;
+}
+
+.known-users:hover .known-users-list,
+.known-users:focus-within .known-users-list {
+  display: block;
+}
+
+/* "?" next to a label; its explanation appears on hover or keyboard focus */
+.hint {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: text-bottom;
+  cursor: help;
+}
+
+.hint:hover,
+.hint:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+  outline: none;
+}
+
+.hint-text {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.35rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 18rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+
+.hint:hover .hint-text,
+.hint:focus-visible .hint-text {
+  display: block;
+}
+
+.hint-end .hint-text {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* Start screen while the backend loads (the first start builds the search index) */
+.startup {
+  max-width: 42rem;
+  margin: 0 auto;
+}
+
+.startup-progress {
+  width: 100%;
+  height: 0.6rem;
+  margin-top: 0.4rem;
+  accent-color: var(--accent);
+}

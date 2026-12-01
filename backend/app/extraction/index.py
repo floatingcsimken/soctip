@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import logging
 import math
 import re
 import time
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,7 @@ MAX_DESCRIPTION_CHARS = 600
 MIN_EXAMPLE_CHARS = 40
 SOURCE_SEPARATOR = "#"
 BUILD_CHUNK = 256  # documents embedded between two cache saves
+EMBED_BATCH = 32  # documents per embedding call: the progress is reported after each
 
 TEXTS_QUERY = "MATCH (t:Technique) RETURN t.id AS id, t.description AS description"
 
@@ -81,6 +83,23 @@ def cache_file(directory: Path, model: str) -> Path:
     return directory / f"embeddings-{re.sub(r'[^A-Za-z0-9.]+', '-', model)}.json"
 
 
+def bundle_file(directory: Path, model: str) -> Path:
+    """The precomputed index shipped in the repository (gzip), the seed of a missing cache."""
+    return directory / (cache_file(directory, model).name + ".gz")
+
+
+def _save(path: Path, model: str, items: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"model": model, "items": items}), encoding="utf-8")
+
+
+def _read_items(path: Path, model: str) -> dict:
+    """The cached vectors of a cache or bundle file; empty if it is for another model."""
+    raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+    data = json.loads(raw.decode("utf-8"))
+    return data.get("items", {}) if data.get("model") == model else {}
+
+
 def document_id(technique: str, source: str | None = None) -> str:
     """Index document key: "T1059.001" for the description, "T1059.001#G0016" for a
     procedure example of source G0016."""
@@ -114,19 +133,26 @@ class TechniqueIndex:
         client: EmbeddingClient,
         cache_path: Path | None = None,
         model: str = "",
+        bundle_path: Path | None = None,
+        progress: Callable[[int, int], None] | None = None,
     ) -> TechniqueIndex:
         """Embed documents, reusing cached vectors whose text did not change.
 
         The cache is saved after every chunk, so an interrupted build can resume, and
         it keeps vectors of documents not requested this time (e.g. procedure examples
-        when they are switched off).
+        when they are switched off). Without a cache, the bundled index (bundle_path)
+        seeds it: only documents whose text differs from the bundled one are embedded.
+        progress(done, total) is called before the first and after every embedding call.
         """
         document_prefix, query_prefix = prefixes_for(model)
         cached: dict = {}
         if cache_path and cache_path.exists():
-            data = json.loads(cache_path.read_text(encoding="utf-8"))
-            if data.get("model") == model:
-                cached = data.get("items", {})
+            cached = _read_items(cache_path, model)
+        seeded = False
+        if not cached and bundle_path and bundle_path.exists():
+            cached = _read_items(bundle_path, model)
+            seeded = bool(cached)
+            log.info("Search index: %d vectors from the bundled index %s", len(cached), bundle_path.name)
 
         items = {
             doc: cached[doc]
@@ -135,15 +161,22 @@ class TechniqueIndex:
         }
         missing = [doc for doc in texts if doc not in items]
         log.info("Search index: %d documents from the cache, %d to embed", len(items), len(missing))
+        if seeded and not missing and cache_path:
+            _save(cache_path, model, cached)  # later starts read the plain cache
         started = time.perf_counter()
+        if progress:
+            progress(0, len(missing))
         for start in range(0, len(missing), BUILD_CHUNK):
             chunk = missing[start : start + BUILD_CHUNK]
-            documents = [document_prefix + texts[doc] for doc in chunk]
-            for doc, document, vector in zip(chunk, documents, client.embed(documents), strict=True):
-                items[doc] = cached[doc] = {"hash": _digest(document), "vector": vector}
+            for batch_start in range(0, len(chunk), EMBED_BATCH):
+                batch = chunk[batch_start : batch_start + EMBED_BATCH]
+                documents = [document_prefix + texts[doc] for doc in batch]
+                for doc, document, vector in zip(batch, documents, client.embed(documents), strict=True):
+                    items[doc] = cached[doc] = {"hash": _digest(document), "vector": vector}
+                if progress:
+                    progress(start + batch_start + len(batch), len(missing))
             if cache_path:
-                cache_path.parent.mkdir(parents=True, exist_ok=True)
-                cache_path.write_text(json.dumps({"model": model, "items": cached}), encoding="utf-8")
+                _save(cache_path, model, cached)
             log.info(
                 "Search index: embedded %d/%d documents (%.0f s so far)",
                 min(start + BUILD_CHUNK, len(missing)),

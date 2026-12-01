@@ -149,5 +149,5 @@ run("npm", ["install"], FRONTEND);
 console.log(`
 Setup finished. Start the application from the frontend/ folder:
   npm run start      -> http://127.0.0.1:5173
-On the first start the backend computes the search embeddings (about 30-45 minutes on a CPU);
+On the first start the backend computes the search embeddings (about 1 hour on a CPU);
 later starts are fast.`);
