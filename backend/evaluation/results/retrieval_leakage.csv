@@ -1,0 +1,13 @@
+set,url_exclusion,affected_cases,cases,hit@1,hit@5,recall@15,family_recall@15
+en,False,21,745,0.2067,0.4604,0.6658,0.749
+en,True,21,745,0.2067,0.4604,0.6658,0.749
+en_affected,False,21,21,0.1905,0.5714,0.619,0.6667
+en_affected,True,21,21,0.1905,0.5714,0.619,0.6667
+hu,False,1,60,0.2333,0.4667,0.5167,0.65
+hu,True,1,60,0.2333,0.4667,0.5167,0.65
+hu_affected,False,1,1,1.0,1.0,1.0,1.0
+hu_affected,True,1,1,1.0,1.0,1.0,1.0
+hu-vague,False,1,32,0.25,0.3438,0.625,0.7188
+hu-vague,True,1,32,0.25,0.3438,0.625,0.7188
+hu-vague_affected,False,1,1,0.0,0.0,1.0,1.0
+hu-vague_affected,True,1,1,0.0,0.0,1.0,1.0

@@ -14,11 +14,11 @@ Ebben a fejezetben ismertetem a MITRE ATT\&CK (\ref{sec:data:attack}.~szakasz) �
 \label{sec:data:attack}
 
 A rendszerem az ATT\&CK Enterprise mátrixának v20.0 kiadását használja (\ref{sec:lit:attack}.~szakasz)~\cite{mitre2026attackstix}. 
-A felhasznált objektumtípusait és a szerepüket \az{\ref{tab:data:attack:objects}}.~táblázat írja le. 
+A felhasznált objektumtípusokat és a szerepüket \az{\ref{tab:data:attack:objects}}.~táblázat írja le. 
 
 \begin{table}[htbp]
 	\centering
-	\caption{Az ATT\&CK v20.0 felhasznált objektumtípusai és szerepük a rendszerben (a visszavont és elavult objektumok kiszűrése után)}
+	\caption{Az ATT\&CK v20.0 felhasznált objektumtípusok és szerepük a rendszerben (a visszavont és elavult objektumok kiszűrése után)}
 	\label{tab:data:attack:objects}
 	\small
 	\begin{tabular}{|>{\raggedright\arraybackslash}p{2.1cm}|r|>{\raggedright\arraybackslash}p{4.1cm}|>{\raggedright\arraybackslash}p{3.7cm}|}
@@ -56,16 +56,18 @@ mindkét vége megmaradt az előző lépés után, különben az élnek nem lét
 A szűrés a megszűnt elemeket kezeli, viszont a hiányzó elemeket nem tudja pótolni.
 Az ATT\&CK adatait terheli a jelentési torzítás 
 (\emph{reporting bias}), vagyis csak az kerül bele, 
-amiről nyilvános jelentés szól~\cite{turner2025tie}. Emiatt a profilok hiányosak 
-lehetnek: például hétköznapi, említésre érdemtelennek tartott, de gyakori 
+amiről nyilvános jelentés készült~\cite{turner2025tie}. Ezen okból a profilok hiányosak 
+lehetnek, például hétköznapi, említésre érdemtelennek tartott, de gyakori 
 technikák kimaradhatnak. 
 
 \section{A MITRE CTID Attack Flow-korpusz}
 \label{sec:data:flow}
 
-Az Attack Flow-korpuszt (\ref{sec:lit:attackflow}.~szakasz) egy konkrét commit szerint rögzítettem, hogy a rendszerem 
-mindig ugyanazokat a flow-kat használja, a mérések reprodukálhatósága 
-érdekében. Összesen 41 flow-ból áll, a rendszerem ebből 38-at használ, a maradék három nem hozzá tartozik. 
+Az Attack Flow-korpuszt (\ref{sec:lit:attackflow}.~szakasz) egy konkrét commit szerint rögzítettem, hogy 
+a mérések reprodukálhatósága érdekében a rendszerem 
+mindig ugyanazokat a flow-kat használja. Összesen 41 flow-ból áll, a rendszerem ebből 38-at használ, 
+a maradék háromból az egyik flow csak egy bemutató diagram, kettő pedig a MITRE ATLAS technikáit használja, 
+amelyek MI-rendszerek elleni támadások, és nem ATT\&CK-technikák. 
 A korpusz főbb jellemzőit \az{\ref{tab:data:flow:corpus}}.~táblázat foglalja össze.
 
 
@@ -104,21 +106,20 @@ lépései, ezért fontosak a gráfban, viszont csak frissített azonosítóval
 
 A betöltő minden akcióból elindul a nyilak mentén, és csak a további akciókat veszi 
 figyelembe, kihagyja a közöttük lévő eszközöket és operátorokat.
-Ezáltal létrejön egy irányított gráf a technikákból. Ebből a 
-betöltő topologikus rendezéssel (Kahn-algoritmus) állít elő lineáris 
-sorrendet~\cite{kahn1962topological}. 
-
-Az eredmény egy lépéssorrend lesz, a flow-ban szereplő incidensben 
+Ezáltal létrejön egy irányított gráf a technikákból, amiből a 
+betöltő topologikus rendezéssel (Kahn-algoritmus) lineáris 
+sorrendet állít elő~\cite{kahn1962topological}. Egy elágazó gráf esetén több helyes sorrend is létezhet, 
+ekkor a betöltő a diagram elrendezése alapján dönt, a legfelső, azonos magasság esetén pedig a baloldalivel folytatja, 
+mivel a flow diagramokat fentről lefelé szokás olvasni, illetve végső esetben az azonosító dönt. Egy kör 
+esetén a legkevesebb bejövő nyilú akció következik. 
+Az eredmény egy lépéssorrend lesz: a flow-ban szereplő incidensben 
 használt technikák végrehajtási sorrendben. Ez a sorrend szükséges a kiértékeléshez és 
 a sorrend-modell tanításához. 
 Az így betöltött adatok szerkezetét \az{\ref{sec:data:model}}.~szakasz mutatja be.
 
-A korpusz korlátai, hogy kicsi, kevés incidensből áll, illetve hogy kiválasztási-torzításban szenved, 
-azaz \todo{korlátok helppp}
-
 \section{A gráf-adatmodell}
 \label{sec:data:model}
-\todo{mitől tulajdonsággráf}
+
 A Neo4j egy tulajdonsággráf-modellt (\emph{property graph}) használó adatbázis, az adatok csomópontokból és 
 irányított élekből állnak~\cite{neo4j2026}. Mindkettőnek lehet címkéje (típusa, pl. \texttt{Technique}) és tulajdonsága 
 (kulcs-érték pár, pl. \texttt{name}: \enquote{Kerberoasting})~\cite{angles2018propertygraph}.  
@@ -126,14 +127,14 @@ A gráf sémáját \az{\ref{fig:data:model}}. ábra mutatja.
 
 \input{images/grafsema.tex}
 A gráf létrehozása során a csomópontok azonosítójának az ATT\&CK azonosítót 
-választottam a STIX-azonosító helyett, mivel a riasztások is erre hivatkoznak. Továbbá az altechnikákat 
+választottam a STIX-azonosító helyett, mivel a riasztások is erre hivatkoznak, továbbá az altechnikákat 
 is technika-csomópontként tároltam el, egy tulajdonsággal jelezve típusukat, és egy \emph{SUBTECHNIQUE\_OF} 
 éllel hozzákötve a szülő technikájához. 
 
 \section{A mintatár kialakítása}
 \label{sec:data:patterns}
 
-\Az{\ref{sec:data:model}}. szakaszban leírt gráf az összes adatot tartalmazza, a mintatár pedig 
+\Az{\ref{sec:data:model}}.~szakaszban leírt gráf az összes adatot tartalmazza, a mintatár pedig 
 a gráfból egy származtatott nézet, és csak a rangsoroláshoz szükséges adatokat, a csoportok és a 
 kampányok technikahalmazait tartalmazza. 
 
@@ -143,11 +144,11 @@ jobban hasonlítanak egy incidensre, viszont ezekből kevés van.
 Mindkét típus bekerül a mintatárba, egymástól független mintaként, a csoportok 
 adják a mennyiséget, a kampányok a pontosságot.
 
-Ha egy támadás során egy csoport egy szoftvert használt, pl. a Mimikatzot, akkor 
-a jelentések nem mindig tartalmazzák, hogy 
-milyen technikákat hajtott végre vele. Ezért ha egy csoport vagy kampány használ egy szoftvert, 
+Ha egy támadás során egy csoport egy szoftver módosított verzióját használja, akkor nem minden esetben 
+egyértelmű, hogy miként módosította, és hogy milyen technikákat hajtott végre vele. Ezért ha egy 
+csoport vagy kampány használ egy szoftvert, 
 akkor annak a technikái 0,25-ös súllyal bekerülnek a profiljába, míg a saját technikái 1-es súllyal 
-(a súlyt mérés alapján választottam, \az{\ref{sec:res:hybrid}}.~szakasz).
+(a súlyt mérés alapján választottam, ld. \az{\ref{sec:res:hybrid}}.~szakasz).
 A szoftveres dúsítás után egy minta medián 19 technikája mellé medián 34,5 technika
 kerül be, és a 230 mintából 208 mintát érint. 
 
@@ -164,12 +165,12 @@ míg van néhány minta, amely 100-nál is több technikát tartalmaz.
 A technikák felismerésében nehézséget okoz, hogy az elemző leírása más stílusú, mint egy ATT\&CK-leírás. 
 Az elemző a konkrét történéseket, tapasztalatokat írja le, míg az ATT\&CK egy absztrakt definíciót ad meg. 
 Emiatt néha gondot jelent megtalálni a párját csak a szöveg alapján. A technikafelismerés egy 
-keresési-indexben keres, 
-ahol egy technikához tartozik egy leírás, illetve eljárás-példák (\emph{procedure examples}) is. 
+keresési indexben keres, 
+ahol egy technikához tartozik egy leírás, illetve eljáráspéldák (\emph{procedure examples}) is. 
 
-Az eljárás-példák (\ref{sec:lit:attack}.~szakasz) azért segítenek, mert hasonlítanak egy incidensjelentésre, 
+Az eljáráspéldák (\ref{sec:lit:attack}.~szakasz) azért segítenek, mert hasonlítanak egy incidensjelentésre, 
 és közelebb állnak az elemző által megadott szöveghez, mint az absztrakt definíció.
-Technikánként legfeljebb 5 példa kerül be, és elsőbbséget élveznek a csoportok és kampányok példái a szoftverekéhez képest, 
+Technikánként legfeljebb öt példa kerül be, és elsőbbséget élveznek a csoportok és kampányok példái a szoftverekéhez képest, 
 mivel ezek tényleges támadói viselkedést írnak le, nem egy eszköz képességét.
 Az ATT\&CK-ban kb. 17\,000 ilyen leírás van, ebből 2465 kerül az indexbe, ezek 618 technikához tartoznak. 
 Az index 3171 dokumentumot tartalmaz (706 leírás és 2465 példa). 

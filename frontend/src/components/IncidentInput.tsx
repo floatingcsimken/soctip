@@ -160,7 +160,7 @@ export function IncidentInput({ tactics, onExtracted, onModelChange, onInputChan
         {running && usesModel && (
           <span className="muted small">
             Extracting… {elapsed} s
-            {cloud ? ' (cloud model, usually 10–20 s)' : ' (local model, usually 30–70 s)'}
+            {cloud ? ' (cloud model, typically 9–19 s)' : ' (local model, typically about 67 s on a CPU)'}
           </span>
         )}
         {!running && stopped !== null && (

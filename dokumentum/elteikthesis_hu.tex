@@ -40,6 +40,8 @@ adathalmazokon} % title
 \usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
+% Lebegő elemek (táblázatok, ábrák) nem csúszhatnak át a következő szakaszba
+\usepackage[section]{placeins}
 
 \addbibresource{elteikthesis.bib}
 
@@ -116,11 +118,37 @@ adathalmazokon} % title
 \listofalgorithms
 \cleardoublepage
 
-% List of codes (optional) - useful over 3-5 code samples
+% Rövidítésjegyzék
+\chapter*{Rövidítésjegyzék}
 \phantomsection
-\addcontentsline{toc}{chapter}{\lstcodelabel}
-\lstlistoflistings
+\addcontentsline{toc}{chapter}{Rövidítésjegyzék}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.78\textwidth}@{}}
+	ADR & Architecture Decision Record, architekturális döntési jegyzőkönyv \\
+	ATT\&CK & Adversarial Tactics, Techniques, and Common Knowledge (MITRE) \\
+	CI & konfidencia-intervallum \\
+	CTI & Cyber Threat Intelligence, kiberfenyegetési hírszerzés \\
+	ECE & Expected Calibration Error, várható kalibrációs hiba \\
+	IDF & Inverse Document Frequency, inverz dokumentumgyakoriság \\
+	IoC & Indicator of Compromise, kompromittáltsági mutató \\
+	kNN & $k$ legközelebbi szomszéd \\
+	LLM & Large Language Model, nagy nyelvi modell \\
+	LOO & leave-one-out, egy-kihagyásos kiértékelés \\
+	MRR & Mean Reciprocal Rank, átlagos reciprok rang \\
+	P@10, R@10 & precision@10, recall@10: a rangsor első 10 elemének pontossága, illetve lefedése \\
+	nP@10 & a nem triviális (a 20 leggyakoribb közé nem tartozó) helyes találatok aránya az első 10 elemben \\
+	RAG & Retrieval-Augmented Generation, kereséssel kiegészített szöveggenerálás \\
+	SOC & Security Operations Center, biztonsági műveleti központ \\
+	TTP & Tactics, Techniques, and Procedures, taktikák, technikák és eljárások \\
+	WMF & Weighted Matrix Factorization, súlyozott mátrixfaktorizáció \\
+\end{tabular}
 \cleardoublepage
+
+% List of codes (optional) - useful over 3-5 code samples
+% (nincs kódrészlet a dolgozatban, ezért kimarad)
+%\phantomsection
+%\addcontentsline{toc}{chapter}{\lstcodelabel}
+%\lstlistoflistings
+%\cleardoublepage
 
 % List of symbols (optional)
 %\printnomenclature

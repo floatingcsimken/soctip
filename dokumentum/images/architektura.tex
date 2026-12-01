@@ -29,7 +29,7 @@
 		{\textbf{1. Technikafelismerés}\\[1pt]
 		 {\footnotesize nyelv felismerése $\rightarrow$ felbontás lépésekre $\rightarrow$
 		 keresés $\rightarrow$ kiválasztás}\\[1pt]
-		 {\archsub lokálisan kb.\ 30--70 s, leállítható}};
+		 {\archsub lokálisan medián 67 s, leállítható}};
 	\node[comp, anchor=north west] (ana) at ([xshift=0.3cm, yshift=-1.1cm]api.south)
 		{\textbf{2. Elemzés}\\[1pt]
 		 {\footnotesize rangsor (hasonlóság, együttes előfordulás, sorrend-modell) $\rightarrow$
@@ -74,10 +74,6 @@
 	\draw[once] (attack.east) -- (attack.east -| ing.west);
 	\draw[once] (af.east) -- (af.east -| ing.west);
 	\end{tikzpicture}
-	\caption{A rendszer felépítése. A folytonos nyilak egy elemzés útját mutatják: a felismert
-		technikák (1.) bekerülnek a felület listájába, és az elemzés (2.) ezeken azonnal lefut;
-		ha az elemző a listát módosítja, az elemzés magától újrafut. A szaggatott nyilak egyszeri lépések: az adatok betöltése a Neo4j-be, és a memóriabeli
-		adatok felépítése a szerver indításakor. A nyelvi modell alapértelmezésben lokálisan fut, az
-		elemző felhős modellt is választhat; a keresés mindig lokális.}
+	\caption{A rendszer felépítése.}
 	\label{fig:plan:architecture}
 \end{figure}

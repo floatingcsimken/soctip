@@ -1,0 +1,24 @@
+flows: 41, with source URLs: 40, with an overlapping procedure example: 10
+  black-basta-ransomware: 1 examples, e.g. ['T1688#S1070']
+  cobalt-kitty-campaign: 4 examples, e.g. ['T1003#G0050', 'T1071.003#G0050', 'T1137#G0050', 'T1552.002#G0050']
+  fin13-case-1: 2 examples, e.g. ['T1556#G1016', 'T1590.004#G1016']
+  fin13-case-2: 2 examples, e.g. ['T1556#G1016', 'T1590.004#G1016']
+  ivanti-vulnerabilities: 13 examples, e.g. ['T1003.001#C0029', 'T1003.003#C0029', 'T1021.001#C0029', 'T1021.002#C0029']
+  notpetya: 15 examples, e.g. ['T1195.002#G0034', 'T1199#G0034', 'T1491.002#G0034', 'T1499#G0034']
+  ragnar-locker: 1 examples, e.g. ['T1564.006#S0481']
+  revil: 1 examples, e.g. ['T1566#G0115']
+  shamoon: 1 examples, e.g. ['T1134.001#S0140']
+  toolshell-vulnerability-in-sharepoint: 6 examples, e.g. ['T1119#C0058', 'T1486#C0058', 'T1552.001#C0058', 'T1595.002#C0058']
+{'set': 'en', 'url_exclusion': False, 'affected_cases': 21, 'cases': 745, 'hit@1': 0.20671140939597316, 'hit@5': 0.4604026845637584, 'recall@15': 0.6657718120805369, 'family_recall@15': 0.748993288590604}
+{'set': 'en', 'url_exclusion': True, 'affected_cases': 21, 'cases': 745, 'hit@1': 0.20671140939597316, 'hit@5': 0.4604026845637584, 'recall@15': 0.6657718120805369, 'family_recall@15': 0.748993288590604}
+{'set': 'en_affected', 'url_exclusion': False, 'affected_cases': 21, 'cases': 21, 'hit@1': 0.19047619047619047, 'hit@5': 0.5714285714285714, 'recall@15': 0.6190476190476191, 'family_recall@15': 0.6666666666666666}
+{'set': 'en_affected', 'url_exclusion': True, 'affected_cases': 21, 'cases': 21, 'hit@1': 0.19047619047619047, 'hit@5': 0.5714285714285714, 'recall@15': 0.6190476190476191, 'family_recall@15': 0.6666666666666666}
+{'set': 'hu', 'url_exclusion': False, 'affected_cases': 1, 'cases': 60, 'hit@1': 0.23333333333333334, 'hit@5': 0.4666666666666667, 'recall@15': 0.5166666666666667, 'family_recall@15': 0.65}
+{'set': 'hu', 'url_exclusion': True, 'affected_cases': 1, 'cases': 60, 'hit@1': 0.23333333333333334, 'hit@5': 0.4666666666666667, 'recall@15': 0.5166666666666667, 'family_recall@15': 0.65}
+{'set': 'hu_affected', 'url_exclusion': False, 'affected_cases': 1, 'cases': 1, 'hit@1': 1.0, 'hit@5': 1.0, 'recall@15': 1.0, 'family_recall@15': 1.0}
+{'set': 'hu_affected', 'url_exclusion': True, 'affected_cases': 1, 'cases': 1, 'hit@1': 1.0, 'hit@5': 1.0, 'recall@15': 1.0, 'family_recall@15': 1.0}
+{'set': 'hu-vague', 'url_exclusion': False, 'affected_cases': 1, 'cases': 32, 'hit@1': 0.25, 'hit@5': 0.34375, 'recall@15': 0.625, 'family_recall@15': 0.71875}
+{'set': 'hu-vague', 'url_exclusion': True, 'affected_cases': 1, 'cases': 32, 'hit@1': 0.25, 'hit@5': 0.34375, 'recall@15': 0.625, 'family_recall@15': 0.71875}
+{'set': 'hu-vague_affected', 'url_exclusion': False, 'affected_cases': 1, 'cases': 1, 'hit@1': 0.0, 'hit@5': 0.0, 'recall@15': 1.0, 'family_recall@15': 1.0}
+{'set': 'hu-vague_affected', 'url_exclusion': True, 'affected_cases': 1, 'cases': 1, 'hit@1': 0.0, 'hit@5': 0.0, 'recall@15': 1.0, 'family_recall@15': 1.0}
+share of examples with a cited URL: 1.00

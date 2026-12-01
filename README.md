@@ -30,7 +30,18 @@ felhős nyelvi modell csak felismerésenként, kifejezett választással (lásd 
 
 ## Telepítés
 
-Szükséges: Docker, Python 3.11+, Node.js 20+, [Ollama](https://ollama.com).
+Szükséges: Docker, Python 3.11+, Node.js 20+, [Ollama](https://ollama.com); a Docker és az
+Ollama fusson.
+
+Egy paranccsal (frontend/ mappából), utána jöhet az `npm run start`:
+
+```powershell
+npm run setup                 # .env, Neo4j, backend venv + csomagok, adatimport, modellek, npm install
+npm run setup -- --reimport   # az adatokat akkor is újra betölti, ha már bent vannak
+```
+
+A szkript ([frontend/scripts/setup.mjs](frontend/scripts/setup.mjs)) újrafuttatható: a kész
+lépéseket kihagyja. Ugyanez kézzel:
 
 ```powershell
 # 1. Neo4j
@@ -61,7 +72,7 @@ Az első indításkor a backend kiszámolja a technika-leírások és eljárás-
 Az Ollamának futnia kell. Minden egyben, egy terminálban (frontend/ mappából):
 
 ```powershell
-npm install        # egyszer
+npm install        # egyszer (az npm run setup ezt is elvégzi)
 npm run start      # Neo4j + backend + felület: http://127.0.0.1:5173
 ```
 
@@ -105,7 +116,7 @@ npm test
    technika-profiljai), az Attack Flow-incidenseket, a mitigációkat és a technikák leírásait,
    felépíti a keresési indexet, majd bezárja a kapcsolatot. Kérés közben az adatbázist nem éri el,
    minden számítás memóriában fut ([ADR 0004](docs/adr/0004-memoriabeli-szamitas.md)).
-2. **Technikafelismerés** (`/api/extract/stream`, 30–70 s). A riasztás ATT&CK-tagjei modell
+2. **Technikafelismerés** (`/api/extract/stream`, lokálisan CPU-n medián 67 s). A riasztás ATT&CK-tagjei modell
    nélkül, teljes bizonyossággal kerülnek be. A szabad szöveget a nyelvi modell legfeljebb 5
    egyszerű angol lépésre bontja (magyarnál előbb fordít), lépésenként szemantikus keresés fut a
    technikaleírások és az eljárás-példák között, a 15 jelöltből pedig a modell választ, és a
@@ -173,7 +184,7 @@ melyik kísérlet melyik commiton és paranccsal reprodukálható, a [meresek.md
 
 - Windowson mindenhol `127.0.0.1`-et használunk: a `localhost` először IPv6-on próbálkozik, ami
   kérésenként ~2 s késést okoz.
-- A helyi modell lassú (egy technika-felismerés 30–70 s, részben CPU-n; felhős modellel 10–20 s),
+- A helyi modell lassú (egy technika-felismerés CPU-n medián 67 s; felhős modellel 9–19 s),
   ezért a felület lépésenként mutatja, hol tart (`/api/extract/stream`), és a Leállítás gomb a
   modellhívást is megszakítja; az elemzés ~60 ms. A riasztás ATT&CK-tagjeiből
   (pl. `attack.t1558.003`) a technikák modell nélkül, azonnal bekerülnek.

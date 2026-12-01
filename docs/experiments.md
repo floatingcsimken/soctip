@@ -239,7 +239,10 @@ OceanLotus = APT32). A szimulált módokban a tesztelt csoporthoz attribuált in
 
 **Bizonytalanság:** páros bootstrap (10 000 újramintavétel az incidenseken), 95% CI a
 popularitáshoz képesti különbségre. **γ kiválasztása:** beágyazott leave-one-out (minden
-incidensnél csak a többi 37 alapján) – mind a 38 esetben ugyanaz a γ adódott, a választás stabil.
+incidensnél csak a többi 37 alapján) – mértékenként mind a 38 esetben ugyanaz a γ adódott, a választás stabil:
+P@10 szerint γ = 0,9, MRR szerint γ = 0,75 (`hybrid_sequence_nested` sor a
+`ranking_flow_sequence_ci.csv`-ben). A két mérték mást választ, és a γ = 0,5 / 0,75 / 0,9
+intervallumai átfedik egymást, tehát a legjobb γ 38 incidensen nem határozható meg megbízhatóan.
 
 `flow` mód, 100%-os mintatár, különbség a dúsított popularitáshoz képest:
 
@@ -253,6 +256,7 @@ incidensnél csak a többi 37 alapján) – mind a 38 esetben ugyanaz a γ adód
 | Hibrid + sorrend, γ = 0,75 | 0,179 | +0,071 [+0,042; +0,100] | 0,500 | +0,092 [+0,034; +0,161] |
 | Hibrid + sorrend, γ = 0,9 | 0,184 | +0,076 [+0,037; +0,116] | 0,469 | +0,060 [−0,024; +0,151] |
 | Csak sorrend, γ = 1 | 0,168 | +0,061 [+0,018; +0,100] | 0,428 | +0,019 [−0,084; +0,125] |
+| Hibrid + sorrend, beágyazott γ-választás | 0,184 | +0,076 [+0,037; +0,116] | 0,500 | +0,092 [+0,034; +0,161] |
 
 Szimulált módok (held-out seedek, 3 futás):
 
@@ -268,6 +272,9 @@ Szimulált módok (held-out seedek, 3 futás):
 - **Valós incidenseken a sorrend nélküli modellek egyike sem bizonyíthatóan jobb a
   popularitásnál** (minden CI tartalmazza a 0-t). A sorrend-modellel a javulás már 95%-os
   biztonsággal kimutatható: γ = 0,5-nél P@10 relatíve +49%, MRR +15%.
+- **Robusztus a γ-ra:** P@10-ben minden γ ∈ [0,25; 1] CI-ja 0 fölött van; MRR-ben a 0,5-é és a
+  0,75-é. A beágyazott γ-választással (a γ-t sosem a tesztelt incidensen választva) a javulás
+  szintén kimutatható, tehát nem a tesztadaton történt paraméterválasztás eredménye.
 - **Fő eredmény:** egy kicsi (38 incidens), de sorrendet tartalmazó adathalmaz mérhetően
   többet ad a „mi jön ezután?” kérdéshez, mint a nagy, de sorrend nélküli ATT&CK.
 - A tisztán sorrend-alapú modell (γ = 1) rosszabb a kevertnél: a két információforrás kiegészíti
@@ -276,9 +283,27 @@ Szimulált módok (held-out seedek, 3 futás):
   rejtett technikák a támadás korábbi részéből is jöhetnek, a modell pedig a *későbbi* lépéseket
   becsüli.
 
-**Döntés:** γ = 0,5 az alapérték (valós incidenseken kimutatható javulás, `early` módban a
-legjobb; a γ = 0,75 a valós incidenseken kissé jobb, de 38 incidensre nem optimalizálunk, és
-`early` módban már ront).
+**Kiegészítés (2026-11-29) – a KK2 fordított iránya:** mennyit ad a mintatár az Attack Flow-hoz?
+Valós incidenseken P@10-ben keveset: a csak sorrend-modell (γ = 1) P@10-e 0,168, a γ = 0,5-é 0,161
+(a különbség kicsi, az intervallumok nagyrészt átfedik egymást). Az ATT&CK-rész előnye az MRR-ben
+látszik (0,472 vs. 0,428; a γ = 1 MRR-intervalluma tartalmazza a 0-t), és a γ = 0,75 / 0,9 keverék
+P@10-ben is a γ = 1 fölött van (0,179 / 0,184). Szimulált módokban a csak sorrend-modell a
+popularitás alá esik (held-out seedek, 3 futás, `--tag sequence_gamma1`; a többi sor egyezik a
+fenti táblázattal):
+
+| γ | P@10 / MRR `early` | P@10 / MRR `random` |
+|---|---|---|
+| 1 (csak sorrend) | 0,311 / 0,654 | 0,257 / 0,591 |
+
+Óvatosan: a szimulált esetek a mintatár profiljaiból készülnek, ezért ez a mérés az ATT&CK-résznek
+kedvez. Következtetés: a két rész kiegészíti egymást – a sorrend-modell a valós folytatást, a
+mintatár a rangsor elejét (MRR) és a sorrendtől független (kimaradt) technikákat becsli jobban.
+
+**Döntés:** γ = 0,5 az alapérték. Valós incidenseken mindkét mértékben csak a 0,5 és a 0,75 ad
+kimutatható javulást; a kettő közül a `random` mód dönt, mert nem épül a taktikasorrendre, és a
+kimaradt lépések feladatát közelíti: ott a 0,5 a popularitás fölött marad (P@10 0,396 vs. 0,376),
+a 0,75 alá esik (0,329). (Korábban az indok az `early` mód volt; elvetve, mert az `early` mód a
+taktikasorrendre épül, amely a 6. kísérlet szerint csak durva irányt ad.)
 
 **Továbbfejlesztési lehetőség:** a „valószínűleg megtörtént, de nem látott” listához fordított
 irányú modell (`P_before`), így mindkét lista a neki megfelelő irányt használná.
@@ -383,6 +408,89 @@ azonosak), a mérés tehát reprodukálható.
   kampányprofilok 90%-a.
 
 **Döntés:** nincs változás; a mérés a KK2 megválaszolásához kellett. Ábra: `dokumentum/images/meret.tex`.
+
+## 12. kísérlet – A sorrend-modell és a kimenetek ellenőrzése (konzulensi kérdések, 2026-11-30)
+
+Szkript: [sequence_checks.py](../backend/evaluation/sequence_checks.py), `flow` mód, a 8. kísérlet
+szivárgáskezelésével. Az alábbi „after” sorok pontosan visszaadják a 8. kísérlet számait.
+
+**a) „Valamikor később” vs. elsőrendű Markov-lánc.** A Markov-változat ugyanaz a háromszintű
+visszalépés, de csak a flow-gráf közvetlen éleit számolja (`markov`). Különbség a dúsított
+popularitáshoz, 95% CI (`sequence_markov.csv`):
+
+| γ | after P@10 | after ΔP@10 | Markov P@10 | Markov ΔP@10 | after MRR | Markov MRR |
+|---|---|---|---|---|---|---|
+| 0,5 | 0,161 | +0,053 [+0,029; +0,076] | 0,126 | +0,018 [−0,008; +0,047] | 0,472 | 0,431 |
+| 0,75 | 0,179 | +0,071 [+0,042; +0,100] | 0,132 | +0,024 [−0,003; +0,050] | 0,500 | 0,440 |
+| 1 | 0,168 | +0,061 [+0,018; +0,100] | 0,103 | −0,005 [−0,053; +0,037] | 0,428 | 0,287 |
+| beágyazott γ | 0,184 | +0,076 [+0,037; +0,116] | 0,153 | +0,045 [+0,013; +0,076] | 0,500 | 0,440 |
+
+Közvetlen páros különbség (after − Markov): γ = 0,5-nél P@10 +0,034 [+0,011; +0,058], MRR +0,041
+[−0,017; +0,095]; γ = 1-nél P@10 +0,066 [+0,029; +0,105], MRR +0,141 [+0,037; +0,241].
+**Megfigyelés:** a „valamikor később” számolás P@10-ben kimutathatóan jobb a közvetlen átmeneteknél;
+a Markov-lánc γ = 0,5-nél nem is bizonyíthatóan jobb a popularitásnál.
+
+**b) Kalibráció.** Minden jelölt (P, része-e a rejtett folytatásnak) párja, `calibration_flow.csv`:
+
+| P sáv | hibrid + sorrend (γ = 0,5): átlagos P | találati arány | n |
+|---|---|---|---|
+| [0; 0,02) | 0,006 | 0,003 | 11 407 |
+| [0,02; 0,05) | 0,033 | 0,011 | 4 633 |
+| [0,05; 0,1) | 0,071 | 0,020 | 3 156 |
+| [0,1; 0,2) | 0,140 | 0,044 | 2 104 |
+| [0,2; 0,3) | 0,244 | 0,105 | 755 |
+| [0,3; 0,5) | 0,349 | 0,137 | 343 |
+| [0,5; 1] | 0,549 | 0,348 | 23 |
+
+ECE 0,030 (hibrid: 0,057); top 10: átlagos P 0,355, valódi találati arány (P@10) 0,161.
+**Megfigyelés:** a sorrend monoton (nagyobb P → több találat), de az értékek 2–3-szorosan
+túlbecsülnek. (Az Attack Flow-incidensek hiányosak, ezért a valódi arány kissé alulbecsült, de ez
+nem magyarázza a 2–3-szoros eltérést.) **Döntés:** a P(t) rangsorpontszám, nem kalibrált
+valószínűség; a coverage(m) „várhatóan blokkolt lépések száma” olvasata ennek megfelelően
+gyengítendő.
+
+**c) Következő / kimaradt szétválasztás.** Az incidens *középső* 30%-a a megfigyelt rész; ami előtte
+volt, valóban kimaradt, ami utána, valóban következő (mindkét oldalon előforduló technika kimarad).
+γ = 0,5, `phase_flow.csv`:
+
+| | technikák | pontosság | többségi alapvonal | „következő” címke pontossága | „kimaradt” címke pontossága |
+|---|---|---|---|---|---|
+| az incidens minden jelöltje | 363 | 0,60 | 0,50 | 0,81 (47/58) | 0,56 (172/305) |
+| csak a top 10 találatai | 58 | 0,47 | 0,55 | 0,54 (7/13) | 0,44 (20/45) |
+
+**Megfigyelés:** az összes jelöltön a „következő” címke ritkán téved, de a valóban későbbi technikák háromnegyede (133/180)
+„kimaradt” címkét kap, mert a megfigyelt középső rész már késői taktikákat is tartalmaz. A top 10-en
+(58 eset) a szétválasztás nem jobb a többségi tippnél. A taktikasorrend tehát csak durva irányt ad (vö. 6.
+kísérlet). Továbbfejlesztés: a címkét a sorrend-modell irányából (`P_after` vs. `P_before`) képezni.
+
+**d) Statisztikák.** A 38 incidensből 21-ben 10-nél kevesebb a rejtett technika, ezért a P@10
+felülről korlátos; a `flow` mód R@10 plafonja (max R@10) 0,886. R@10: popularitás 0,105, hibrid
+0,130, hibrid + sorrend (γ = 0,5) 0,170. Az ATT&CK 706 technikájából 477 (68%) nem szerepel az Attack
+Flow-ban; ezek közül 186-nak a családja sem – ezeknél a sorrend-modell becslése a taktikaszintből jön.
+
+## 13. kísérlet – A TIE módszere a mintatáron (2026-11-30)
+
+A TIE implicit visszajelzéses mátrixfaktorizációja (WMF, Hu–Koren–Volinsky 2008), a mintatáron
+tanítva (profilok × technikák, dúsított súlyokkal), az új incidens „fold-in” vektorával
+([wmf_baseline.py](../backend/evaluation/wmf_baseline.py)). A TIE saját, 6236 jelentésen tanított
+modellje nem mérhető szivárgás nélkül, mert a jelentések a tesztelt incidenseket is leírják.
+`flow` mód, a hiperparamétereket (faktorok száma k ∈ {2, 4, 8, 16}, α ∈ {3, 10, 40}, λ = 1) beágyazott
+leave-one-out választja (`wmf_flow.csv`, `wmf_flow.log`); a legjobb a rács belsejében van (k = 4).
+
+| Módszer | P@10 | ΔP@10 [95% CI] | MRR | ΔMRR [95% CI] |
+|---|---|---|---|---|
+| WMF (TIE módszere), beágyazott választás | 0,108 | −0,000 [−0,029; +0,029] | 0,232 | −0,177 [−0,313; −0,045] |
+| WMF, legjobb (k = 4, α = 3 / 10) | 0,116 | +0,008 [−0,016; +0,032] | 0,302 | −0,107 [−0,239; +0,019] |
+| Hibrid | 0,129 | +0,021 [−0,003; +0,047] | 0,374 | −0,035 [−0,100; +0,025] |
+| Hibrid + sorrend (γ = 0,5) | 0,161 | +0,053 [+0,029; +0,076] | 0,472 | +0,063 [+0,038; +0,092] |
+
+Páros különbség a WMF-hez (beágyazott): hibrid P@10 +0,021 [−0,011; +0,055], MRR +0,142
+[+0,035; +0,257]; hibrid + sorrend P@10 +0,053 [+0,021; +0,084], MRR +0,240 [+0,116; +0,365].
+
+**Megfigyelések:** 230 profilon a TIE módszere a popularitás szintjén marad, MRR-ben alatta; a
+hibrid MRR-ben, a hibrid + sorrend mindkét mértékben kimutathatóan jobb. Óvatosan: a TIE sokkal
+nagyobb adaton (6236 jelentés) készült, a WMF-nek több adat kell; ez a mérés a *módszert* veti össze
+ugyanazon a kis adaton, nem a TIE kész modelljét.
 
 ---
 
@@ -788,3 +896,68 @@ első választás helyes 8 vs. 7 (−1), p = 1,0.
 > ezért legfeljebb ebben a 4 esetben térne el. A szabályt nem hangoltuk rájuk (az a mérőkészletre
 > szabás lenne); a keresés ezekben is működik, mert a beágyazó modell többnyelvű (F4). A kiértékelő
 > szkript azóta esetenként kiírja, melyik úton ment az eset (`translated` oszlop).
+
+## F12. kísérlet – Közvetlen kérdezés: kell-e a keresés? (2026-11-20)
+
+**Kérdés:** a „keresd meg, aztán válassz” folyamat (felbontás → keresés → kiválasztás) azért kell,
+mert a nyelvi modell fejből nem tudja az ATT&CK-azonosítókat. Igaz-e ez, és a nagy felhős modelleknél
+is? **Mérés:** közvetlen kérdezés ([direct_extraction.py](../backend/evaluation/direct_extraction.py)):
+egy hívás, felbontás és keresés nélkül, a modell legfeljebb 5 azonosítót ad fejből. A JSON-séma csak
+az azonosító alakját köti meg, ezért a modell nem létező azonosítót is mondhat; ezeket a betöltött
+ATT&CK-kiadáshoz mérve eldobjuk és megszámoljuk (visszavont vagy soha nem létezett). Ugyanaz a 60
+angol és 60 magyar eset, három modell: `qwen3:4b` (lokális), Claude Sonnet 5.5, Gemini 3.8 Flash
+(OpenRouter). Összevetés a folyamattal, ugyanazzal a modellel; páros, egzakt McNemar (`compare_runs`).
+
+| Modell | Angol közvetlen | Angol folyamat | p | Magyar közvetlen | Magyar folyamat | p | Érvénytelen azonosító |
+|---|---|---|---|---|---|---|---|
+| `qwen3:4b`, lokális | 0/60 | **31/60** | < 0,001 | 0/60 | **26/60** | < 0,001 | 15/104 (14%) |
+| Claude Sonnet 5.5 | **45/60** | 37/60 | 0,039 | **43/60** | 34/60* | 0,012 | 6/252 (2,4%) |
+| Gemini 3.8 Flash | **41/60** | 33/60 | 0,057 | **39/60** | 33/60* | 0,15 | 3/183 (1,6%) |
+
+\* A felhős magyar folyamat az F10 futásából való (ugyanaz a 60 eset, korábbi időpont). A lokális
+magyar folyamat ebben a futásban 26/60 (az F7-es futásban 27/60; a különbség a CPU-s futás nem
+determinisztikus voltából ered, a p-értéket nem változtatja meg). Kimenetek: `results/extraction_full_f12_*.csv`,
+`results/logs/extraction_full_f12_*.log`.
+
+**Megfigyelések:**
+
+- A kis lokális modell fejből egyetlen esetet sem talál el, és a megnevezett azonosítók 14%-a nem
+  létezik vagy visszavont; neki a keresés feltétel.
+- A felhős modellek közvetlen kérdezéssel 6–9 esettel többet találnak el, mint a folyamattal. Négy
+  összevetésre korrigálva (Bonferroni, küszöb 0,0125) csak a Claude Sonnet magyar különbsége
+  szignifikáns. A folyamat felső korlátját a keresés szabja meg (látható arány kb. 0,67), a közvetlen
+  kérdezésnek ilyen korlátja nincs.
+- **Szivárgás:** a közvetlen kérdezésből nem zárható ki semmi; a felhős modellek láthatták a tanításuk
+  során az ATT&CK eljárás-példáit és az Attack Flow leírásait, ami ennek a változatnak kedvez.
+
+**Döntés:** az alkalmazás a felhős módban is a folyamatot használja (ADR 0005): mindig érvényes
+azonosítót ad, és az előnye szivárgásmentesen mérhető; a közvetlen kérdezés előnye a szivárgás miatt
+nem biztos.
+
+## F13. kísérlet – Szivárgás a keresőindexben; Wilson-intervallumok (2026-11-30)
+
+**a) Szivárgás.** Az indexbe kerülő ATT&CK-eljáráspéldák forrás-URL-jei vs. az Attack Flow-k
+forrásjelentései (a flow-objektum `external_references`-e; normalizált URL, séma/`www`/query nélkül)
+([retrieval_leakage.py](../backend/evaluation/retrieval_leakage.py), `retrieval_leakage.csv`, `.log`).
+
+- A 41 flow-ból 40-nek van forrás-URL-je; 10 flow-nál van olyan eljáráspélda, amely ugyanazt a
+  jelentést idézi. Ezek túlnyomó többsége a tesztelt incidens saját szereplőjéé (G0050, G1016,
+  C0029, G0034, G0115, C0058), amelyet a kiértékelés eddig is kizárt (`flow_leakage`).
+- Ami ezen felül átfed: 3 szoftveres példa (S1070 – Black Basta, S0481 – Ragnar Locker,
+  S0140 – Shamoon).
+- Az átfedő példák kizárásával a keresés eredménye **változatlan**: angol (745) R@15 0,666,
+  hit@5 0,460, hit@1 0,207; magyar (60) R@15 0,517; pontatlan (32) R@15 0,625 – mindkét változatban
+  ugyanennyi. Érintett eset (a helyes technikának van átfedő példája): angol 21, magyar 1, pontatlan 1.
+
+**Megfigyelés:** a szereplő szerinti kizárás a jelentés-szintű átfedést is lefedi; a recall@15-öt
+ez nem torzítja felfelé. **Korlát:** csak azonos URL-t ismer fel; ugyanaz a jelentés más címen
+(pl. PDF vs. blogbejegyzés) nem látszik, és csak a flow-szintű hivatkozásokat nézi.
+
+**b) Wilson-féle 95%-os intervallumok (F6, F10, 60 eset, pontos találat):** qwen3:4b 27/60 = 0,45
+[0,33; 0,58]; qwen3:8b 0,55 [0,42; 0,67]; Foundation-Sec-8B 0,58 [0,46; 0,70]; gemma3:4b 0,52
+[0,39; 0,64]; qwen2.5:7b 0,37 [0,26; 0,49]; Qwen3 30B 0,57 [0,44; 0,68]; Qwen3 235B 0,50
+[0,38; 0,62]; Claude Haiku 0,60 [0,47; 0,71]; Claude Sonnet 0,57 [0,44; 0,68]; Gemini Flash 0,55
+[0,42; 0,67]. Az intervallumok kb. ±0,12 szélesek, a különbségek nem mutathatók ki, de ez nem
+egyenértékűség (kis próbaerő). **Döntés:** a qwen3:4b választását a futási idő (kb. 71 s, a 8B-s
+modellek 120–160 s) és a lokálisak közt legjobb első választás (24/60) indokolja, nem a
+„nem rosszabb”.

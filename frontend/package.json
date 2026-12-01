@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "dev": "vite",
     "backend": "cd ../backend && .venv\\Scripts\\python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000",
     "neo4j": "cd .. && docker compose up -d",

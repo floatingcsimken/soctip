@@ -8,7 +8,7 @@ elég egy helyen megszakítani ezt a láncot, és a támadás nem tud továbblé
 Ahhoz, hogy a védekező fél még időben közbe tudjon lépni, tudnia kell, merre halad a lánc, vagyis 
 mi lehet a támadó következő lépése. A támadó viselkedéseit a kiberfenyegetettségi hírszerzési (Cyber Threat Intelligence, CTI) 
 folyamat gyűjti. A következő lépések mellett azt is ki kell olvasni a riasztásból és az elemző 
-saját leírásából, hogy hol tart épp a támadás, ebben a nyelvi modellek segíthenek. 
+saját leírásából, hogy hol tart épp a támadás, ebben a nyelvi modellek segíthetnek. 
 
 Ebben a fejezetben ismertetem a CTI-t ({\ref{sec:lit:cti}}.~szakasz), 
 a keretrendszereket és tudásbázisokat, amelyek ezt a tudást géppel feldolgozható formában 
@@ -35,7 +35,7 @@ amely döntéseket tesz lehetővé (\ref{tab:lit:cti:levels}.~táblázat).
 
 \begin{table}[htbp]
 	\centering
-	\caption{Az adat, az információ és a hírszerzés különbsége egy példán (Kerberoasting)~\cite{mitre2026t1558003}. A technika és a csoportok az ATT\&CK-ból valók (\ref{sec:lit:attack}).~szakasz}
+	\caption{Az adat, az információ és a hírszerzés különbsége egy példán (Kerberoasting)~\cite{mitre2026t1558003}. A technika és a csoportok az ATT\&CK-ból valók (\ref{sec:lit:attack}.~szakasz)}
 	\label{tab:lit:cti:levels}
 	\small
 	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{8.0cm}|>{\raggedright\arraybackslash}p{2.4cm}|}
@@ -130,7 +130,7 @@ nyilvános jelentésekből készülő tudásbázis, amely segít rendszerezni a 
 technikáit és eljárásait~\cite{strom2018mitre}. Az ATT\&CK a tudását táblázatba (mátrixba) rendezi, ahol az 
 oszlopok taktikák, rögzített sorrendben, és az oszlopok alatt a taktikához tartozó technikák állnak. 
 Három mátrix van: vállalati, mobil és ipari vezérlőrendszerekre vonatkozó.
-A rendszerem az ATT\&CK v20.0 válallalati verzióját használja, 
+A rendszerem az ATT\&CK v20.0 vállalati verzióját használja, 
 amelyben több mint 700 technika és altechnika van (\ref{tab:data:attack:objects}.~táblázat)~\cite{mitre2026attackstix}. 
 
 \input{images/attack_szerkezet.tex} 
@@ -156,12 +156,10 @@ A flow lépései akciók, amelyek ATT\&CK-technikaazonosítóval rendelkeznek, a
 \Az{\ref{fig:lit:attackflow}}.~ábrán láthatók egy konkrét incidens lépései, 
 és az is, hogy a lépések időrendje nem egyezik az ATT\&CK-mátrixbeli taktikák sorrendjével, a 
 hitelesítőadat-szerzés a felderítés előtt és után is előfordul.
-\todo{átvezetés maybe}
 \input{images/attackflow_pelda.tex}
 
 \subsection{STIX}
 \label{sec:lit:stix}
-\todo{mi az az oasis}
 A Structured Threat Information Expression (STIX) az OASIS szabványa a CTI géppel olvasható leírására és 
 kezelésére~\cite{oasis2021stix}. Minden adatot típusos objektumként és kapcsolatként ír le, amelyek 
 egyedi azonosítóval rendelkeznek, például a Kerberoasting egy attack--pattern objektum T1558.003 azonosítóval, 
@@ -205,10 +203,12 @@ Az együttes előfordulás minden megfigyelt technikára megkeresi, hogy mely m�
 vele ugyanabban a profilban, és ezt összegzi~\cite{alshaer2020associations}. Ez a modell 
 kevesebb megfigyelt technika esetén is erős, mivel technikánként számol és nem profilonként. 
 
-A Technique Inference Engine (TIE) egy ajánlórendszer, amely megjósolja, hogy valószínűsíthetően 
+A Technique Inference Engine (TIE) egy ajánlórendszer, amely implicit visszajelzéses 
+mátrixfaktorizációval megjósolja~\cite{hu2008implicit}, hogy valószínűleg 
 milyen további technikák tartoznak az incidenshez~\cite{turner2025tie}. A fenti modellekhez hasonlóan ez is 
 halmazokkal dolgozik, ezért nem tudja megmondani, hogy egy ajánlott technika 
-kimaradt vagy következő lépés-e, ehhez sorrend-alapú előrejelzésre van szükség.
+kimaradt vagy következő lépés-e, ehhez sorrend-alapú előrejelzésre van szükség. \Az{\ref{sec:res:sequence}}.~szakaszban 
+összemérem a rendszeremmel. 
 
 
 \subsection{Sorrend-alapú előrejelzés}
@@ -217,7 +217,7 @@ kimaradt vagy következő lépés-e, ehhez sorrend-alapú előrejelzésre van sz
 A Markov-lánc megbecsüli a következő lépés valószínűségét az aktuális lépésből, és a valószínűségeket a 
 megfigyelt lépéspárok gyakoriságából tanulja~\cite{holgado2020hmm}. Több mint 700 technika esetén 
 ez nagyjából 500\,000 lehetséges párt jelent, az Attack Flow-korpuszban viszont csak 848 lépéspár van, amelyből 742 csak 
-egy incidensben fordul elő. 
+egy incidensben fordul elő.  
 
 Egy másik módszer a támadási gráf, amely egy konkrét hálózat gépeiből és sérülékenységeiből 
 vezeti le, hogy milyen irányba mehet a támadó~\cite{sheyner2002attackgraphs}. A Bayes-féle támadási 
@@ -228,8 +228,8 @@ leírása ezt nem tartalmazza.
 A két fő módszer nem használható a rendszeremhez, viszont az incidens lépéseinek a sorrendje szükséges. 
 Az Attack Flow-korpusznak kevés incidense van, de így is segít abban, hogy mely technikák 
 következhetnek be később, ugyanabban az esetben, míg a Markov-lánc csak a közvetlen következő 
-lépést segít megtalálni. A ritka adat a nyelvi modellek esetén is gondot jelent, 
-mert a legtöbb szókapcsolat nagy adattár esetén sem fordul elő. A megoldás a simítás: ha egy konkrét 
+lépést segít megtalálni (\ref{sec:res:sequence}.~szakasz). A ritka adat a nyelvi modellek esetén is gondot jelent, 
+mert a legtöbb szókapcsolat nagy adattár esetén sem fordul elő (\ref{sec:res:sequence}.~szakasz). A megoldás a simítás: ha egy konkrét 
 kombinációra kevés az adat, a becslést általánosabb, több adattal alátámasztott szintek becslésével 
 keverik, a bizonyítékok mennyiségének arányában \cite{chen1999smoothing}. \todo{ai mondat}
 Ezt az elvet követi a rendszerem sorrend-modellje, amelyben a szintek: technika → technikacsalád → 
@@ -279,25 +279,31 @@ technikák tartoznak még az incidenshez (\ref{sec:lit:pred:sim}.~szakasz). Visz
 tudják szétválasztani a javasolt technikákat kimaradt és következő lépésekre. A sorrend-alapú 
 módszerekhez sok adat, illetve a hálózat pontos ismerete kell (\ref{sec:lit:pred:seq}.~szakasz), ezért az 
 elemző nem tudja eldönteni, hogy egy javasolt technika már megtörtént-e vagy sem, pedig ezek más 
-teendőt jelentenek. A vizsgált munkák között nem találtam olyat, amely a nagy, sorrend nélküli 
-ATT\&CK-ot és a kicsi, de sorrendes Attack Flow-korpuszt együtt használja valós incidenseken, és a 
-popularitáshoz mérve értékeli. Ezt vizsgálja a KK1 és a KK2, illetve a modellt a \ref{sec:plan:sequence}, 
-a mérést a \ref{sec:res:sequence} szakasz mutatja be.
+teendőt jelentenek. A ChronoCTI CTI-jelentésekből bányássza ki a technikák időbeli sorrendjét, és
+713 jelentésből 124 visszatérő mintázatot talált~\cite{rahman2025chronocti}, viszont ezeket nem használja fel
+előrejelzésre, és nem méri, hogy mennyivel jobb egy egyszerű alapvonalnál. \todo{ai mondat}
+A vizsgált munkák között nem találtam olyat, amely a nagy, sorrend nélküli
+ATT\&CK-ot és a kicsi, de sorrendes Attack Flow-korpuszt együtt használja előrejelzésre valós incidenseken, és a
+popularitáshoz mérve értékeli. Ezt vizsgálja a KK1 és a KK2, illetve a modellt \az{\ref{sec:plan:sequence}}., 
+a mérést \az{\ref{sec:res:sequence}}.~szakasz mutatja be.
 
 Az osztályozók a ritka technikák esetén gyengék, a nagy nyelvi modellek pedig hajlamosak a 
-hallucinációra, amelyet a RAG kezel (\ref{sec:lit:nlp}.~szakasz). Viszont a felhős modellek használatakor 
-érzékeny adatok kerülhetnek harmadik félhez, míg a lokális modellek kisebbek és gyengébbek 
-(\ref{sec:lit:nlp}.~szakasz). Ezért egy magyar elemző nem tudhatja, hogy mennyire bízhat meg egy 
+hallucinációra, amelyet a RAG kezel (\ref{sec:lit:nlp}.~szakasz). A LADDER CTI-jelentésekből nyer ki
+támadási mintázatokat, és az ATT\&CK technikáira képezi le őket~\cite{alam2023ladder}, a CTIBench pedig
+a technikák felismerését is méri nyelvi modelleken~\cite{alam2024ctibench}, viszont mindkettő angol,
+hosszabb jelentéseken dolgozik. \todo{ai mondat} A felhős modellek használatakor viszont 
+érzékeny adatok kerülhetnek harmadik félhez, míg a lokális modellek kisebbek és gyengébbek, 
+ezért egy magyar elemző nem tudhatja, hogy mennyire bízhat meg egy 
 lokális modell javaslataiban. A vizsgált munkák között nem találtam olyat, amely lokális modellel 
 rövid, magyar leíráson végzett mérést. 
-Ezt vizsgálja KK3, illetve a \ref{sec:plan:extraction}, és a \ref{sec:res:extraction} szakasz mutatja be. 
+Ezt vizsgálja KK3, illetve \az{\ref{sec:plan:extraction}}. és \az{\ref{sec:res:extraction}}.~szakasz mutatja be. 
 
 A technikafelismerés és az előrejelzés az irodalomban külön feladat. A részfeladatokra léteznek megoldások, 
-például a TIE és a TRAM, viszont ezek külön eszközök. Így az elemzőnek külön kell keresnie a válaszokat.
+például a TIE és a TRAM, viszont ezek külön eszközök, így az elemzőnek külön kell keresnie a válaszokat.
 A vizsgált eszközök között nem találtam olyat, amely a 
 szöveges leírásból egy lépésben adja a felismert technikákat, a kimaradt és a következő lépések 
-rangsorát, és az incidenshez igazított mitigációkat, mindegyikhez indoklással. \todo{ai mondat}
-Ezt vizsgálja a KK4, illetve a \ref{sec:plan:mitigation}, és a \ref{sec:plan:explain} szakasz mutatja be.
+rangsorát, és az incidenshez igazított mitigációkat, mindegyikhez indoklást is adva. \todo{ai mondat}
+Ezt vizsgálja a KK4, illetve \az{\ref{sec:plan:mitigation}}.~szakasz mutatja be.
 
-Mindhárom rés két adatforrásra épül: az ATT\&CK-ra és az Attack Flow-korpuszra. Ezeket, és azt, hogyan 
+Mindhárom rés két adatforrásra épül: az ATT\&CK-ra és az Attack Flow-korpuszra. Ezeket, illetve azt, hogy hogyan 
 lesz belőlük a rendszer adatmodellje, \az{\ref{ch:data}}.~fejezet mutatja be. \todo{ai mondat}

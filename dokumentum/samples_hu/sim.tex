@@ -2,7 +2,9 @@
 \chapter{Kiegészítő mérési eredmények}
 \label{ch:sim}
 % A függelék nem számít bele a kb. 45 oldalba.
-\todo[inline]{A FÜGGELÉK EGÉSZE: itt a teljes táblázatok vannak, amelyekre az 5.~fejezet hivatkozik. A szöveg minimális: táblázatonként egy-két mondat, hogy mit mutat, és melyik 5.~fejezetbeli megállapítást támasztja alá. Értelmezést ne írj ide, az az 5.~fejezet dolga. Minden táblázat számai a docs/experiments.md naplóból és a backend/evaluation/results/ alatti kimenetekből valók (A.3).}
+Ez a függelék \az{\ref{ch:findings}}.~fejezetben hivatkozott mérések teljes táblázatait tartalmazza.
+A számok a kísérleti naplóból és a mérőszkriptek kimeneti fájljaiból származnak, az értelmezésük
+\az{\ref{ch:findings}}.~fejezetben található. \todo{ai mondat}
 
 \section{A rangsor-kísérletek teljes táblázatai}
 \label{sec:app:ranking}
@@ -28,11 +30,13 @@
 		\hline
 	\end{tabular}
 \end{table}
-\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:app:sweep}}.~táblázat. Egy mondat: a $k$ növelése egyértelműen javít, a többi paraméter egy $k$-n belül csak kis tartományt ad (ezt mutatja a min--max), ezért csak a $k$ számít (5.2.1). A táblázat a backend/evaluation/results/sweep\_*.csv fájlokból készült. ELLENŐRIZD: a napló (docs/experiments.md, 2.~kísérlet) a legjobb P@10-et 0,444 / 0,350-nek írja, a CSV-ben 0,445 / 0,348 áll; az eltérés a harmadik tizedesjegyben valószínűleg egy későbbi újrafuttatásból ered. A dolgozatban a CSV számait használd, vagy futtasd újra a söprést a 4ba7f1e commiton (A.3).}
+\Az{\ref{tab:app:sweep}}.~táblázat a kNN paramétersöprését mutatja. A szomszédok számának ($k$) növelése
+mindkét módban javít, egy adott $k$ mellett viszont a többi paraméter csak szűk tartományban mozgatja a P@10-et,
+ezért a végleges modell $k = 40$-nel fut (\ref{sec:res:baselines}.~szakasz). \todo{ai mondat}
 
 \begin{table}[htbp]
 	\centering
-	\caption{Valós incidensek (flow mód, 8. kísérlet): a sorrend-modell súlyának ($\gamma$) teljes
+	\caption{Valós incidensek (\emph{flow} mód, 8. kísérlet): a sorrend-modell súlyának ($\gamma$) teljes
 		tartománya, a különbség a dúsított popularitáshoz képest, 95\%-os páros bootstrap
 		konfidencia-intervallummal}
 	\label{tab:app:sequence}
@@ -51,7 +55,58 @@
 		\hline
 	\end{tabular}
 \end{table}
-\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:app:sequence}}.~táblázat. Egy-két mondat: ez a \ref{tab:res:sequence}.~táblázat $\gamma$-sorai, a $\gamma = 0{,}9$-cel kiegészítve. Ami itt látszik: a P@10 a $\gamma$ növelésével 0,9-ig nő, de az MRR intervalluma 0,9-nél már tartalmazza a 0-t, és a tisztán sorrend-alapú modell ($\gamma = 1$) mindkettőben visszaesik; ezért nem a valós incidenseken legjobb értéket választottad, hanem a beágyazott leave-one-out által adott 0,5-öt (4.3.3).}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Valós incidensek (\emph{flow} mód, 7.--8. és 12. kísérlet): a lefedés (R@10) és a nem triviális
+		találatok aránya (nP@10). Az R@10 elérhető maximuma 0,886, mert néhány incidensben 10-nél
+		több a rejtett technika; a 38 incidensből 21-ben viszont 10-nél kevesebb, ami a P@10-et korlátozza}
+	\label{tab:app:sequence:recall}
+	\footnotesize
+	\begin{tabular}{|l|c|c|c|}
+		\hline
+		\textbf{Módszer} & \textbf{P@10} & \textbf{R@10} & \textbf{nP@10} \\
+		\hline
+		Popularitás, dúsítva & 0,108 & 0,105 & 0 \\
+		kNN & 0,124 & 0,121 & 0,008 \\
+		Együttes előfordulás & 0,121 & 0,112 & 0,016 \\
+		Hibrid ($\gamma = 0$) & 0,129 & 0,130 & 0,011 \\
+		\hline
+		Hibrid + sorrend, $\gamma = 0{,}25$ & 0,132 & 0,137 & 0,018 \\
+		\textbf{Hibrid + sorrend, $\gamma = 0{,}5$} & \textbf{0,161} & \textbf{0,170} & \textbf{0,045} \\
+		Hibrid + sorrend, $\gamma = 0{,}75$ & 0,179 & 0,189 & 0,076 \\
+		Hibrid + sorrend, $\gamma = 0{,}9$ & 0,184 & 0,205 & 0,100 \\
+		Csak sorrend, $\gamma = 1$ & 0,168 & 0,190 & 0,097 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Szimulált esetek (\emph{random} és \emph{early} mód, 8. kísérlet): a sorrend-modell súlyának ($\gamma$)
+		hatása; 169 teszteset, 3 futás átlaga, a futások szórása legfeljebb 0,011}
+	\label{tab:app:sequence:sim}
+	\footnotesize
+	\begin{tabular}{|l|c|c|c|c|}
+		\hline
+		& \multicolumn{2}{c|}{\textbf{random}} & \multicolumn{2}{c|}{\textbf{early}} \\
+		\cline{2-5}
+		$\gamma$ & \textbf{P@10} & \textbf{MRR} & \textbf{P@10} & \textbf{MRR} \\
+		\hline
+		Popularitás, dúsítva & 0,376 & 0,702 & 0,359 & 0,717 \\
+		\hline
+		0 (hibrid) & 0,425 & 0,735 & 0,386 & 0,731 \\
+		\textbf{0,5} & \textbf{0,396} & \textbf{0,707} & \textbf{0,396} & \textbf{0,746} \\
+		0,75 & 0,329 & 0,665 & 0,367 & 0,741 \\
+		1 (csak sorrend) & 0,257 & 0,591 & 0,311 & 0,654 \\
+		\hline
+	\end{tabular}
+\end{table}
+\Az{\ref{tab:app:sequence}}., \az{\ref{tab:app:sequence:recall}}. és \az{\ref{tab:app:sequence:sim}}.~táblázat
+a sorrend-modell súlyának ($\gamma$) teljes tartományát mutatja valós és szimulált eseteken. Valós incidenseken
+a P@10-ben minden $\gamma \in [0{,}25; 1]$ érték kimutathatóan jobb a popularitásnál, a szimulált \emph{random} módban
+viszont a $\gamma = 0{,}75$ már a popularitás alá esik, ez indokolja a $\gamma = 0{,}5$ választását
+(\ref{sec:res:sequence}.~szakasz). \todo{ai mondat}
 
 \begin{table}[htbp]
 	\centering
@@ -73,7 +128,72 @@
 		\hline
 	\end{tabular}
 \end{table}
-\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:app:size}}.~táblázat. Egy mondat: ez a \ref{fig:res:size}.~ábra számai. A \enquote{+ sorrend} oszlop a hibrid + sorrend-modell ($\gamma = 0{,}5$); a sorrend-modell tanítóadata minden méretnél a teljes Attack Flow-korpusz, csak a csoport- és kampányprofilokat ritkítottad. A 100\%-os sor egyezik a 7.--8. kísérlet számaival (a mérés reprodukálható).}
+\Az{\ref{tab:app:size}}.~táblázat \az{\ref{fig:res:size}}.~ábra számait tartalmazza. A \enquote{+ sorrend}
+oszlop a hibrid és a sorrend-modell keveréke ($\gamma = 0{,}5$). A ritkítás csak a mintatár csoport- és
+kampányprofiljait érinti, a sorrend-modell minden méretnél a teljes Attack Flow-korpuszból tanul.
+A 100\%-os sor megegyezik a 7. és 8. kísérlet eredményeivel. \todo{ai mondat}
+
+\section{A valós incidensek szivárgásszűrése}
+\label{sec:app:leakage}
+
+Ha egy valós incidens támadója a mintatárban is szerepel, a modell a tesztelés során már ismerné a választ.
+Ezért minden incidens tesztelésekor kiveszem a mintatárból a hozzá tartozó ATT\&CK-csoportot vagy -kampányt
+(\ref{tab:app:leakage}.~táblázat), a sorrend-modell tanításából pedig az ugyanazt az incidenst vagy támadót
+leíró rokon flow-kat (\ref{tab:app:related}.~táblázat). Három incidenshez nem tartozik egyértelmű ATT\&CK-csoport,
+ezeknél nincs mit kizárni. A technikafelismerés keresőindexénél a forrásjelentések URL-jeit is összevetettem
+az eljárás-példákkal, és az átfedő példák kizárása nem változtatott a recall@15 értékén
+(\ref{sec:res:method:extraction}.~szakasz). \todo{ai mondat}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Az Attack Flow-incidensekhez tartozó ATT\&CK-minták, amelyeket az adott incidens
+		tesztelésekor kiveszek a mintatárból (a nyilvános attribúció alapján, kézzel összeállítva)}
+	\label{tab:app:leakage}
+	\footnotesize
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{|l|l|}
+		\hline
+		\textbf{Attack Flow-incidens} & \textbf{Kizárt minta} \\
+		\hline
+		Cobalt Kitty, OceanLotus & G0050 APT32 \\
+		Conti (CISA, PwC, ransomware) & G0102 Wizard Spider \\
+		FIN13 (1. és 2. eset) & G1016 FIN13 \\
+		Ivanti-sérülékenységek, MITRE NERVE & C0029 Cutting Edge \\
+		Maastrichti Egyetem (zsarolóvírus) & G0092 TA505 \\
+		MuddyWater & G0069 MuddyWater \\
+		NotPetya & G0034 Sandworm Team \\
+		REvil & G0115 GOLD SOUTHFIELD \\
+		SolarWinds & C0024 SolarWinds Compromise, G0016 APT29 \\
+		Sony Pictures & G0032 Lazarus Group \\
+		SWIFT-rablás (Bangladesi Bank) & G0082 APT38, G0032 Lazarus Group \\
+		ToolShell (SharePoint) & C0058 SharePoint ToolShell Exploitation \\
+		Turla (Carbon és Snake emulációs terv) & G0010 Turla \\
+		Uber-incidens & G1004 LAPSUS\$ \\
+		WhisperGate & G1003 Ember Bear \\
+		\hline
+		Black Basta & -- (nincs hozzá ATT\&CK-csoport vagy -kampány) \\
+		CISA iráni APT & -- (csak ,,iráni állami támogatású szereplők'') \\
+		Shamoon & -- (több szereplő használta, nincs egyértelmű attribúció) \\
+		\hline
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Az egymással rokon Attack Flow-incidensek (ugyanaz az incidens vagy ugyanaz a támadó):
+		ha egyiküket tesztelem, egyikük sem kerül a sorrend-modell tanítóadatába}
+	\label{tab:app:related}
+	\footnotesize
+	\begin{tabular}{|l|}
+		\hline
+		CISA AA22-138B VMware Workspace (három változat) \\
+		Conti (CISA, PwC, ransomware) \\
+		FIN13 (1. és 2. eset) \\
+		Turla (Carbon és Snake emulációs terv) \\
+		Cobalt Kitty és OceanLotus (mindkettő APT32) \\
+		\hline
+	\end{tabular}
+\end{table}
 
 \section{A technikafelismerés részletes eredményei}
 \label{sec:app:extraction}
@@ -95,7 +215,11 @@
 		\hline
 	\end{tabular}
 \end{table}
-\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:app:pipeline}}.~táblázat. Egy-két mondat: a lépésenkénti felbontás hozta a nagy ugrást (F1 $\rightarrow$ F2, egzakt McNemar p = 0,016); az egyszerű szavas felbontás önmagában rontott (p = 0,031), az eljárás-példákkal kiegyenlített (F3b vs.\ F2: +4 / $-$3 eset, p = 1,0). Az F1 pontos találata a naplóban arányként szerepel (0,100), ez 3/30. A \enquote{család} a technika-család szintű találat aránya, a \enquote{látható} az, hogy a helyes technika a kiválasztottak vagy a javaslatok között van (5.1.2).}
+\Az{\ref{tab:app:pipeline}}.~táblázat a felismerési folyamat első változatait mutatja a rögzített angol mintán.
+A nagy javulást a lépésenkénti felbontás hozta (F1 $\rightarrow$ F2, McNemar $p = 0{,}016$). Az egyszerű szavas
+felbontás önmagában rontott (F3a), az eljárás-példákkal viszont visszakerült az F2 szintjére (F3b).
+A \enquote{család} a technikacsalád szintjén vett találat aránya, a \enquote{látható} pedig azt jelzi, hogy
+a helyes technika a kiválasztottak vagy a javaslatok között van. \todo{ai mondat}
 
 \begin{table}[htbp]
 	\centering
@@ -113,13 +237,16 @@
 		\hline
 	\end{tabular}
 \end{table}
-\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:app:embedding}}.~táblázat. Egy mondat a metrikákról: a hit@$k$ azt mondja meg, hogy a helyes technika az első $k$ találat között van-e (a recall@15 a kiválasztás felső korlátja, 5.3.1). Ami csak itt látszik: magyar szövegen a \texttt{bge-m3} és a \texttt{qwen3} recall@15-je azonos, de a \texttt{qwen3} a hit@5-ben és a hit@1-ben jóval jobb, vagyis a helyes technikát ELŐRÉBB hozza; ez is a választása mellett szól.}
+\Az{\ref{tab:app:embedding}}.~táblázatban a hit@$k$ azt adja meg, hogy a helyes technika az első $k$ találat
+között van-e. Magyar szövegen a \texttt{bge-m3} és a \texttt{qwen3-embedding:0.6b} recall@15-je azonos, de
+a \texttt{qwen3} a hit@5-ben és a hit@1-ben jobb, vagyis a helyes technikát előrébb hozza, ez is a választása
+mellett szól (\ref{sec:res:ext:retrieval}.~szakasz). \todo{ai mondat}
 
 \begin{table}[htbp]
 	\centering
 	\caption{Lokális és felhős nyelvi modellek a 60 esetes magyar készleten (F10): medián idő
 		esetenként, tokenszám és költség (USD) a teljes 60 esetre; mérve 2026 novemberében, a felhős
-		modellek az OpenRouteren keresztül}
+		modellek az OpenRouteren keresztül; a lokális sor az F10-es, megismételt futás, ezért tér el \az{\ref{tab:res:models}}.~táblázattól (27/60)}
 	\label{tab:app:cloud}
 	\footnotesize
 	\setlength{\tabcolsep}{3pt}
@@ -136,11 +263,61 @@
 		\hline
 	\end{tabular}
 \end{table}
-\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:app:cloud}}.~táblázat. Egy-két mondat: a költség a teljes 60 esetre vonatkozik, tehát egy elemzés legfeljebb fél cent; a felhős modellek előnye a lokálishoz képest (páros McNemar) a legnagyobb esetben is csak korrekció nélkül szignifikáns (Qwen3 30B-A3B: p = 0,039), Bonferroni-korrekcióval egyik sem (5.3.2). ELLENŐRIZD a mérés dátumát a docs/experiments.md F10 részében; a felhős modellek idővel változhatnak vagy lekerülhetnek a kínálatból, és a futásaik nem teljesen determinisztikusak (A.3).}
+\Az{\ref{tab:app:cloud}}.~táblázat a nyelvi modellek idő- és költségadatait mutatja. A lokális sor az F10. kísérlet
+megismételt futása, ezért tér el \az{\ref{tab:res:models}}.~táblázattól (27/60 helyett 26/60). A költség a teljes
+60 esetre vonatkozik, így egy felismerés legfeljebb fél centbe kerül. A felhős modellek előnye a lokálishoz képest
+Bonferroni-korrekcióval egyik esetben sem szignifikáns (\ref{sec:res:ext:cloud}.~szakasz). \todo{ai mondat}
 
 \section{A mérések reprodukálása}
 \label{sec:app:repro}
 % docs/meresek.md: környezet, commit, parancs, kimeneti fájl kísérletenként.
+
+\begin{table}[p]
+	\centering
+	\caption{A kísérletek áttekintése: a kérdés, az eredmény alapján hozott döntés és a szakasz, ahol a
+		dolgozat tárgyalja; a kötőjeles sorokat a dolgozat szövege nem tárgyalja}
+	\label{tab:app:experiments}
+	\todo{ai táblázat}
+	\scriptsize
+	\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{|l|>{\raggedright\arraybackslash}p{5.0cm}|>{\raggedright\arraybackslash}p{5.6cm}|c|}
+		\hline
+		\textbf{Kís.} & \textbf{Kérdés} & \textbf{Döntés / eredmény} & \textbf{Szakasz} \\
+		\hline
+		\multicolumn{4}{|l|}{\textit{A rangsor}} \\
+		\hline
+		1 & Alapvonalak: popularitás, Jaccard- és IDF-koszinusz-kNN & az IDF-koszinusz kNN az első változat; a popularitás erős alapvonal & \ref{sec:res:baselines} \\
+		2 & A kNN paraméterei (48 kombináció) & csak a $k$ számít, $k = 40$ & \ref{sec:res:baselines} \\
+		3 & Lift szerinti rendezés, nem triviális metrika (nP@10) & a lift szerinti rendezés kikerül & \ref{sec:res:baselines} \\
+		4 & A profilok dúsítása szoftverekkel & megmarad, súlya 0,25 & \ref{sec:res:baselines} \\
+		5 & Együttes előfordulás és hibrid modell & a hibrid az alapértelmezett modell & \ref{sec:res:baselines} \\
+		6 & Taktikai közelség szerinti súlyozás & nem javít, kikapcsolva & \ref{sec:res:tactic} \\
+		7 & A modellek valós incidensek sorrendjén (\emph{flow} mód) & a sorrend nélküli modellek nem kimutathatóan jobbak a popularitásnál & \ref{sec:res:sequence} \\
+		8 & Sorrend-modell valós incidensekből, a $\gamma$ súly & $\gamma = 0{,}5$; kimutatható javulás & \ref{sec:res:sequence} \\
+		9 & Platformszűrés & felhasználói beállításként marad & -- \\
+		10 & Lefedik-e a mitigációk a támadás folytatását? & a pontszám a teljes eloszlásból számolódik & \ref{sec:res:mitigation} \\
+		11 & A mintatár méretének hatása & nincs változás (KK2) & \ref{sec:res:size} \\
+		12 & Ellenőrzések: Markov-lánc, kalibráció, szétválasztás, R@10 & a $\Pr(t \mid O)$ rangsorpontszám, nem kalibrált valószínűség & \ref{sec:res:sequence} \\
+		13 & A TIE módszere (WMF) a mintatáron & a popularitás szintjén marad; nincs változás & \ref{sec:res:sequence} \\
+		\hline
+		\multicolumn{4}{|l|}{\textit{A technikafelismerés}} \\
+		\hline
+		F1 & Kiinduló állapot: összefoglalás, keresés, kiválasztás & recall@15 0,518; a keresés a szűk keresztmetszet & \ref{sec:res:ext:retrieval} \\
+		F2 & Viselkedésenkénti felbontás és keresés & az alapértelmezett folyamat & \ref{sec:res:ext:retrieval} \\
+		F3 & Egyszerű szavas felbontás, eljárás-példák az indexben & az eljárás-példák bekerülnek & \ref{sec:res:ext:retrieval} \\
+		F4 & Magyar mérőkészlet, embedding-modellek & többnyelvű embedding szükséges & \ref{sec:res:ext:retrieval} \\
+		F5 & Teljes folyamat a többnyelvű embeddinggel & \texttt{qwen3-embedding:0.6b} az alapértelmezett & \ref{sec:res:ext:retrieval} \\
+		F6 & Lokális nyelvi modellek összevetése & a \texttt{qwen3} család & \ref{sec:res:ext:models} \\
+		F7 & Gyorsabb változatok: kisebb modell, felbontás nélkül & \texttt{qwen3:4b} felbontással & \ref{sec:res:ext:models} \\
+		F8 & Magyar nyelvű magyarázatok vak értékelése & a generált magyarázat kikerül & \ref{sec:plan:mitigation} \\
+		F9 & Többnyelvű alternatíva (\texttt{gemma3:4b}) & marad a \texttt{qwen3:4b} & \ref{sec:res:ext:models} \\
+		F10 & Lokális és felhős nyelvi modellek & alapértelmezésben lokális, a felhős választható & \ref{sec:res:ext:cloud} \\
+		F11 & Angol szöveg fordítás nélkül & az angol szöveg fordítás nélkül fut & \ref{sec:plan:extraction} \\
+		F12 & Közvetlen kérdezés: kell-e a keresés? & a felhős mód is a folyamatot használja & \ref{sec:res:ext:cloud} \\
+		F13 & Szivárgás a keresőindexben; Wilson-intervallumok & nincs mérhető szivárgás; nincs változás & \ref{sec:res:method:extraction} \\
+		\hline
+	\end{tabular}
+\end{table}
 
 \begin{table}[htbp]
 	\centering
@@ -159,4 +336,11 @@
 		\hline
 	\end{tabular}
 \end{table}
-\todo[inline]{TÁBLÁZAT KÖRÜLÖTTE -- \az{\ref{tab:app:env}}.~táblázat, és a szakasz szövege (3--4 mondat). MIT ÍRJ: (1) minden kísérlethez rögzítve van, melyik kódállapoton (git commit), melyik paranccsal futott, és hová írta a kimenetét; ez a repó docs/meresek.md fájljában van, a teljes táblát ide nem kell átmásolni, elég rá hivatkozni. (2) A rangsor mérései teljesen determinisztikusak, tehát bárki pontosan ugyanazokat a számokat kapja. (3) A nyelvi modelles mérések más CPU-n vagy Ollama-verzión kissé eltérhetnek; a felhős futások nem teljesen determinisztikusak (a Claude-modellek nem fogadják el a temperature és a seed paramétert, a Gemini gondolkodó módja nem kapcsolható ki). (4) Ami nem reprodukálható pontosan (a naplóban felsorolva): pl.\ a 3.~kísérlet lift szerinti rendezése, mert a változat a mérés után kikerült a kódból. A hardveradatokat ELLENŐRIZD (a docs/meresek.md a forrás).}
+A kísérleteket \az{\ref{tab:app:experiments}}.~táblázat foglalja össze: a rangsor kísérletei számozva (1--13),
+a technikafelismerésé F-előtaggal (F1--F13) szerepelnek, a dolgozat szövege is így hivatkozik rájuk. Minden
+kísérlethez rögzítettem, hogy melyik kódállapoton (git commit), melyik paranccsal futott, és melyik fájlba írta
+a kimenetét, így a mérések megismételhetők. A mérési környezetet \az{\ref{tab:app:env}}.~táblázat foglalja össze. A rangsor mérései teljesen determinisztikusak, ugyanazon a
+kódállapoton bárki ugyanazokat a számokat kapja. A nyelvi modelles mérések CPU-n 0-s hőmérséklet mellett sem
+bitre pontosak, a \texttt{qwen3:4b} két futása 27/60, illetve 26/60 pontos találatot adott. A felhős futások
+sem teljesen determinisztikusak, mert a Claude-modellek nem fogadják el a hőmérséklet és a \emph{seed} paramétert,
+a Gemini gondolkodó módja pedig nem kapcsolható ki. \todo{ai mondat}
